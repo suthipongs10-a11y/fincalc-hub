@@ -1,0 +1,81 @@
+---
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import Faq from '../../../components/Faq.astro';
+import RelatedLinks from '../../../components/RelatedLinks.astro';
+import banksData from '../../../data/banks.json';
+const meta = banksData.meta;
+
+const h1 = 'สินเชื่อส่วนบุคคล 2569 — เทียบธนาคารหลักทุกเจ้า วงเงิน เงื่อนไข ใครเหมาะกับเจ้าไหน';
+const metaTitle = 'สินเชื่อส่วนบุคคลธนาคารไหนดี 2569? เทียบ KBank SCB กรุงศรี กรุงไทย ttb ออมสิน | ยืมเงิน.com';
+const description =
+  'เปรียบเทียบสินเชื่อส่วนบุคคลธนาคารหลัก ปี 2569: Xpress Loan, Speedy Loan, Krungsri iFIN, Smart Money, ttb cash2go, ออมสิน — วงเงิน ระยะผ่อน จุดเด่นจริง และวิธีเลือกให้ตรงโปรไฟล์';
+
+const faqs = [
+  { q: 'ธนาคารไหนอนุมัติง่ายสุด?', a: 'ไม่มีคำตอบตายตัว — "ง่าย" ขึ้นกับความเข้ากันของโปรไฟล์คุณกับจุดแข็งของแต่ละเจ้า: รับเงินเดือนผ่านธนาคารไหน เจ้านั้นเห็นข้อมูลคุณมากสุดและมักเสนอ pre-approve, ข้าราชการมักได้เงื่อนไขดีที่กรุงไทย/ออมสิน, อาชีพอิสระมีโอกาสที่ออมสิน (โครงการรัฐ) หรือกลุ่มแอพนาโนมากกว่าธนาคารพาณิชย์' },
+  { q: 'ทำไมหน้านี้ไม่โชว์ตัวเลขดอกเบี้ยเทียบกัน?', a: 'เพราะเรตโปรโมชันเปลี่ยนรายเดือนและต่างตามโปรไฟล์ — ตารางเรตที่ลอกมาแปะมักผิดตั้งแต่วันที่สองที่เผยแพร่ สิ่งที่เสถียรจริงคือ: เพดานทุกเจ้า 25% ต่อปีเท่ากันตามกฎหมาย และวงเงินถูกคุมด้วยเกณฑ์ ธปท. (1.5 หรือ 5 เท่าของรายได้) วิธีที่ถูกต้อง: ขอใบเสนอจริง 2-3 เจ้า แล้วเทียบด้วยเครื่องคำนวณของเรา' },
+  { q: 'กู้พร้อมกันหลายธนาคารได้ไหม?', a: 'รายได้ต่ำกว่า 30,000/เดือน ถูกจำกัดไม่เกิน 3 สถาบันตามเกณฑ์ ธปท. — และไม่ว่ารายได้เท่าไหร่ การยื่นถี่ ๆ ในช่วงสั้นทำให้ทุกเจ้าเห็น inquiry ในบูโรและมองว่าเสี่ยง ยื่นทีละเจ้าที่ตรงโปรไฟล์สุดดีกว่า' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'กู้เงิน-สินเชื่อ', href: '/loans/' }, { label: 'สินเชื่อส่วนบุคคล' }]}
+  updatedISO="2026-07-25"
+  kind="bank"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>กติกาที่คุมทุกธนาคารเหมือนกัน (เกณฑ์ ธปท.):</strong>
+    เพดานดอกเบี้ย+ค่าธรรมเนียมรวม <strong>25% ต่อปี</strong> ·
+    รายได้ต่ำกว่า 30,000 กู้ได้ ≤1.5 เท่า (ไม่เกิน 3 สถาบัน) ·
+    รายได้ 30,000+ กู้ได้ ≤5 เท่า — ที่ต่างกันจริงคือเรตที่คุณได้และความเข้ากับโปรไฟล์
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางเทียบธนาคารหลัก</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">ธนาคาร / ผลิตภัณฑ์</th>
+          <th class="px-4 py-3 font-semibold">วงเงินสูงสุด</th>
+          <th class="px-4 py-3 font-semibold">ผ่อนนานสุด</th>
+          <th class="px-4 py-3 font-semibold">เหมาะกับใคร</th>
+        </tr>
+      </thead>
+      <tbody>
+        {banksData.banks.map((b, i) => (
+          <tr class:list={['border-t border-blue-50 align-top', i % 2 ? 'bg-blue-50/40' : '']}>
+            <td class="px-4 py-3 whitespace-nowrap"><a href={`/loans/personal/${b.slug}/`} class="font-medium text-blue-700 underline hover:text-blue-950">{b.product}</a></td>
+            <td class="px-4 py-3">{b.maxAmount.split('(')[0]}</td>
+            <td class="px-4 py-3">{b.term.replace('ผ่อนสูงสุด ', '').split(' —')[0]}</td>
+            <td class="px-4 py-3">{b.highlight.split('—')[0].split(' (')[0].slice(0, 80)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-600">ตรวจสอบล่าสุด {meta.verifiedThai} · คลิกชื่อผลิตภัณฑ์เพื่อดูรายละเอียด เงื่อนไข และตัวอย่างค่างวดของแต่ละเจ้า</p>
+
+  <h2 class="text-xl font-bold text-blue-950">วิธีเลือกใน 3 ขั้น (ใช้ได้จริงกว่าดูโฆษณา)</h2>
+  <ol class="list-decimal space-y-2 pl-6">
+    <li><strong>เริ่มที่ธนาคารที่รับเงินเดือนคุณ:</strong> เขาเห็นรายได้จริงของคุณอยู่แล้ว มักเสนอวงเงิน pre-approve เรตดีกว่า และอนุมัติเร็วกว่า — เปิดแอปธนาคารตัวเองดูก่อนว่ามีข้อเสนอค้างอยู่ไหม</li>
+    <li><strong>ขอใบเสนอเทียบอีก 1-2 เจ้า:</strong> เลือกจากจุดแข็งในตาราง (งวดยาว = SCB, โปรใหม่ = กรุงศรี, ข้าราชการ = กรุงไทย/ออมสิน)</li>
+    <li><strong>ตัดสินด้วยดอกเบี้ยรวม ไม่ใช่ค่างวด:</strong> เอาเรต+งวดจริงของแต่ละใบเสนอใส่<a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณ</a> — เจ้าที่ค่างวดเบากว่าอาจแพงกว่าหลายหมื่นเพราะงวดยาว</li>
+  </ol>
+
+  <h2 class="text-xl font-bold text-blue-950">ไม่เข้าเกณฑ์ธนาคาร?</h2>
+  <p>
+    ไม่มีสลิปเงินเดือน → อ่าน<a href="/loans/no-payslip/" class="font-medium text-blue-700 underline hover:text-blue-950">กู้เงินแบบไม่มีสลิป ทำยังไง</a>
+    · ติดเครดิตบูโร → อ่าน<a href="/loans/bad-credit/" class="font-medium text-blue-700 underline hover:text-blue-950">ติดบูโรกู้ได้ไหม</a>
+    · ต้องการก้อนเล็กเร่งด่วน → ดู<a href="/apps/" class="font-medium text-blue-700 underline hover:text-blue-950">แอพยืมเงินถูกกฎหมาย</a>
+    หรือ<a href="/urgent/" class="font-medium text-blue-700 underline hover:text-blue-950">ทางเลือกตามจำนวนเงิน</a>
+  </p>
+
+  <RelatedLinks
+    title="อ่านรายธนาคาร"
+    items={banksData.banks.map((b) => ({ href: `/loans/personal/${b.slug}/`, label: `${b.product} — ${b.bank.replace('ธนาคาร', '').trim()}` }))}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

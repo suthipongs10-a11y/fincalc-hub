@@ -23,8 +23,16 @@
   เงินทันเด้อ, KKP Cash Now, Krungsri iFIN, Rabbit Cash) — แอพที่เหลือ
   ในแผน (Promise, เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, TrueMoney,
   SPayLater, LazPayLater) รอ verify แล้วเพิ่มใน M3/M4
-- **กำลังทำต่อ:** M3 — /loans/ สินเชื่อรายประเภท/รายธนาคาร (ต้องวิจัย
-  ข้อมูลรายธนาคาร) + เครื่องคำนวณเพิ่ม (home/dsr/cash-card)
+- **M3 เสร็จ:** /loans/ 11 หน้า — hub (แผนที่ประเภทสินเชื่อ+เพดานดอกเบี้ย),
+  /loans/personal/ hub เทียบ 6 ธนาคาร + dynamic รายธนาคารจาก banks.json
+  (kbank/scb/krungsri/krungthai/ttb/gsb — ยึดข้อเท็จจริงเสถียร ไม่ลอกเรต
+  รายวัน + ตารางค่างวดตัวอย่างจาก engine), no-payslip, bad-credit,
+  guarantor — รวมทั้งเว็บ **51 หน้า**
+- **Gate M3:** build ผ่าน · tests ผ่าน · 0 broken links (51) · Lighthouse
+  100×4 ทั้ง 4 template (แก้ contrast text-blue-500→600 ใน loans hub)
+- **กำลังทำต่อ:** M4 — ความรู้การเงิน/หนี้ (บูโร คลินิกแก้หนี้ กฎหมายทวงหนี้
+  ฯลฯ) + เครื่องคำนวณเพิ่ม (ผ่อนบ้าน/DSR) + backlog: หน้า บัตรกดเงินสด/
+  จำนำทะเบียน/สินเชื่อบ้าน-รถ type pages, แอพเพิ่ม (Promise เงินติดล้อ ฯลฯ)
 
 ## งานฝั่งเจ้าของ (ทำเมื่อสะดวก)
 1. สร้าง Cloudflare Pages โปรเจ็คใหม่: repo เดิม, **Root directory =

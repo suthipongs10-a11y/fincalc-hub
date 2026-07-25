@@ -1,0 +1,117 @@
+---
+import ArticleLayout from '../../../layouts/ArticleLayout.astro';
+import Faq from '../../../components/Faq.astro';
+import RelatedLinks from '../../../components/RelatedLinks.astro';
+import banksData from '../../../data/banks.json';
+import { pmt, amortizeLoan } from '../../../lib/loan.js';
+
+export function getStaticPaths() {
+  return banksData.banks.map((b) => ({ params: { slug: b.slug }, props: { b } }));
+}
+
+const { b } = Astro.props;
+const meta = banksData.meta;
+const fmt = (n) => Math.round(n).toLocaleString('th-TH');
+
+// ตัวอย่างค่างวดจาก engine: 100,000 บาท ที่เรตกลาง ๆ 3 แบบ
+const examples = [15, 20, 25].map((rate) => {
+  const pay = pmt(100000, rate, 36);
+  const s = amortizeLoan({ principal: 100000, annualRate: rate, payment: pay });
+  return { rate, pay, interest: s.totalInterest };
+});
+
+const h1 = `${b.product} — ${b.bank}: วงเงิน เงื่อนไข วิธีสมัคร (และสิ่งที่ควรถามก่อนเซ็น)`;
+const metaTitle = `สินเชื่อส่วนบุคคล ${b.bank.replace('ธนาคาร', '')} ${b.product} ปี 2569 | ยืมเงิน.com`;
+const description = `${b.product} ของ${b.bank}: ${b.maxAmount} ${b.term} สมัครผ่าน ${b.channel} — เกณฑ์รายได้ จุดเด่น ข้อควรระวัง และตัวอย่างค่างวดจริง`;
+
+const others = banksData.banks.filter((x) => x.slug !== b.slug).slice(0, 3);
+const faqs = [
+  { q: `${b.product} ดอกเบี้ยเท่าไหร่?`, a: `เพดานตามกฎหมายของสินเชื่อส่วนบุคคลคือ 25% ต่อปี (รวมค่าธรรมเนียม) — อัตราจริงของแต่ละคนขึ้นกับรายได้ อาชีพ และประวัติเครดิต ช่วงโปรโมชันอาจต่ำกว่ามาก เราไม่ลอกเรตรายวันมาแปะเพราะเปลี่ยนบ่อยและทำให้เข้าใจผิดได้ ให้เช็คเรตปัจจุบันใน ${b.channel} โดยตรง แล้วเอาเลขจริงมาคำนวณกับเครื่องมือของเรา` },
+  { q: `กู้ได้กี่เท่าของเงินเดือน?`, a: `เกณฑ์ ธปท. ที่คุมทุกธนาคาร: รายได้ต่ำกว่า 30,000 บาท/เดือน กู้ได้ไม่เกิน 1.5 เท่าของรายได้ (และมีสินเชื่อบุคคลรวมได้ไม่เกิน 3 แห่ง) — รายได้ 30,000 ขึ้นไป กู้ได้ไม่เกิน 5 เท่า ${b.maxAmount}` },
+  { q: 'อนุมัติกี่วัน?', a: 'สมัครผ่านแอปพร้อมเอกสารครบ ธนาคารส่วนใหญ่แจ้งผลใน 1-5 วันทำการ — ที่ช้าเกือบทั้งหมดเกิดจากเอกสารรายได้ไม่ครบหรือไม่ชัด เตรียมสลิป/statement ให้เรียบร้อยก่อนเริ่มสมัครจะเร็วขึ้นมาก' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'กู้เงิน-สินเชื่อ', href: '/loans/' }, { label: 'สินเชื่อส่วนบุคคล', href: '/loans/personal/' }, { label: b.bank.replace('ธนาคาร', '').trim() }]}
+  updatedISO="2026-07-25"
+  kind="bank"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>สรุปสั้น:</strong> {b.product} — {b.maxAmount} · {b.term} ·
+    สมัครผ่าน {b.channel} · เพดานดอกเบี้ยตามกฎหมาย 25% ต่อปี
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ข้อมูลหลัก</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="w-36 bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ผลิตภัณฑ์</th><td class="px-4 py-2.5">{b.product}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">วงเงิน</th><td class="px-4 py-2.5">{b.maxAmount}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ระยะผ่อน</th><td class="px-4 py-2.5">{b.term}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ช่องทางสมัคร</th><td class="px-4 py-2.5">{b.channel}</td></tr>
+        <tr><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">เกณฑ์รายได้</th><td class="px-4 py-2.5">{b.incomeNote}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-600">
+    ตรวจสอบล่าสุด {meta.verifiedThai} — เงื่อนไข/โปรโมชันเปลี่ยนได้ ยืนยันกับธนาคารก่อนสมัคร
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">จุดเด่นของเจ้านี้</h2>
+  <p>{b.highlight}</p>
+
+  <h2 class="text-xl font-bold text-blue-950">ข้อควรระวัง</h2>
+  <p>{b.watchout}</p>
+
+  <h2 class="text-xl font-bold text-blue-950">ตัวอย่างค่างวด: กู้ 100,000 บาท ผ่อน 36 เดือน</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">ถ้าได้ดอกเบี้ย</th>
+          <th class="px-4 py-3 font-semibold">ค่างวด/เดือน</th>
+          <th class="px-4 py-3 font-semibold">ดอกเบี้ยรวม</th>
+        </tr>
+      </thead>
+      <tbody>
+        {examples.map((e, i) => (
+          <tr class:list={['border-t border-blue-50', i % 2 ? 'bg-blue-50/40' : '']}>
+            <td class="px-4 py-3">{e.rate}% ต่อปี{e.rate === 25 ? ' (เพดานกฎหมาย)' : ''}</td>
+            <td class="px-4 py-3 font-medium">{fmt(e.pay)} บาท</td>
+            <td class="px-4 py-3">{fmt(e.interest)} บาท</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p>
+    ช่องว่างระหว่างเรตดี (15%) กับเพดาน (25%) ที่ยอดแสนคือดอกเบี้ยต่างกันราว
+    {fmt(examples[2].interest - examples[0].interest)} บาท —
+    นี่คือเหตุผลที่ควรเทียบอย่างน้อย 2 ธนาคารและรักษาประวัติเครดิตให้ดี
+    ใส่เรตจริงที่ได้รับเสนอใน
+    <a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณสินเชื่อ</a>
+    ก่อนตัดสินใจทุกครั้ง
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">คำถามที่ควรถามธนาคารก่อนเซ็น</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li>เรตนี้คงที่ทั้งสัญญา หรือเป็นโปรช่วงแรกแล้วปรับขึ้น? ขอดูตารางผ่อนทั้งสัญญา</li>
+    <li>โปะ/ปิดก่อนกำหนดได้ไหม มีค่าปรับหรือไม่ (prepayment fee)?</li>
+    <li>มีประกันพ่วง (เช่น ประกันคุ้มครองวงเงิน) บังคับหรือเลือกได้? ราคาเท่าไหร่?</li>
+    <li>ค่าอากรแสตมป์/ค่าธรรมเนียมหักจากยอดโอนเท่าไหร่ — เงินเข้าจริงกี่บาท?</li>
+  </ul>
+
+  <RelatedLinks
+    items={[
+      ...others.map((x) => ({ href: `/loans/personal/${x.slug}/`, label: `${x.product} (${x.bank.replace('ธนาคาร', '').trim()})` })),
+      { href: '/loans/personal/', label: 'เทียบสินเชื่อส่วนบุคคลทุกธนาคาร' },
+      { href: '/calc/loan/', label: 'คำนวณค่างวดด้วยเรตจริงของคุณ' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

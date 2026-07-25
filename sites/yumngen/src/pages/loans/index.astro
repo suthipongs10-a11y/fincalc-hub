@@ -1,0 +1,83 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+
+const h1 = 'กู้เงิน 2569 — เลือกประเภทสินเชื่อให้ถูกก่อน แล้วค่อยเลือกเจ้า';
+const metaTitle = 'กู้เงินที่ไหนดี 2569? แผนที่สินเชื่อทุกประเภท เลือกให้ตรงโจทย์ | ยืมเงิน.com';
+const description =
+  'แผนที่การกู้เงินฉบับเข้าใจง่าย: สินเชื่อส่วนบุคคล บัตรกดเงินสด จำนำทะเบียน แอพนาโน — แต่ละแบบเหมาะกับใคร เพดานดอกเบี้ยเท่าไหร่ และลำดับที่ควรพิจารณาก่อน-หลัง';
+
+const faqs = [
+  { q: 'กู้เงินแบบไหนดอกถูกสุด?', a: 'เรียงจากถูกไปแพงโดยเพดานกฎหมาย: สินเชื่อมีหลักประกัน (บ้าน/รถ อิง MRR หลักหน่วยถึงสิบต้น ๆ) → บัตรเครดิต 16% → จำนำทะเบียน 24% → สินเชื่อส่วนบุคคล/บัตรกดเงินสด 25% → นาโนไฟแนนซ์ 33% — หลักทั่วไป: มีหลักประกันหรือรายได้ประจำชัดเจน = เข้าถึงของถูกได้ ใช้ของแพงเมื่อจำเป็นและกู้สั้นเท่านั้น' },
+  { q: 'ควรกู้เท่าไหร่ถึงปลอดภัย?', a: 'เกณฑ์ที่ใช้กันจริง: ยอดผ่อนหนี้รวมทุกก้อน (รวมก้อนใหม่) ไม่ควรเกิน 35-40% ของรายได้ต่อเดือน — เกินนั้นชีวิตจะเริ่มหมุนรอบหนี้และพลาดงวดง่ายเมื่อมีเหตุไม่คาดคิด ลองคำนวณค่างวดก่อนตัดสินใจเสมอ' },
+  { q: 'เว็บนี้แนะนำเจ้าไหนเป็นพิเศษไหม?', a: 'ไม่ — เราไม่ใช่นายหน้าและไม่มีค่าคอมมิชชันจากใคร หน้าเทียบทุกหน้าจัดตามข้อเท็จจริง (วงเงิน เงื่อนไข จุดแข็งที่ตรวจได้) เป้าหมายเดียวคือให้คุณเลือกได้เองอย่างรู้ทัน' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'กู้เงิน-สินเชื่อ' }]}
+  updatedISO="2026-07-25"
+  kind="bank"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>ลำดับคิดที่ถูก:</strong> (1) ต้องการเท่าไหร่ →
+    (2) มีอะไรให้ระบบดู (สลิป? หลักประกัน? บูโร?) →
+    (3) เลือก<strong>ประเภท</strong>ที่เพดานถูกสุดที่คุณเข้าเกณฑ์ →
+    (4) ค่อยเทียบ<strong>เจ้า</strong>ในประเภทนั้น — คนส่วนใหญ่ข้ามขั้น 3
+    แล้วจ่ายดอกแพงเกินจำเป็น
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">แผนที่ประเภทสินเชื่อ (เรียงตามเพดานดอกเบี้ย)</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">ประเภท</th>
+          <th class="px-4 py-3 font-semibold">เพดาน/ปี</th>
+          <th class="px-4 py-3 font-semibold">ต้องมี</th>
+          <th class="px-4 py-3 font-semibold">สถานะบนเว็บเรา</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50"><td class="px-4 py-3">บัตรเครดิต (ผ่อน/กดเงินสด)</td><td class="px-4 py-3">16%</td><td class="px-4 py-3">รายได้ 15,000+</td><td class="px-4 py-3 text-blue-600">คู่มือกำลังทยอยเปิด</td></tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40"><td class="px-4 py-3">จำนำทะเบียนรถ</td><td class="px-4 py-3">24%</td><td class="px-4 py-3">รถปลอดภาระ</td><td class="px-4 py-3 text-blue-600">คู่มือกำลังทยอยเปิด</td></tr>
+        <tr class="border-t border-blue-50"><td class="px-4 py-3"><a href="/loans/personal/" class="font-medium text-blue-700 underline hover:text-blue-950">สินเชื่อส่วนบุคคลธนาคาร</a></td><td class="px-4 py-3">25%</td><td class="px-4 py-3">รายได้ประจำ (ส่วนใหญ่ 15,000+)</td><td class="px-4 py-3 text-accent-700">เทียบ 6 ธนาคารแล้ว →</td></tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40"><td class="px-4 py-3"><a href="/apps/" class="font-medium text-blue-700 underline hover:text-blue-950">แอพนาโนไฟแนนซ์</a></td><td class="px-4 py-3">33%</td><td class="px-4 py-3">ไม่บังคับสลิป</td><td class="px-4 py-3 text-accent-700">ตรวจแล้ว 6 แอพ →</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ทางเข้าตามสถานการณ์ของคุณ</h2>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <a href="/loans/personal/" class="rounded-xl border border-blue-100 bg-white p-4 shadow-sm hover:shadow-md">
+      <p class="font-bold text-blue-900">มีสลิปเงินเดือน</p>
+      <p class="mt-1 text-sm text-blue-700">สินเชื่อส่วนบุคคลธนาคาร — เทียบ 6 เจ้าหลัก วงเงินถึงล้าน เพดาน 25%</p>
+    </a>
+    <a href="/loans/no-payslip/" class="rounded-xl border border-blue-100 bg-white p-4 shadow-sm hover:shadow-md">
+      <p class="font-bold text-blue-900">อาชีพอิสระ / ไม่มีสลิป</p>
+      <p class="mt-1 text-sm text-blue-700">เส้นทางที่ยังเปิด: statement, นาโน, ออมสิน, จำนำทะเบียน</p>
+    </a>
+    <a href="/loans/bad-credit/" class="rounded-xl border border-blue-100 bg-white p-4 shadow-sm hover:shadow-md">
+      <p class="font-bold text-blue-900">ติดเครดิตบูโร</p>
+      <p class="mt-1 text-sm text-blue-700">ความจริงเรื่อง "ติดบูโร" กู้ได้ไหม และทางที่ควร-ไม่ควรไป</p>
+    </a>
+    <a href="/loans/guarantor/" class="rounded-xl border border-blue-100 bg-white p-4 shadow-sm hover:shadow-md">
+      <p class="font-bold text-blue-900">กู้ร่วม / มีคนค้ำ / ถูกขอให้ค้ำ</p>
+      <p class="mt-1 text-sm text-blue-700">ภาระทางกฎหมายของผู้ค้ำที่ควรรู้ก่อนเซ็น — ฝั่งผู้กู้และผู้ค้ำ</p>
+    </a>
+  </div>
+
+  <RelatedLinks
+    items={[
+      { href: '/urgent/', label: 'ต้องการเงินด่วน — ดูทางเลือกตามจำนวน' },
+      { href: '/calc/loan/', label: 'คำนวณค่างวดก่อนกู้' },
+      { href: '/apps/check-legal/', label: 'เช็คผู้ให้กู้ถูกกฎหมายกับระบบ ธปท.' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>
