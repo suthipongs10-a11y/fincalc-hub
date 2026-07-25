@@ -1,0 +1,77 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import DepositCalc from '../../components/DepositCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณดอกเบี้ยเงินฝาก — ฝากประจำ/ออมรายเดือน ปลายทางได้เท่าไหร่ (หลังหักภาษี)';
+const metaTitle = 'คำนวณดอกเบี้ยเงินฝากทบต้น ฟรี — รวมภาษี 15% ให้แล้ว | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณเงินฝากทบต้น: เงินก้อนตั้งต้น + ฝากเพิ่มรายเดือน เห็นยอดปลายทางจริงหลังหักภาษีดอกเบี้ย 15% — ตัวเลขที่ธนาคารมักไม่โชว์ให้ครบ';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณดอกเบี้ยเงินฝาก ยืมเงิน.com',
+    url: SITE.url + '/calc/deposit/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'ดอกเบี้ยเงินฝากโดนหักภาษีเมื่อไหร่?', a: 'ดอกเบี้ยเงินฝากประจำถูกหักภาษี ณ ที่จ่าย 15% เสมอ — ส่วนออมทรัพย์ทั่วไปได้รับยกเว้นเมื่อดอกเบี้ยรวมทั้งปีไม่เกิน 20,000 บาท (เกินแล้วโดน 15% ทั้งก้อน) และบัญชีเงินฝากปลอดภาษีแบบผูกฝากรายเดือน 24-36 งวดได้รับยกเว้นตามเงื่อนไข — เครื่องนี้ให้เลือกโหมด 15% หรือ 0% ตามบัญชีของคุณ' },
+  { q: 'ทำไมยอดปลายทางน้อยกว่าที่โฆษณาธนาคารบอก?', a: 'ป้ายโฆษณามักโชว์อัตราดอกเบี้ยแบบยังไม่หักภาษี และบางทีเป็นอัตราเฉพาะช่วง/ขั้นบันได — เครื่องนี้หักภาษีให้เห็นเงินจริงที่จะได้ ซึ่งคือตัวเลขที่ควรใช้ตัดสินใจ' },
+  { q: 'ตัวอย่าง: 50,000 + ฝากเดือนละ 2,000 ที่ 1.5% สามปี ได้เท่าไหร่?', a: 'ฝากรวม 122,000 บาท → ปลายทาง ~125,313 บาท = ดอกเบี้ยสุทธิ ~3,313 บาทหลังหักภาษี 15% — เห็นชัดว่าที่เรตออมทรัพย์ ดอกเบี้ยคือผลพลอยได้ ตัวสร้างเงินจริงคือวินัยการฝาก 2,000 ทุกเดือน' },
+  { q: 'มีหนี้อยู่ ควรออมหรือโปะหนี้ก่อน?', a: 'เทียบอัตราตรง ๆ: เงินฝากได้ ~0.5-2% ต่อปี แต่หนี้บัตร/สินเชื่อบุคคลคิด 16-33% — การโปะหนี้คือ "การลงทุน" ที่ได้ผลตอบแทนเท่าดอกเบี้ยเงินกู้แบบไร้ความเสี่ยง สูตรที่สมดุล: เก็บเงินฉุกเฉินขั้นต่ำ 1 เดือนของรายจ่ายไว้ก่อน แล้วที่เหลือโปะหนี้ดอกแพงให้หมดก่อนออมจริงจัง' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณดอกเบี้ยเงินฝาก' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <DepositCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">สูตรที่ใช้</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+    <p class="text-xs font-semibold tracking-wide text-blue-600 uppercase">ทบต้นรายเดือน + ฝากเพิ่มปลายงวด</p>
+    <p class="mt-1 font-mono text-sm whitespace-nowrap text-blue-950">FV = P(1 + i)ⁿ + m((1 + i)ⁿ − 1) ÷ i · แล้วหักภาษีดอกเบี้ยตามโหมดที่เลือก</p>
+  </div>
+  <ul class="space-y-1 text-sm">
+    <li><span class="font-mono font-semibold text-blue-950">P</span> — เงินก้อนตั้งต้น · <span class="font-mono font-semibold text-blue-950">m</span> — ยอดฝากรายเดือน · <span class="font-mono font-semibold text-blue-950">i</span> — ดอกเบี้ยต่อเดือน (ต่อปี ÷ 12) · <span class="font-mono font-semibold text-blue-950">n</span> — จำนวนเดือน</li>
+  </ul>
+  <p>
+    โค้ดคำนวณผ่านชุดทดสอบเทียบกับสูตร closed-form ทุกเคสก่อนขึ้นเว็บ
+    (<a href="/editorial-policy/" class="font-medium text-blue-700 underline hover:text-blue-950">นโยบายการตรวจสอบของเรา</a>)
+    ธนาคารจริงอาจจ่ายดอกเป็นรอบ 3/6/12 เดือนซึ่งให้ผลต่างเล็กน้อยจากทบรายเดือน
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ใช้คู่กับฝั่งหนี้ให้เป็น</h2>
+  <p>
+    เว็บนี้เป็นเว็บเรื่องยืมเงิน — และความจริงที่ตรงที่สุดคือ:
+    <strong>ถ้ายังมีหนี้ดอกเกิน 10% อยู่ อย่าเพิ่งภูมิใจกับดอกเงินฝาก 1.5%</strong>
+    ลองใส่ยอดหนี้ของคุณใน<a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณสินเชื่อ</a>แล้วดูดอกเบี้ยที่จ่ายต่อปี
+    เทียบกับดอกฝากที่ได้ — ตัวเลขจะบอกเองว่าเงินก้อนถัดไปควรไปทางไหน
+    (ยกเว้นเงินฉุกเฉินขั้นต่ำที่ควรมีเสมอ)
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/loan/', label: 'ฝั่งหนี้: คำนวณดอกเบี้ยที่กำลังจ่าย' },
+      { href: '/calc/dsr/', label: 'ภาระหนี้ต่อรายได้ของคุณโอเคไหม' },
+      { href: '/knowledge/glossary/', label: 'ศัพท์การเงิน: ทบต้น ลดต้นลดดอก คืออะไร' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

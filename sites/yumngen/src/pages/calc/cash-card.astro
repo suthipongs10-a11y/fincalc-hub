@@ -1,0 +1,78 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import CashCardCalc from '../../components/CashCardCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณดอกเบี้ยบัตรกดเงินสด — กดแล้วเสียวันละกี่บาท จ่ายเท่านี้อีกกี่เดือนหมด';
+const metaTitle = 'คำนวณดอกเบี้ยบัตรกดเงินสด ฟรี — ดอกต่อวัน+เดือนที่จะหมดหนี้ | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณบัตรกดเงินสด: ใส่ยอดที่กด ดอกเบี้ย และยอดจ่ายต่อเดือน เห็นทันทีว่าดอกเบี้ยเดินวันละกี่บาท จ่ายแบบนี้อีกกี่เดือนหมด และเตือนเมื่อยอดจ่ายไม่พอดอกเบี้ย';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณบัตรกดเงินสด ยืมเงิน.com',
+    url: SITE.url + '/calc/cash-card/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'บัตรกดเงินสดคิดดอกเบี้ยยังไง?', a: 'คิดรายวันจากยอดคงเหลือ ตั้งแต่วันที่กดจนถึงวันจ่ายคืน (ไม่มีระยะปลอดดอกเบี้ยแบบรูดบัตรเครดิต) เพดานรวมตามกฎหมาย 25% ต่อปี — กด 20,000 ที่เพดานคือดอกวันละ ~13.70 บาท เดือนละ ~417 บาท เดินทุกวันไม่มีวันหยุด' },
+  { q: 'จ่ายขั้นต่ำไปเรื่อย ๆ จะเป็นยังไง?', a: 'ขั้นต่ำ (มัก 3-5% ของยอด) ถูกออกแบบให้จ่ายไหว ไม่ได้ออกแบบให้หนี้หมดไว: ยิ่งยอดลด ขั้นต่ำยิ่งลด การผ่อนยิ่งลากยาว — วิธีหักวงจร: ล็อกยอดจ่ายคงที่ (เช่น เท่าขั้นต่ำเดือนแรกทุกเดือน) ตัวเลขในเครื่องนี้ใช้แบบยอดจ่ายคงที่ ซึ่งจบเร็วกว่าขั้นต่ำแบบลดตามมาก' },
+  { q: 'ตัวอย่าง 20,000 ที่ 25% จ่ายเดือนละเท่าไหร่ดี?', a: 'จ่าย 1,000: หมดใน 27 เดือน ดอกรวม ~6,142 บาท (เกือบ 1 ใน 3 ของเงินต้น!) · จ่าย 1,500: หมดใน 16 เดือน ดอก ~3,676 · จ่าย 3,000: หมดใน 8 เดือน ดอก ~1,762 — สรุปสั้น: เพิ่มยอดจ่ายเท่าตัว ดอกหายไปมากกว่าครึ่ง' },
+  { q: 'ควรเอาสินเชื่อบุคคลมาปิดบัตรกดเงินสดไหม?', a: 'ถ้าได้เรตต่ำกว่าชัดเจน (เช่น สินเชื่อธนาคาร 15-18% เทียบบัตรที่ 25%) และตั้งใจปิดวงจร — คุ้ม เพราะเปลี่ยนหนี้หมุนเวียนไม่มีเส้นชัยเป็นงวดที่จบแน่นอน แต่กฎเหล็กคือปิดแล้วอย่ากดใหม่ ไม่งั้นจะถือหนี้สองก้อนแทนหนึ่ง' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณบัตรกดเงินสด' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <CashCardCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางที่ควรดูก่อนกด: 20,000 บาท ที่เพดาน 25%</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">จ่ายต่อเดือน</th>
+          <th class="px-4 py-3 font-semibold">หมดใน</th>
+          <th class="px-4 py-3 font-semibold">ดอกเบี้ยรวม</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50"><td class="px-4 py-3">1,000 บาท</td><td class="px-4 py-3">27 เดือน</td><td class="px-4 py-3 text-warn-800">6,142 บาท</td></tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40"><td class="px-4 py-3">1,500 บาท</td><td class="px-4 py-3">16 เดือน</td><td class="px-4 py-3">3,676 บาท</td></tr>
+        <tr class="border-t border-blue-50"><td class="px-4 py-3">3,000 บาท</td><td class="px-4 py-3">8 เดือน</td><td class="px-4 py-3 text-accent-700">1,762 บาท</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    ระหว่างนั้นดอกเบี้ยเดิน<strong>วันละ ~13.70 บาท</strong> — กาแฟหนึ่งแก้วทุกวัน
+    ที่จ่ายให้ธนาคารเฉย ๆ นี่คือเหตุผลที่บัตรกดเงินสดเหมาะกับ "ขาดมือสั้น ๆ
+    แล้วรีบคืน" ไม่ใช่แหล่งเงินระยะยาว ถ้าต้องถือหนี้เกิน 6 เดือน
+    สินเชื่อบุคคลเรตต่ำกว่าเป็นทางที่ถูกกว่า
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/loan/', label: 'เทียบ: ย้ายไปสินเชื่อบุคคลประหยัดเท่าไหร่' },
+      { href: '/knowledge/interest-caps/', label: 'เพดานดอกเบี้ยทุกประเภท — บัตรกดเงินสดอยู่ที่ 25%' },
+      { href: '/urgent/', label: 'ต้องการเงินด่วน — ดูทางเลือกทั้งหมดตามจำนวน' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

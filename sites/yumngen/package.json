@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node tests/loan-check.mjs && node tests/flat-check.mjs",
+    "test": "node tests/loan-check.mjs && node tests/flat-check.mjs && node tests/extra-check.mjs",
     "astro": "astro"
   },
   "dependencies": {

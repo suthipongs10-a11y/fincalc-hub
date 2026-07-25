@@ -1,0 +1,78 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import DsrCalc from '../../components/DsrCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณ DSR — เช็คว่ากู้เพิ่มไหวไหม ก่อนธนาคารเป็นคนบอก';
+const metaTitle = 'คำนวณ DSR ภาระหนี้ต่อรายได้ ฟรี — กู้เพิ่มได้อีกเท่าไหร่? | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณ DSR (Debt Service Ratio): ใส่รายได้กับค่างวดหนี้ทั้งหมด รู้ทันทีว่าภาระหนี้กี่ % อยู่โซนไหน และยังกู้เพิ่มได้อีกเดือนละเท่าไหร่ก่อนชนเส้น 40% ที่ธนาคารใช้';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณ DSR ยืมเงิน.com',
+    url: SITE.url + '/calc/dsr/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'DSR คิดยังไง อะไรนับเป็น "หนี้" บ้าง?', a: 'DSR = ค่างวดหนี้รวมต่อเดือน ÷ รายได้ต่อเดือน × 100 — นับทุกภาระผ่อน: บ้าน รถ สินเชื่อบุคคล ผ่อนของ ขั้นต่ำบัตรเครดิต/บัตรกดเงินสด และหนี้ที่คุณเป็นผู้กู้ร่วม ฝั่งรายได้ใช้รายได้รวมก่อนหักที่พิสูจน์ได้ (ฐานเงินเดือน+รายได้ประจำอื่นที่มีหลักฐาน)' },
+  { q: 'เส้น 30% กับ 40% มาจากไหน?', a: 'เป็นแนวปฏิบัติที่สถาบันการเงินใช้ประเมินความเสี่ยง: ต่ำกว่า 30% ถือว่ามีกันชนดี, 30-40% เริ่มตึงและบางเจ้าเริ่มเข้ม, เกิน 40% ส่วนใหญ่ปฏิเสธหรือลดวงเงิน (บางประเภท/บางเจ้ายืดหยุ่นกว่านี้ตามรายได้) — ไม่ใช่กฎหมายตายตัว แต่เป็นเกณฑ์ที่ชีวิตจริงก็สอดคล้อง: เกิน 40% เมื่อไหร่ เงินเดือนเกือบครึ่งหายไปกับหนี้ก่อนได้กิน' },
+  { q: 'DSR เกินแล้วอยากกู้บ้าน ทำยังไง?', a: 'สามคันโยก: (1) ปิดหนี้เล็ก ๆ ที่ค่างวดสูงเทียบยอด (ผ่อนของ/บัตร) ก่อนยื่น — ลด DSR เร็วสุด (2) เพิ่มรายได้ที่พิสูจน์ได้ (รายได้เสริมต้องมีหลักฐานสม่ำเสมอ 6 เดือนขึ้น) (3) กู้ร่วมกับคู่สมรส/ครอบครัวเพื่อรวมฐานรายได้ — แล้วกลับมาเช็คเครื่องนี้ใหม่ก่อนยื่นจริง' },
+  { q: 'ทำไมธนาคารบอกวงเงินไม่เท่าที่เครื่องนี้ชี้?', a: 'เครื่องนี้บอก "เพดานค่างวด" ตามเกณฑ์ทั่วไป — ธนาคารจริงยังดูองค์ประกอบอื่น: ความมั่นคงอาชีพ ประวัติบูโร อายุ (กำหนดจำนวนปีกู้สูงสุด) และนโยบายสินเชื่อช่วงนั้น ใช้ตัวเลขนี้เป็นกรอบวางแผน แล้วให้ธนาคารประเมินจริงอีกชั้น' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณ DSR' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <DsrCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">สูตรและเส้นแบ่งโซน</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+    <p class="text-xs font-semibold tracking-wide text-blue-600 uppercase">สูตร</p>
+    <p class="mt-1 font-mono text-sm whitespace-nowrap text-blue-950">DSR = ค่างวดหนี้รวมต่อเดือน ÷ รายได้ต่อเดือน × 100</p>
+  </div>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="w-32 bg-accent-50 px-4 py-2.5 text-left font-bold text-accent-700">≤ 30%</th><td class="px-4 py-2.5">โซนสบาย — มีกันชนรับเหตุไม่คาดคิด ธนาคารต้อนรับ</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-warn-50 px-4 py-2.5 text-left font-bold text-warn-700">30–40%</th><td class="px-4 py-2.5">โซนตึง — ยังกู้ได้แต่ควรคิดหนัก ชีวิตเริ่มไวต่อรายจ่ายฉุกเฉิน</td></tr>
+        <tr><th scope="row" class="bg-warn-100 px-4 py-2.5 text-left font-bold text-warn-800">&gt; 40%</th><td class="px-4 py-2.5">โซนเกิน — ธนาคารส่วนใหญ่ปฏิเสธ และเป็นสัญญาณต้องลดหนี้ ไม่ใช่เพิ่ม</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตัวอย่าง: เงินเดือน 30,000 ผ่อนอยู่ 6,000</h2>
+  <p>
+    DSR ปัจจุบัน = 20% (โซนสบาย) — เพดาน 40% คือค่างวดรวม 12,000 บาท
+    แปลว่ายังรับค่างวดใหม่ได้อีก <strong>6,000 บาท/เดือน</strong>
+    เอาตัวเลขนี้ไปแปลงเป็นวงเงินกู้ได้ที่<a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณสินเชื่อ</a>
+    (เช่น 6,000/เดือน ที่ 20% 48 งวด ≈ กู้ได้ราวสองแสน) —
+    นี่คือวิธี "คิดแบบธนาคาร" ก่อนไปเจอธนาคารจริง
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/loan/', label: 'แปลงค่างวดที่ไหว → วงเงินที่กู้ได้' },
+      { href: '/calc/home/', label: 'จะกู้บ้าน — คำนวณค่างวดบ้านก่อน' },
+      { href: '/loans/', label: 'DSR ผ่านแล้ว — เลือกประเภทสินเชื่อ' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

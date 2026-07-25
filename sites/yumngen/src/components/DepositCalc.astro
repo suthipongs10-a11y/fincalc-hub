@@ -1,0 +1,76 @@
+---
+/** คำนวณดอกเบี้ยเงินฝากทบต้น: ก้อนแรก + ฝากรายเดือน + ภาษี 15% */
+---
+
+<div class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm" id="dp">
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="yc-label" for="dp-principal">เงินก้อนตั้งต้น (บาท)</label>
+      <input class="yc-input" id="dp-principal" type="text" inputmode="numeric" value="50,000" />
+    </div>
+    <div>
+      <label class="yc-label" for="dp-monthly">ฝากเพิ่มต่อเดือน (บาท)</label>
+      <input class="yc-input" id="dp-monthly" type="text" inputmode="numeric" value="2,000" />
+    </div>
+    <div>
+      <label class="yc-label" for="dp-rate">ดอกเบี้ยต่อปี (%)</label>
+      <input class="yc-input" id="dp-rate" type="number" step="0.01" min="0" max="10" value="1.5" />
+    </div>
+    <div>
+      <label class="yc-label" for="dp-years">ระยะเวลาฝาก (ปี)</label>
+      <input class="yc-input" id="dp-years" type="number" step="0.5" min="0.5" max="40" value="3" />
+    </div>
+    <div class="sm:col-span-2">
+      <label class="yc-label" for="dp-tax">ภาษีดอกเบี้ย (%)</label>
+      <select class="yc-input" id="dp-tax">
+        <option value="15" selected>15% — เงินฝากทั่วไป/ประจำ</option>
+        <option value="0">0% — บัญชีที่ได้รับยกเว้น (ออมทรัพย์ดอกไม่เกินเกณฑ์/ปลอดภาษี)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="mt-5 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">ยอดสุทธิปลายทาง</p>
+      <p class="mt-1 text-xl font-bold text-accent-700" id="dp-final">—</p>
+    </div>
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">เงินที่ฝากทั้งหมด</p>
+      <p class="mt-1 text-xl font-bold text-blue-950" id="dp-deposited">—</p>
+    </div>
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">ดอกเบี้ยสุทธิ (หลังภาษี)</p>
+      <p class="mt-1 text-xl font-bold text-blue-950" id="dp-net">—</p>
+    </div>
+  </div>
+  <p class="mt-4 text-center text-xs text-blue-600">แบบจำลองทบต้นรายเดือน อัตราคงที่ตลอดช่วง — ของจริงธนาคารอาจจ่ายดอกเป็นรอบ 3/6/12 เดือน · คำนวณในเครื่องคุณ</p>
+</div>
+
+<script>
+  import { computeDeposit } from '../lib/extra.js';
+  import { baht0 } from '../lib/th.js';
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const ids = ['dp-principal', 'dp-monthly', 'dp-rate', 'dp-years', 'dp-tax'];
+  const els = ids.map($);
+  const num = (el: HTMLInputElement) => parseFloat(el.value.replace(/[^\d.]/g, '')) || 0;
+
+  function compute() {
+    const [principal, monthly, rate, years] = els.slice(0, 4).map(num);
+    const tax = parseFloat(($('dp-tax') as HTMLSelectElement).value);
+    const months = Math.round(years * 12);
+    if (months <= 0 || (principal <= 0 && monthly <= 0)) return;
+    const r = computeDeposit({ principal, monthly, annualRatePct: rate, months, taxPct: tax });
+    $('dp-final').textContent = baht0(r.finalBalance);
+    $('dp-deposited').textContent = baht0(r.totalDeposited);
+    $('dp-net').textContent = baht0(r.interestNet);
+  }
+  let t: ReturnType<typeof setTimeout>;
+  els.forEach((el) => {
+    el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(compute, 150); });
+    el.addEventListener('change', compute);
+  });
+  [els[0], els[1]].forEach((el) =>
+    el.addEventListener('blur', () => { const v = num(el); if (v > 0) el.value = v.toLocaleString('th-TH'); })
+  );
+  compute();
+</script>

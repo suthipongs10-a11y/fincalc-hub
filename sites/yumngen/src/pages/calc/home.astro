@@ -1,0 +1,78 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import HomeCalc from '../../components/HomeCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณผ่อนบ้าน — ค่างวด ดอกเบี้ยรวมทั้งสัญญา และพลังของการโปะ';
+const metaTitle = 'คำนวณผ่อนบ้านออนไลน์ ฟรี — ค่างวด+ดอกเบี้ยรวม+โปะบ้าน | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณผ่อนบ้านฟรี: ใส่ราคาบ้าน เงินดาวน์ ดอกเบี้ย ระยะเวลา เห็นค่างวดและดอกเบี้ยรวมทั้งสัญญาทันที พร้อมทดลองโปะเพื่อดูว่าประหยัดดอกเบี้ยได้เป็นล้านจริงไหม';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณผ่อนบ้าน ยืมเงิน.com',
+    url: SITE.url + '/calc/home/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'ควรใส่ดอกเบี้ยเท่าไหร่ ในเมื่อดอกบ้านลอยตัว?', a: 'สินเชื่อบ้านไทยมักมีโปร 1-3 ปีแรกถูก แล้วลอยตัวอิง MRR-ส่วนลด — วิธีใช้เครื่องนี้ให้ตรงจริง: ใส่ "ค่าเฉลี่ยที่คาดทั้งสัญญา" (เช่น โปร 3 ปีแรก 3.5% หลังจากนั้น ~6.5-7% เฉลี่ยราว 6-6.5%) หรือคำนวณสองรอบด้วยเรตโปรและเรตลอยตัวเพื่อเห็นช่วงต่ำสุด-สูงสุดของค่างวด' },
+  { q: 'กู้บ้านได้กี่เท่าของรายได้?', a: 'แนวปฏิบัติทั่วไป: วงเงินราว 40-60 เท่าของรายได้ต่อเดือน (แล้วแต่ธนาคาร/โปรไฟล์) แต่ตัวตัดจริงคือค่างวดต่อเดือนต้องไม่ทำให้ภาระหนี้รวมเกิน ~40% ของรายได้ — เช็คของตัวเองได้ที่เครื่องคำนวณ DSR ของเรา' },
+  { q: 'โปะบ้านคุ้มจริงไหม?', a: 'คุ้มที่สุดในบรรดาหนี้ก้อนยาว: บ้าน 30 ปีดอกเบี้ยรวมมักเกินตัวบ้านครึ่งหลัง การโปะเดือนละ 2,000 บนยอด 2.7 ล้านที่ 6.5% ประหยัดดอกเบี้ยได้ราวหนึ่งล้านบาทและจบเร็วขึ้น 7 ปีกว่า — สินเชื่อบ้านไทยส่วนใหญ่โปะได้ไม่มีค่าปรับ (เช็คเงื่อนไข refinance ช่วง 3 ปีแรกในสัญญา)' },
+  { q: 'ค่างวดจริงมีอะไรเพิ่มจากตัวเลขนี้ไหม?', a: 'มี: ประกันอัคคีภัย (บังคับ), ประกันชีวิตคุ้มครองวงเงิน MRTA (มักถูกเสนอ — เลือกได้), ค่าจดจำนอง 1% ค่าประเมิน ฯลฯ ตอนกู้ — ตัวเลขจากเครื่องนี้คือค่างวดสินเชื่อล้วน ใช้วางแผนหลักได้ แต่เผื่องบราว 2-3% ของราคาบ้านสำหรับค่าใช้จ่ายวันโอน' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณผ่อนบ้าน' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <HomeCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">ตัวอย่างจริง: บ้าน 3 ล้าน ดาวน์ 300,000</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ยอดกู้</th><td class="px-4 py-2.5">2,700,000 บาท @ 6.5% เฉลี่ย 30 ปี</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ค่างวด</th><td class="px-4 py-2.5">17,066 บาท/เดือน</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ดอกเบี้ยรวม 30 ปี</th><td class="px-4 py-2.5 font-bold text-warn-800">3,443,701 บาท — มากกว่าเงินต้น!</td></tr>
+        <tr><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ถ้าโปะเดือนละ 2,000</th><td class="px-4 py-2.5 font-bold text-accent-700">จบใน 22 ปีครึ่ง ประหยัดดอกเบี้ย ~1,001,202 บาท</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    บรรทัดสุดท้ายคือเหตุผลที่หน้านี้มีช่องโปะ: บนหนี้ก้อนยาว การโปะเล็ก ๆ
+    สม่ำเสมอมีผลระดับ "ล้านบาท" เพราะดอกเบี้ยบ้านคิดจากยอดคงเหลือทุกเดือน
+    ตลอดสามสิบปี — เงินโปะเดือนแรก ๆ ทำงานให้คุณนานที่สุด
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ใช้เครื่องนี้ตอนไหนได้บ้าง</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li><strong>ก่อนซื้อ:</strong> ทดลองราคาบ้านหลายระดับจนค่างวดอยู่ในงบ (ค่างวด ≤ ~30% ของรายได้ = ปลอดภัย เช็คแม่น ๆ ที่<a href="/calc/dsr/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณ DSR</a>)</li>
+    <li><strong>เทียบข้อเสนอธนาคาร:</strong> ใส่เรตเฉลี่ยของแต่ละเจ้า ดูดอกเบี้ยรวมต่างกันเท่าไหร่ — ต่าง 0.25% บนยอดล้าน ๆ คือหลักแสนตลอดสัญญา</li>
+    <li><strong>ผ่อนอยู่แล้ว:</strong> ใส่ยอดคงเหลือ+งวดที่เหลือ แล้วลองยอดโปะ หรือเทียบกับรีไฟแนนซ์เมื่อครบ 3 ปี</li>
+  </ul>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/dsr/', label: 'เช็คก่อนว่ากู้ไหวแค่ไหน — คำนวณ DSR' },
+      { href: '/calc/loan/', label: 'คำนวณสินเชื่อทั่วไป (ลดต้นลดดอก)' },
+      { href: '/loans/personal/', label: 'ต้องการเงินก้อนไม่ใช่บ้าน — สินเชื่อส่วนบุคคล' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>
