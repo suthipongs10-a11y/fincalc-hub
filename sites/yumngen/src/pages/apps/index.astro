@@ -1,0 +1,91 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import appsData from '../../data/apps.json';
+const meta = appsData.meta;
+
+const h1 = 'แอพยืมเงินถูกกฎหมาย 2569 — รายชื่อที่มีใบอนุญาต ธปท. พร้อมวงเงิน-ดอกเบี้ยจริง';
+const metaTitle = 'แอพยืมเงินถูกกฎหมาย 2569 มีแอพไหนบ้าง? เช็คใบอนุญาต ธปท. | ยืมเงิน.com';
+const description =
+  'รวมแอพกู้เงินถูกกฎหมายที่มีใบอนุญาตภายใต้ ธปท. ปี 2569: LINE BK, Finnix, เงินทันเด้อ, Rabbit Cash, KKP Cash Now, Krungsri iFIN — วงเงิน ดอกเบี้ยตามเพดานจริง และวิธีเช็คแอพเถื่อนด้วยตัวเอง';
+
+const faqs = [
+  { q: 'แอพยืมเงินถูกกฎหมาย ดูยังไง?', a: 'หลักเดียวที่ชัวร์: ชื่อบริษัทผู้ให้บริการต้องอยู่ในฐานข้อมูลผู้ได้รับใบอนุญาตของธนาคารแห่งประเทศไทย (ระบบ "เช็กแอปเงินกู้" ที่ bot.or.th) — ไม่ใช่ดูจากรีวิว ดาว หรือยอดโหลด เรามีหน้าอธิบายวิธีเช็คทีละขั้น' },
+  { q: 'ดอกเบี้ยแอพพวกนี้เท่าไหร่?', a: 'ตามเพดาน ธปท. ของใบอนุญาตแต่ละประเภท: สินเชื่อส่วนบุคคลไม่เกิน 25% ต่อปี, นาโนไฟแนนซ์ไม่เกิน 33% ต่อปี — แอพที่คิดเกินนี้คือผิดกฎหมายแน่นอน ส่วนอัตราจริงของแต่ละคนขึ้นกับโปรไฟล์ ธนาคารมักถูกกว่าแอพนาโนมาก' },
+  { q: 'ไม่มีสลิปเงินเดือน กู้แอพไหนได้?', a: 'กลุ่มที่ออกแบบมาเพื่ออาชีพอิสระโดยตรง: Finnix, เงินทันเด้อ, LINE BK (วงเงินนาโน), Rabbit Cash — ใช้การเดินบัญชีและข้อมูลทางเลือกพิจารณาแทนสลิป แลกกับดอกเบี้ยเพดานสูงกว่า (ถึง 33%)' },
+  { q: 'สมัครหลายแอพพร้อมกันเพิ่มโอกาสไหม?', a: 'ตรงข้าม — การสมัครถี่ ๆ ในเวลาสั้นทำให้ระบบมองว่าคุณร้อนเงินผิดปกติและเสี่ยงขึ้น แนะนำเลือกแอพที่ตรงโปรไฟล์ที่สุด 1-2 ที่ ถ้าไม่ผ่านให้เว้นระยะ ปรับการเดินบัญชี แล้วค่อยลองใหม่' },
+  { q: 'ทำไมหน้านี้มีแค่ 6 แอพ?', a: 'เราลงเฉพาะแอพที่ตรวจข้อมูลไขว้ได้ครบตามมาตรฐานของเรา (ใบอนุญาต วงเงิน เพดานดอกเบี้ย จากแหล่งที่ยืนยันกันได้ ≥2 แหล่ง) — แอพอื่นที่ถูกกฎหมายมีอีก และเราจะทยอยเพิ่มเมื่อผ่านการตรวจ ไม่ลงเพื่อให้ครบจำนวนแล้วข้อมูลผิด' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'แอพยืมเงินถูกกฎหมาย' }]}
+  updatedISO="2026-07-25"
+  kind="shield"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>หลักการเดียวที่ต้องจำ:</strong> แอพถูกกฎหมาย =
+    ชื่อบริษัทอยู่ในฐานข้อมูลผู้ได้รับใบอนุญาตของ <strong>ธนาคารแห่งประเทศไทย</strong>
+    และดอกเบี้ยไม่เกินเพดาน (ส่วนบุคคล 25% · นาโน 33% ต่อปี) —
+    ทุกแอพในหน้านี้ผ่านเกณฑ์นั้น ณ วันที่ตรวจ ({meta.verifiedThai})
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางรวม — เทียบเร็วทั้ง 6 แอพ</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">แอพ</th>
+          <th class="px-4 py-3 font-semibold">วงเงิน</th>
+          <th class="px-4 py-3 font-semibold">ดอกเบี้ย</th>
+          <th class="px-4 py-3 font-semibold">จุดเด่น</th>
+        </tr>
+      </thead>
+      <tbody>
+        {appsData.apps.map((a, i) => (
+          <tr class:list={['border-t border-blue-50 align-top', i % 2 ? 'bg-blue-50/40' : '']}>
+            <td class="px-4 py-3 whitespace-nowrap"><a href={`/apps/${a.slug}/`} class="font-medium text-blue-700 underline hover:text-blue-950">{a.name}</a></td>
+            <td class="px-4 py-3">{a.amountRange.split('·')[0]}</td>
+            <td class="px-4 py-3">{a.rate.split('—')[0].split('(')[0]}</td>
+            <td class="px-4 py-3">{a.strengths.split('·')[0]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">เลือกยังไงให้ตรงกับตัวเอง</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li><strong>มีสลิปเงินเดือน + ต้องการก้อนใหญ่/ดอกต่ำ:</strong> ไปทางธนาคารก่อนเสมอ — <a href="/apps/kkp-cash-now/" class="font-medium text-blue-700 underline hover:text-blue-950">KKP Cash Now</a> หรือ <a href="/apps/krungsri-ifin/" class="font-medium text-blue-700 underline hover:text-blue-950">Krungsri iFIN</a> (เริ่ม 9.99% เพดาน 25%)</li>
+    <li><strong>อาชีพอิสระ/ค้าขาย ไม่มีสลิป:</strong> <a href="/apps/finnix/" class="font-medium text-blue-700 underline hover:text-blue-950">Finnix</a>, <a href="/apps/money-thunder/" class="font-medium text-blue-700 underline hover:text-blue-950">เงินทันเด้อ</a> หรือ <a href="/apps/line-bk/" class="font-medium text-blue-700 underline hover:text-blue-950">LINE BK วงเงินนาโน</a> — เพดาน 33% จึงควรกู้สั้น</li>
+    <li><strong>อยากได้วงเงินหมุนเวียนกันขาดมือ:</strong> <a href="/apps/finnix/" class="font-medium text-blue-700 underline hover:text-blue-950">Finnix</a> หรือ <a href="/apps/rabbit-cash/" class="font-medium text-blue-700 underline hover:text-blue-950">Rabbit Cash</a> แบบ revolving — คิดดอกเฉพาะที่เบิกใช้</li>
+  </ul>
+  <p>
+    ก่อนสมัครทุกครั้ง: เอาวงเงิน + ดอกเบี้ย + จำนวนงวด ไปใส่
+    <a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณสินเชื่อ</a>
+    เพื่อดูดอกเบี้ยรวมทั้งสัญญาก่อน — ตัวเลขก้อนเดียวนี้เปลี่ยนการตัดสินใจได้มากกว่ารีวิวใด ๆ
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ธงแดงของแอพเถื่อน (จำ 3 ข้อพอ)</h2>
+  <ol class="list-decimal space-y-2 pl-6">
+    <li>ให้โอน "ค่าค้ำประกัน/ค่าธรรมเนียม/ค่าปลดล็อก" ก่อนได้เงินกู้ — ผู้ให้กู้จริงหักจากยอดกู้ ไม่มีการให้โอนก่อน</li>
+    <li>ส่งลิงก์/ไฟล์ .apk ให้ติดตั้งเองนอกสโตร์ — แอพจริงอยู่บน App Store/Play Store เท่านั้น</li>
+    <li>ทวงถามข่มขู่ ประจานผู้ค้ำ โทรหาคนในเบอร์ติดต่อ — พฤติกรรมต้องห้ามตามกฎหมายทวงถามหนี้ ผู้ให้บริการมีใบอนุญาตไม่ทำ</li>
+  </ol>
+  <p>
+    อ่านเชิงลึก: <a href="/apps/check-legal/" class="font-medium text-blue-700 underline hover:text-blue-950">วิธีเช็คแอพเงินกู้กับฐานข้อมูล ธปท. ทีละขั้น</a>
+    · <a href="/apps/illegal-warning/" class="font-medium text-blue-700 underline hover:text-blue-950">กลโกงแอพเถื่อนที่เจอบ่อย</a>
+    · <a href="/apps/illegal-harassment/" class="font-medium text-blue-700 underline hover:text-blue-950">โดนแอพเถื่อนทวงหนี้ ต้องทำยังไง</a>
+  </p>
+
+  <RelatedLinks
+    title="อ่านรายแอพ"
+    items={appsData.apps.map((a) => ({ href: `/apps/${a.slug}/`, label: `${a.name} — วงเงิน ดอกเบี้ย เงื่อนไข ข้อควรระวัง` }))}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

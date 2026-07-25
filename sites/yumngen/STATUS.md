@@ -13,8 +13,18 @@
   2026-07-25 (หน้า official เข้าจาก sandbox ไม่ได้ — 403) · ตัด NT ออก
   เพราะ verify ไม่ได้พอ · โค้ดจริง: AIS *602#, True *919*x#, dtac *110*n#
   (โค้ดใน mockup เจ้าของผิดทั้ง 3 — แจ้งเจ้าของแล้วตั้งแต่รอบแผน)
-- **กำลังทำต่อ:** M2 — /apps/ (แอพถูกกฎหมาย) + /urgent/ (ยืมเงินด่วน
-  ตามจำนวน programmatic)
+- **M2 เสร็จ:** /apps/ 10 หน้า (hub + 6 แอพ dynamic จาก apps.json +
+  check-legal + illegal-warning + illegal-harassment) + /urgent/ 11 หน้า
+  (hub + 10 จำนวน dynamic จาก urgent.js) — รวมทั้งเว็บ **40 หน้า**
+- **Gate M2:** build ผ่าน · tests ผ่าน · 0 broken links (40) · similarity
+  หน้า urgent สูงสุด 28.4% (<70%) · Lighthouse 100×4 ทั้ง 4 template ·
+  ตัวเลขค่างวดทุกตัวใน urgent.js ตรวจกับ engine แล้ว (แก้ 16 จุดที่คลาด)
+- **ข้อมูลแอพ:** apps.json มี 6 แอพที่ตรวจไขว้ได้ครบ (LINE BK, Finnix,
+  เงินทันเด้อ, KKP Cash Now, Krungsri iFIN, Rabbit Cash) — แอพที่เหลือ
+  ในแผน (Promise, เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, TrueMoney,
+  SPayLater, LazPayLater) รอ verify แล้วเพิ่มใน M3/M4
+- **กำลังทำต่อ:** M3 — /loans/ สินเชื่อรายประเภท/รายธนาคาร (ต้องวิจัย
+  ข้อมูลรายธนาคาร) + เครื่องคำนวณเพิ่ม (home/dsr/cash-card)
 
 ## งานฝั่งเจ้าของ (ทำเมื่อสะดวก)
 1. สร้าง Cloudflare Pages โปรเจ็คใหม่: repo เดิม, **Root directory =

@@ -1,0 +1,78 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import appsData from '../../data/apps.json';
+
+export function getStaticPaths() {
+  return appsData.apps.map((app) => ({ params: { slug: app.slug }, props: { app } }));
+}
+
+const { app } = Astro.props;
+const meta = appsData.meta;
+
+const h1 = `${app.name} ยืมเงินได้จริงไหม — วงเงิน ดอกเบี้ย เงื่อนไข (ตรวจสอบแล้ว)`;
+const metaTitle = `${app.name} ยืมเงิน ดีไหม? วงเงิน-ดอกเบี้ย-เอกสาร ปี 2569 | ยืมเงิน.com`;
+const description = `${app.name} โดย ${app.company}: ${app.amountRange} ดอกเบี้ย${app.rate} — ใบอนุญาต จุดแข็ง ข้อควรระวัง และเอกสารที่ใช้ ตรวจสอบล่าสุด ${meta.verifiedThai}`;
+
+const others = appsData.apps.filter((a) => a.slug !== app.slug).slice(0, 3);
+const related = [
+  ...others.map((a) => ({ href: `/apps/${a.slug}/`, label: `${a.name} — วงเงิน ดอกเบี้ย เงื่อนไข` })),
+  { href: '/apps/check-legal/', label: 'วิธีเช็คว่าแอพไหนถูกกฎหมาย (ฐานข้อมูล ธปท.)' },
+  { href: '/calc/loan/', label: 'คำนวณค่างวดก่อนกู้ — เห็นดอกเบี้ยรวมทั้งสัญญา' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'แอพยืมเงินถูกกฎหมาย', href: '/apps/' }, { label: app.name }]}
+  updatedISO="2026-07-25"
+  kind="shield"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>สรุปสั้น:</strong> {app.name} เป็นผู้ให้บริการ<strong>มีใบอนุญาต</strong>
+    ({app.licenseType}) วงเงิน {app.amountRange} ดอกเบี้ย{app.rate}
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ข้อมูลหลัก {app.name}</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="w-40 bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ผู้ให้บริการ</th><td class="px-4 py-2.5">{app.company}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ประเภทใบอนุญาต</th><td class="px-4 py-2.5">{app.licenseType}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">วงเงิน</th><td class="px-4 py-2.5">{app.amountRange}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ดอกเบี้ย</th><td class="px-4 py-2.5">{app.rate}</td></tr>
+        <tr><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">เอกสาร</th><td class="px-4 py-2.5">{app.docs}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-600">
+    ตรวจสอบล่าสุด {meta.verifiedThai} — วงเงิน/โปรโมชันเปลี่ยนได้ ยืนยันกับแอพทางการก่อนสมัคร
+    และตรวจชื่อบริษัทในระบบ "เช็กแอปเงินกู้" ของ ธปท. ด้วยตัวเองเสมอ
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">จุดแข็ง</h2>
+  <p>{app.strengths}</p>
+
+  <h2 class="text-xl font-bold text-blue-950">ข้อควรระวังก่อนกด "สมัคร"</h2>
+  <p>{app.watchouts}</p>
+  <p>
+    กติกาที่ใช้กับทุกแอพ: คำนวณค่างวดกับ
+    <a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณสินเชื่อ</a>
+    ของเราก่อนสมัครทุกครั้ง — ใส่วงเงิน ดอกเบี้ยเพดาน และจำนวนงวด แล้วดู
+    "ดอกเบี้ยรวมทั้งสัญญา" ถ้าเห็นตัวเลขแล้วใจไม่สู้ นั่นคือสัญญาณที่ควรฟัง
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">วิธียืนยันว่าเป็นแอพจริง ไม่ใช่ตัวปลอม</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li>โหลดจาก App Store / Play Store เท่านั้น — ห้ามติดตั้งจากไฟล์ .apk ที่ส่งมาทางแชทเด็ดขาด</li>
+    <li>ตรวจชื่อบริษัท "{app.company.split(' (')[0]}" ในระบบเช็กแอปเงินกู้ของ ธปท. (bot.or.th)</li>
+    <li>ผู้ให้กู้จริงไม่มีนโยบายให้ "โอนค่าค้ำประกัน/ค่าปลดล็อกวงเงิน" ก่อนรับเงินกู้ — เจอแบบนี้คือมิจฉาชีพ 100%</li>
+  </ul>
+
+  <RelatedLinks items={related} />
+
+  <Faq faqs={app.faq} />
+</ArticleLayout>
