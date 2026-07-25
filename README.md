@@ -1,37 +1,32 @@
-# Payoff Logic — payofflogic.com
+# fincalc-hub — Monorepo
 
-Free US-market financial calculator site. Astro (static) + Tailwind CSS,
-hosted on Cloudflare Pages. See `CLAUDE.md` for strategy, `BUILD_PLAN.md`
-for milestones, and `STATUS.md` for current state.
+This repository hosts **multiple independent websites**. Each site is fully
+self-contained in its own folder under `sites/`.
 
-## Local development
+## Sites
 
-```sh
-npm install
-npm run dev       # dev server at localhost:4321
-npm run build     # static build to ./dist
-npm run preview   # serve the production build locally
+| Folder | Site | Domain |
+|--------|------|--------|
+| [`sites/payofflogic/`](sites/payofflogic/) | Payoff Logic — free US financial calculators | payofflogic.com |
+
+## Working on a site
+
+Each site is its own Astro project. Commands run from inside the site folder:
+
+```bash
+cd sites/payofflogic
+npm install      # first time only
+npm run dev      # local dev server
+npm run build    # static build → dist/
+npm test         # unit checks
 ```
 
-## Deploying to Cloudflare Pages
+## Deployment
 
-The site is a fully static build — no functions, no bindings, no database.
+Each site deploys as a **separate Cloudflare Pages project** with its
+*root directory* set to that site's folder (e.g. `sites/payofflogic`). One
+repo can therefore serve several sites on different domains.
 
-1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
-   Connect to Git** and select this GitHub repository.
-2. Build settings:
-   - **Framework preset:** Astro
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Node version:** set environment variable `NODE_VERSION=22`
-3. **Production branch is currently `claude/m0-milestone-398sab`**
-   (set in Settings → Builds & deployments) because milestone work is
-   gated on owner review before merging to `main`. When a milestone is
-   approved for public release, merge to `main` and switch the production
-   branch back to `main`.
-4. After the first deploy, enable **Cloudflare Web Analytics** for the Pages
-   project (Dashboard → Analytics & Logs → Web Analytics) and add the
-   auto-injected beacon — no code change or cookie banner required.
-5. Custom domain: `payofflogic.com` (zone lives in the same Cloudflare
-   account as the Pages project — required for apex domains). `site` in
-   `astro.config.mjs` and `SITE.url` in `src/config.ts` already point at it.
+## Adding a new site
+
+See [`CLAUDE.md`](CLAUDE.md) for the full checklist.

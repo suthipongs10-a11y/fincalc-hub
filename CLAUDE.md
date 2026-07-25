@@ -1,84 +1,43 @@
-# CLAUDE.md — Payoff Logic (payofflogic.com)
+# CLAUDE.md — Monorepo Root
 
-> Single source of truth. Read this file + STATUS.md at the start of EVERY session.
-> Follow milestone gates in BUILD_PLAN.md. Never skip ahead without owner approval.
+> This repository is a **monorepo that hosts multiple independent websites**.
+> Each site lives in its own folder under `sites/` and is fully self-contained
+> (its own Astro project, `package.json`, `CLAUDE.md`, and `STATUS.md`).
 
-## 1. What we are building
+## How to work in this repo (READ FIRST)
 
-A **free financial calculator tool site** targeting the **US market (English)**,
-monetized with display ads (AdSense first, premium networks later) + affiliate.
+1. **Identify which site the request is about**, then work ONLY inside that
+   site's folder (`sites/<name>/`). Do not mix files, data, or context between
+   sites.
+2. **Read that site's own `sites/<name>/CLAUDE.md` + `STATUS.md`** at the start
+   of every session. Those files are the single source of truth for that site.
+   This root file only routes you to the right place.
+3. Run build/test/npm commands **from inside the site folder**, not from the
+   repo root. Each site has its own `node_modules` and scripts.
+4. Never assume rules from one site apply to another. Stacks, domains, and
+   content strategies can differ per site.
 
-Strategy = Tool Site × High-CPC Niche:
-- Tools survive AI Overviews (users must click to *use* a calculator).
-- Finance/loan/mortgage context attracts the highest-paying ad categories
-  (insurance, loans, mortgage advertisers).
-- Long-tail + programmatic state pages avoid competing with big brands head-on.
+## Sites in this repo
 
-**Success metric (12 mo):** 50k+ organic visits/mo from Tier-1 countries, AdSense approved,
-RPM-positive, zero manual content maintenance.
+| Folder | Site | Domain | Status |
+|--------|------|--------|--------|
+| `sites/payofflogic/` | Payoff Logic — US financial calculators | payofflogic.com | Active (see its STATUS.md) |
 
-## 2. Tech stack (do not change without owner approval)
+<!-- Add a row here when a new site is created. Keep this table current. -->
 
-- **Astro.js (latest, static output)** + Tailwind CSS
-- Calculators = vanilla TS island components (`client:visible`), no React needed
-- Hosting: **Cloudflare Pages** (free tier), repo on GitHub
-- No database. All programmatic data lives in `/src/data/*.json`
-- Charts: lightweight (Chart.js via CDN or pure SVG) — keep JS bundle minimal
-- Analytics: Cloudflare Web Analytics (no cookie banner needed initially)
+## Adding a new site
 
-## 3. Site architecture
+1. `mkdir -p sites/<name>` and scaffold its own project inside.
+2. Give it its own `CLAUDE.md` (goals, stack, rules) and `STATUS.md`.
+3. Add a row to the table above.
+4. Deploy as a **separate Cloudflare Pages project** whose *root directory* is
+   set to `sites/<name>/` (one repo → many Pages projects → many domains).
 
-```
-/                          → homepage (tool directory, categories)
-/mortgage-calculator/      → flagship tool (rich: PITI, taxes, PMI, amortization)
-/loan-payoff-calculator/
-/debt-snowball-calculator/
-/refinance-calculator/
-/auto-loan-calculator/
-/[state]/mortgage-calculator/   → 50 programmatic state pages (Milestone 3)
-/guides/[slug]/            → supporting E-E-A-T articles (Milestone 4)
-/about/ /privacy/ /terms/ /contact/  → required for AdSense approval
-```
+## Repo-wide conventions
 
-## 4. Non-negotiable quality rules
-
-1. **Every calculator must be genuinely better-or-equal to top-3 SERP results.**
-   Check competitors before building. Include amortization tables, shareable
-   result URLs (query params), and printable results.
-2. **Programmatic state pages must contain REAL differentiating data:**
-   state property-tax rate, average home price, homestead notes — sourced into
-   `/src/data/states.json` with a `sources` field. No pure find-and-replace pages.
-3. **YMYL compliance:** every page gets a visible disclaimer
-   ("educational purposes, not financial advice"), an About page with a named
-   author entity, and cited data sources. AdSense is strict on finance niches.
-4. **Performance:** Lighthouse ≥ 95 on mobile for every template. Ads come later;
-   don't pre-optimize ad slots, but leave `<!-- AD_SLOT -->` comment markers.
-5. **SEO per page:** unique title/meta, WebApplication + BreadcrumbList schema
-   (JSON-LD; Article+Person on guides), breadcrumbs, internal links between
-   related tools per SEO_PLAN.md. FAQ content on-page is mandatory; FAQPage
-   markup optional (Google removed FAQ rich results 2026-05-07 — owner
-   approved this change 2026-07-11, supersedes the old FAQPage rule).
-6. All UI copy in **US English**. Currency USD. Date format MM/DD/YYYY.
-
-## 5. Workflow rules (owner's standard pattern)
-
-- Milestone-gated. At the end of each milestone: run build, self-audit vs the
-  gate checklist in BUILD_PLAN.md, update STATUS.md, then **git commit + stop**
-  and wait for owner review.
-- Update STATUS.md before ending ANY session (even mid-milestone).
-- Commit messages: `M{n}: short description` e.g. `M1: mortgage calculator core`.
-- If a decision isn't covered here → write the question in STATUS.md
-  under "Pending decisions" and choose the most conservative option.
-
-## 6. Monetization roadmap (context only — no ad code until owner says)
-
-1. Build 5 tools + 10 guides + required pages → apply AdSense
-2. AdSense approved → add slots (below fold near results, in-content on guides)
-3. 10k sessions/mo → evaluate Ezoic/Monumetric; 50k → Mediavine-class
-4. Affiliate layer: relevant finance offers on results pages (owner selects programs)
-
-## 7. Out of scope (do NOT build)
-
-- User accounts, saved data, backend/API of any kind
-- Live mortgage-rate feeds (requires paid API — Phase 2 discussion)
-- Non-US localization
+- Commit messages are prefixed with the site folder so history stays legible,
+  e.g. `payofflogic: M2 refinance calculator` or `<newsite>: initial scaffold`.
+  (Payoff Logic's older `M{n}: ...` milestone convention still applies within
+  its own `sites/payofflogic/CLAUDE.md`.)
+- `.gitignore` at the root covers `dist/`, `.astro/`, `node_modules/` for every
+  site.
