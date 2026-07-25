@@ -1,0 +1,77 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+
+const h1 = 'กฎหมายทวงถามหนี้ — เจ้าหนี้ทำอะไรได้/ไม่ได้ และลูกหนี้ร้องเรียนที่ไหน';
+const metaTitle = 'โดนทวงหนี้แบบไหนผิดกฎหมาย? สิทธิ์ลูกหนี้ตาม พ.ร.บ.ทวงถามหนี้ | ยืมเงิน.com';
+const description =
+  'สรุป พ.ร.บ.การทวงถามหนี้: เวลาที่ทวงได้ ความถี่ ห้ามประจาน ห้ามทวงกับคนอื่น ห้ามข่มขู่ — มีหนี้จริงก็มีสิทธิ์ พร้อมช่องทางร้องเรียนเมื่อโดนทวงผิดกฎหมาย';
+
+const faqs = [
+  { q: 'เป็นหนี้จริง เขาก็ทวงยังไงก็ได้ไม่ใช่เหรอ?', a: 'ไม่ใช่ — การมีหนี้ไม่ได้แปลว่าเสียศักดิ์ศรีความเป็นมนุษย์ กฎหมายกำหนดกรอบการทวงที่ชัดเจน: เวลา ความถี่ วิธีพูด และห้ามเอาหนี้ไปบอกคนอื่น ฝ่าฝืนมีทั้งโทษปกครองและอาญา — หนี้ต้องจ่าย แต่การทวงผิดกฎหมายก็ต้องถูกจัดการเช่นกัน สองเรื่องนี้แยกกัน' },
+  { q: 'ทวงได้เวลาไหน บ่อยแค่ไหน?', a: 'วันจันทร์-ศุกร์ เวลา 08.00-20.00 น. วันหยุดราชการ 08.00-18.00 น. และทวงถามได้ไม่เกินวันละ 1 ครั้ง — โทรรัวทั้งวัน โทรตี 2 หรือฝากข้อความทวงถี่ ๆ คือผิดชัดเจน' },
+  { q: 'ทวงผ่านคนอื่น/ที่ทำงานได้ไหม?', a: 'ห้ามทวงถามหนี้กับบุคคลอื่นที่ไม่ใช่ลูกหนี้ (ติดต่อคนอื่นได้เพียงเพื่อถามที่อยู่ของลูกหนี้ และห้ามเปิดเผยว่าเป็นเรื่องหนี้) ห้ามประจาน ห้ามส่งเอกสารเปิดผนึกที่เห็นว่าเป็นการทวงหนี้ — การโทรบอกหัวหน้า/แม่ว่า "ลูกน้อง/ลูกคุณเป็นหนี้" คือผิดกฎหมาย' },
+  { q: 'โดนทวงผิดกฎหมาย ร้องที่ไหน?', a: 'คณะกรรมการกำกับการทวงถามหนี้ประจำจังหวัด (ที่ว่าการอำเภอ/ศาลากลาง) หรือสถานีตำรวจ — สำหรับเจ้าหนี้ในระบบร้อง ธปท. 1213 เพิ่มได้ ส่วนแก๊งนอกระบบ/ออนไลน์ แจ้ง 1441 (AOC) เก็บหลักฐานเสียง/แชท/เวลาไว้ทุกครั้ง' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ความรู้การเงิน', href: '/knowledge/' }, { label: 'กฎหมายทวงถามหนี้' }]}
+  updatedISO="2026-07-25"
+  kind="shield"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>หลักใหญ่ที่สุด:</strong> มีหนี้ = ต้องจ่าย · แต่การทวงต้องอยู่ในกรอบ:
+    <strong>ในเวลาที่กำหนด วันละไม่เกิน 1 ครั้ง ห้ามข่มขู่ ห้ามประจาน
+    ห้ามบอกคนอื่น</strong> — ฝ่าฝืนคือความผิดของฝั่งทวง ไม่ว่าหนี้จะจริงแค่ไหน
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางสรุป: ทำได้ vs ผิดกฎหมาย</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">เรื่อง</th>
+          <th class="px-4 py-3 font-semibold">ทำได้</th>
+          <th class="px-4 py-3 font-semibold">ผิดกฎหมาย</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50"><th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">เวลา</th><td class="px-4 py-3">จ-ศ 08.00-20.00 · วันหยุด 08.00-18.00</td><td class="px-4 py-3">โทรกลางคืน/เช้ามืด</td></tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40"><th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">ความถี่</th><td class="px-4 py-3">ไม่เกินวันละ 1 ครั้ง</td><td class="px-4 py-3">โทรรัว สแปมข้อความ</td></tr>
+        <tr class="border-t border-blue-50"><th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">บุคคลที่สาม</th><td class="px-4 py-3">ถามที่อยู่ลูกหนี้ (ห้ามเผยเรื่องหนี้)</td><td class="px-4 py-3">บอกหนี้กับครอบครัว/ที่ทำงาน/ประจาน</td></tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40"><th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">วิธีพูด</th><td class="px-4 py-3">แจ้งยอด เจรจาตามจริง</td><td class="px-4 py-3">ข่มขู่ หยาบคาย ดูหมิ่น อ้างเป็นตำรวจ/ศาล/ทนายปลอม</td></tr>
+        <tr class="border-t border-blue-50"><th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">เอกสาร</th><td class="px-4 py-3">จดหมายปิดผนึกถึงลูกหนี้</td><td class="px-4 py-3">ไปรษณียบัตร/ซองที่เห็นข้อความทวงหนี้จากภายนอก</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">เมื่อโดนทวงผิดกฎหมาย — ทำตามลำดับนี้</h2>
+  <ol class="list-decimal space-y-2 pl-6">
+    <li><strong>เก็บหลักฐาน:</strong> อัดเสียง (การอัดสายที่ตัวเองร่วมสนทนาทำได้), แคปข้อความพร้อมเวลา, จดชื่อผู้ทวง/บริษัท</li>
+    <li><strong>แจ้งเจ้าหนี้ต้นทาง</strong> (กรณีจ้างบริษัททวงภายนอก): สถาบันการเงินต้องรับผิดชอบพฤติกรรมตัวแทนตัวเอง ร้องตรงมักได้ผลเร็ว</li>
+    <li><strong>ร้องเรียนทางการ:</strong> คณะกรรมการทวงถามหนี้ประจำจังหวัด / สถานีตำรวจ / ธปท. 1213 (เจ้าหนี้ในระบบ) / 1441 (แก๊งออนไลน์-นอกระบบ)</li>
+  </ol>
+
+  <h2 class="text-xl font-bold text-blue-950">คู่ขนานกันไป: จัดการตัวหนี้ด้วย</h2>
+  <p>
+    การหยุดการทวงผิดกฎหมายไม่ได้ทำให้หนี้หาย — ใช้จังหวะเดียวกันวางแผนตัวเงิน:
+    เจรจาปรับโครงสร้างกับเจ้าหนี้, เช็คสิทธิ์<a href="/knowledge/debt-clinic/" class="font-medium text-blue-700 underline hover:text-blue-950">คลินิกแก้หนี้</a>ถ้าเป็นหนี้เสีย,
+    และคำนวณแผนโปะด้วย<a href="/calc/loan/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณ</a>
+    — ลูกหนี้ที่มีแผนชัดคุยกับเจ้าหนี้ง่ายขึ้นเสมอ
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/apps/illegal-harassment/', label: 'โดนแอพเถื่อนทวง (เคสหนักกว่า) — ขั้นตอนเฉพาะ' },
+      { href: '/knowledge/debt-clinic/', label: 'หนี้เสียหลายเจ้า — คลินิกแก้หนี้' },
+      { href: '/knowledge/', label: 'ความรู้การเงินทั้งหมด' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>
