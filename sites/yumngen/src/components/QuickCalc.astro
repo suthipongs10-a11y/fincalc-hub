@@ -1,0 +1,105 @@
+---
+/**
+ * เครื่องคำนวณยอดผ่อนเบื้องต้น (hero หน้าแรก ตาม mockup เจ้าของ)
+ * โหมดบ้าน/ส่วนบุคคล = ลดต้นลดดอก (pmt) · โหมดรถ = ดอกเบี้ยคงที่ (flat)
+ * พร้อมแปลงเป็นดอกเบี้ยจริงให้เห็น — คำนวณในเบราว์เซอร์ ไม่ส่งข้อมูลไปไหน
+ */
+---
+
+<div class="rounded-2xl border border-blue-100 bg-white p-5 shadow-lg" id="qc">
+  <p class="text-center text-base font-bold text-blue-900">คำนวณยอดผ่อนเบื้องต้น</p>
+
+  <div class="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-blue-50 p-1" role="group" aria-label="ประเภทสินเชื่อ">
+    <button type="button" data-mode="home" aria-pressed="true" class="qc-tab rounded-md px-2 py-1.5 text-sm font-semibold">สินเชื่อบ้าน</button>
+    <button type="button" data-mode="car" aria-pressed="false" class="qc-tab rounded-md px-2 py-1.5 text-sm font-semibold">สินเชื่อรถ</button>
+    <button type="button" data-mode="personal" aria-pressed="false" class="qc-tab rounded-md px-2 py-1.5 text-sm font-semibold">ส่วนบุคคล</button>
+  </div>
+
+  <div class="mt-4 space-y-3">
+    <div>
+      <label class="yc-label" for="qc-amount">จำนวนเงินกู้ (บาท)</label>
+      <input class="yc-input" id="qc-amount" type="text" inputmode="numeric" value="1,000,000" />
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="yc-label" for="qc-rate"><span id="qc-rate-label">ดอกเบี้ยต่อปี</span> (%)</label>
+        <input class="yc-input" id="qc-rate" type="number" step="0.01" min="0" max="36" value="5" />
+      </div>
+      <div>
+        <label class="yc-label" for="qc-years">ระยะเวลากู้ (ปี)</label>
+        <input class="yc-input" id="qc-years" type="number" step="1" min="1" max="40" value="30" />
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-4 rounded-xl bg-blue-50 p-4 text-center">
+    <p class="text-sm text-blue-700">ยอดผ่อนต่อเดือนโดยประมาณ</p>
+    <p class="mt-1 text-3xl font-bold text-blue-900" id="qc-result">5,368 บาท</p>
+    <p class="mt-1 text-xs text-blue-600" id="qc-note">ดอกเบี้ยรวมตลอดสัญญา ≈ 932,558 บาท</p>
+  </div>
+  <p class="mt-3 text-center text-xs text-blue-600">
+    ตัวเลขประมาณการเพื่อวางแผนเท่านั้น · คำนวณในเครื่องคุณ ไม่มีการส่งข้อมูล
+  </p>
+</div>
+
+<style>
+  .qc-tab { color: var(--color-blue-700); }
+  .qc-tab[aria-pressed='true'] { background: var(--color-blue-700); color: white; }
+</style>
+
+<script>
+  import { pmt, amortizeLoan } from '../lib/loan.js';
+  import { computeFlat } from '../lib/flat.js';
+  import { baht0 } from '../lib/th.js';
+
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const amountEl = $('qc-amount'), rateEl = $('qc-rate'), yearsEl = $('qc-years');
+  const resultEl = $('qc-result'), noteEl = $('qc-note'), rateLabel = $('qc-rate-label');
+  let mode = 'home';
+
+  const DEFAULTS: Record<string, { amount: string; rate: string; years: string }> = {
+    home: { amount: '1,000,000', rate: '5', years: '30' },
+    car: { amount: '500,000', rate: '3', years: '5' },
+    personal: { amount: '100,000', rate: '25', years: '3' },
+  };
+
+  function num(el: HTMLInputElement): number {
+    return parseFloat(el.value.replace(/[^\d.]/g, '')) || 0;
+  }
+
+  function compute() {
+    const amount = num(amountEl), rate = num(rateEl), months = Math.round(num(yearsEl) * 12);
+    if (amount <= 0 || months <= 0) { resultEl.textContent = '—'; noteEl.textContent = ''; return; }
+    if (mode === 'car') {
+      const r = computeFlat({ principal: amount, flatRatePct: rate, months });
+      resultEl.textContent = baht0(r.installment);
+      noteEl.textContent = `ดอกเบี้ยคงที่ ${rate}% = ดอกเบี้ยจริง (effective) ≈ ${r.effectiveRatePct.toFixed(2)}% ต่อปี`;
+    } else {
+      const pay = pmt(amount, rate, months);
+      const sched = amortizeLoan({ principal: amount, annualRate: rate, payment: pay });
+      resultEl.textContent = baht0(pay);
+      noteEl.textContent = sched.unpayable ? '' : `ดอกเบี้ยรวมตลอดสัญญา ≈ ${baht0(sched.totalInterest)}`;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.qc-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode || 'home';
+      document.querySelectorAll('.qc-tab').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      const d = DEFAULTS[mode];
+      amountEl.value = d.amount; rateEl.value = d.rate; yearsEl.value = d.years;
+      rateLabel.textContent = mode === 'car' ? 'ดอกเบี้ยคงที่ต่อปี' : 'ดอกเบี้ยต่อปี';
+      compute();
+    });
+  });
+
+  let t: ReturnType<typeof setTimeout>;
+  [amountEl, rateEl, yearsEl].forEach((el) =>
+    el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(compute, 150); })
+  );
+  amountEl.addEventListener('blur', () => {
+    const v = num(amountEl);
+    if (v > 0) amountEl.value = v.toLocaleString('th-TH');
+  });
+  compute();
+</script>

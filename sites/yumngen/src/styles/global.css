@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/*
+ * ยืมเงิน.com design tokens — "ธนาคารน้ำเงิน" look per owner mockup:
+ * royal-blue primary, deep navy footer, airy light-blue surfaces, emerald
+ * reserved for positive/"เงินคืน" numbers. System font stack with Thai
+ * fallbacks: zero webfont requests keeps mobile Lighthouse high on the
+ * budget Androids most of this audience uses.
+ */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Noto Sans Thai", "Leelawadee UI", "Thonburi", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+
+  /* Primary brand: royal blue */
+  --color-blue-50: #eff6ff;
+  --color-blue-100: #dbeafe;
+  --color-blue-200: #bfdbfe;
+  --color-blue-300: #93c5fd;
+  --color-blue-400: #60a5fa;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+  --color-blue-800: #1e40af;
+  --color-blue-900: #1e3a8a;
+  --color-blue-950: #0f2352;
+
+  /* Accent: emerald — ตัวเลขฝั่ง "ประหยัด/ได้เงิน" */
+  --color-accent-50: #ecfdf5;
+  --color-accent-100: #d1fae5;
+  --color-accent-200: #a7f3d0;
+  --color-accent-300: #6ee7b7;
+  --color-accent-400: #34d399;
+  --color-accent-500: #10b981;
+  --color-accent-600: #059669;
+  --color-accent-700: #047857;
+  --color-accent-800: #065f46;
+  --color-accent-900: #064e3b;
+
+  /* Warning: amber — คำเตือนแอพเถื่อน/ดอกเบี้ยแพง */
+  --color-warn-50: #fffbeb;
+  --color-warn-100: #fef3c7;
+  --color-warn-600: #d97706;
+  --color-warn-700: #b45309;
+  --color-warn-800: #92400e;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Shared calculator form styles (yc-*) — global on purpose: component
+ * markup and JS-rendered strings share one source of truth (lesson from
+ * payofflogic scoped-specificity bug). */
+.yc-label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--color-blue-800); margin-bottom: 0.25rem; }
+.yc-wrap { position: relative; }
+.yc-prefix, .yc-suffix { position: absolute; top: 50%; transform: translateY(-50%); color: var(--color-blue-600); font-size: 0.875rem; pointer-events: none; }
+.yc-prefix { left: 0.75rem; }
+.yc-suffix { right: 0.75rem; }
+.yc-input { width: 100%; border: 1px solid var(--color-blue-200); border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.9375rem; color: var(--color-blue-950); background: white; }
+.yc-input:focus { outline: 2px solid var(--color-blue-500); outline-offset: 1px; }
+.yc-input--pre { padding-left: 1.75rem; }
+.yc-input--suf { padding-right: 2.5rem; }
+.yc-btn { border-radius: 0.5rem; background: var(--color-blue-700); padding: 0.625rem 1.25rem; font-size: 0.9375rem; font-weight: 600; color: white; cursor: pointer; }
+.yc-btn:hover { background: var(--color-blue-800); }
+.yc-btn--ghost { background: white; color: var(--color-blue-800); border: 1px solid var(--color-blue-200); }
+
+/* USSD code chip — โค้ดกดโทรออก แสดงเด่น คัดลอกง่าย */
+.yc-code { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; background: var(--color-blue-50); border: 1px solid var(--color-blue-200); border-radius: 0.5rem; padding: 0.25rem 0.75rem; color: var(--color-blue-900); white-space: nowrap; }

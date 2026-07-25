@@ -1,0 +1,22 @@
+{
+  "name": "yumngen",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node tests/loan-check.mjs && node tests/flat-check.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.3",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^5.0.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.3"
+  }
+}

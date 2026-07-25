@@ -1,0 +1,88 @@
+---
+import { SITE, NAV } from '../config';
+const current = Astro.url.pathname;
+---
+
+<header class="relative border-b border-blue-100 bg-white">
+  <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <a href="/" class="flex items-center gap-2 text-lg font-bold text-blue-900" aria-label={`${SITE.name} หน้าแรก`}>
+      <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" class="fill-blue-700" />
+        <path d="M10 21v-8l4 4 4-6v10" class="stroke-white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        <circle cx="23" cy="10" r="2.2" class="fill-accent-400" />
+      </svg>
+      <span>ยืมเงิน<span class="text-blue-600">.com</span></span>
+    </a>
+
+    <nav aria-label="เมนูหลัก" class="hidden sm:block">
+      <ul class="flex items-center gap-1">
+        {
+          NAV.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                aria-current={current === link.href ? 'page' : undefined}
+                class:list={[
+                  'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  current === link.href
+                    ? 'bg-blue-50 text-blue-900'
+                    : 'text-blue-800 hover:bg-blue-50 hover:text-blue-900',
+                ]}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <details id="mobile-menu" class="group sm:hidden">
+      <summary
+        class="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-blue-800 transition-colors hover:bg-blue-50 [&::-webkit-details-marker]:hidden"
+        aria-label="เมนู"
+      >
+        <svg class="h-6 w-6 group-open:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <svg class="hidden h-6 w-6 group-open:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </summary>
+      <nav aria-label="เมนูหลัก" class="absolute inset-x-0 top-full z-20 border-b border-blue-100 bg-white shadow-lg">
+        <ul class="px-2 py-2">
+          {
+            NAV.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  aria-current={current === link.href ? 'page' : undefined}
+                  class:list={[
+                    'block rounded-lg px-4 py-3 text-base font-medium transition-colors',
+                    current === link.href
+                      ? 'bg-blue-50 text-blue-900'
+                      : 'text-blue-800 hover:bg-blue-50 hover:text-blue-900',
+                  ]}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<script>
+  const menu = document.getElementById('mobile-menu') as HTMLDetailsElement | null;
+  if (menu) {
+    document.addEventListener('click', (e) => {
+      if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') menu.open = false;
+    });
+  }
+</script>

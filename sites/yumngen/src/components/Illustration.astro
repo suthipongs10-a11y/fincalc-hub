@@ -1,0 +1,79 @@
+---
+/**
+ * ชุดภาพประกอบ SVG inline โทนน้ำเงิน — ไม่ใช้ stock photo (นโยบายเดียวกับ
+ * payofflogic): เบา คมทุกจอ ไม่มี request เพิ่ม และไม่เสี่ยงลิขสิทธิ์.
+ * kinds: hero (เหรียญ+กราฟ), phone (ยืมค่าโทร), shield (ปลอดภัย/ถูกกฎหมาย),
+ * calc (เครื่องคิดเลข), bank (สินเชื่อ), warn (เตือนภัย)
+ */
+const { kind = 'hero', class: className = '' } = Astro.props as { kind?: string; class?: string };
+---
+
+{kind === 'hero' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <rect x="10" y="30" width="180" height="100" rx="12" class="fill-blue-50" />
+    <rect x="26" y="86" width="20" height="34" rx="3" class="fill-blue-300" />
+    <rect x="54" y="70" width="20" height="50" rx="3" class="fill-blue-500" />
+    <rect x="82" y="54" width="20" height="66" rx="3" class="fill-blue-700" />
+    <path d="M28 60 60 44l30-12 34-14" class="stroke-accent-500" stroke-width="4" stroke-linecap="round" />
+    <circle cx="152" cy="18" r="4" class="fill-accent-400" />
+    <g>
+      <circle cx="150" cy="82" r="26" class="fill-warn-100" />
+      <circle cx="150" cy="82" r="26" class="stroke-warn-600" stroke-width="2.5" fill="none" />
+      <text x="150" y="92" text-anchor="middle" class="fill-warn-700" font-size="28" font-weight="700">฿</text>
+    </g>
+  </svg>
+)}
+
+{kind === 'phone' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <rect x="70" y="10" width="60" height="120" rx="10" class="fill-blue-900" />
+    <rect x="76" y="22" width="48" height="96" rx="4" class="fill-blue-50" />
+    <text x="100" y="60" text-anchor="middle" class="fill-blue-800" font-size="13" font-weight="700">*110#</text>
+    <rect x="84" y="72" width="32" height="10" rx="5" class="fill-accent-400" />
+    <circle cx="100" cy="124" r="3" class="fill-blue-300" />
+    <path d="M46 40c-8 8-8 22 0 30M34 30c-14 14-14 36 0 50" class="stroke-blue-400" stroke-width="3" stroke-linecap="round" />
+    <path d="M154 40c8 8 8 22 0 30M166 30c14 14 14 36 0 50" class="stroke-blue-400" stroke-width="3" stroke-linecap="round" />
+  </svg>
+)}
+
+{kind === 'shield' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <path d="M100 12 152 30v38c0 32-22 52-52 62-30-10-52-30-52-62V30l52-18Z" class="fill-blue-100" />
+    <path d="M100 12 152 30v38c0 32-22 52-52 62-30-10-52-30-52-62V30l52-18Z" class="stroke-blue-700" stroke-width="4" fill="none" stroke-linejoin="round" />
+    <path d="m78 70 16 16 30-34" class="stroke-accent-500" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'calc' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <rect x="56" y="10" width="88" height="120" rx="10" class="fill-blue-100" />
+    <rect x="66" y="20" width="68" height="26" rx="4" class="fill-blue-950" />
+    <text x="126" y="38" text-anchor="end" class="fill-accent-400" font-size="14" font-weight="700">6,605</text>
+    {[0, 1, 2].map((r) =>
+      [0, 1, 2].map((c) => (
+        <rect x={66 + c * 24} y={54 + r * 24} width="20" height="18" rx="4" class={r === 2 && c === 2 ? 'fill-blue-700' : 'fill-white'} />
+      ))
+    )}
+  </svg>
+)}
+
+{kind === 'bank' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <path d="M100 14 176 46H24l76-32Z" class="fill-blue-700" />
+    <rect x="32" y="52" width="136" height="8" rx="2" class="fill-blue-200" />
+    {[44, 76, 108, 140].map((x) => (
+      <rect x={x} y="64" width="16" height="44" rx="2" class="fill-blue-300" />
+    ))}
+    <rect x="28" y="112" width="144" height="10" rx="2" class="fill-blue-700" />
+    <circle cx="100" cy="33" r="7" class="fill-accent-400" />
+  </svg>
+)}
+
+{kind === 'warn' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <path d="M100 16 184 124H16L100 16Z" class="fill-warn-100" />
+    <path d="M100 16 184 124H16L100 16Z" class="stroke-warn-600" stroke-width="4" fill="none" stroke-linejoin="round" />
+    <rect x="94" y="52" width="12" height="38" rx="6" class="fill-warn-700" />
+    <circle cx="100" cy="106" r="7" class="fill-warn-700" />
+  </svg>
+)}

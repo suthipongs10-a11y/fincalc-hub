@@ -1,0 +1,49 @@
+---
+import { SITE, HUBS } from '../config';
+const liveHubs = HUBS.filter((h) => h.status === 'live');
+const year = new Date().getFullYear() + 543;
+---
+
+<footer class="mt-16 bg-blue-950 text-blue-200">
+  <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <div class="grid gap-8 sm:grid-cols-3">
+      <div>
+        <p class="text-lg font-bold text-white">ยืมเงิน<span class="text-blue-400">.com</span></p>
+        <p class="mt-2 text-sm leading-relaxed">
+          แหล่งข้อมูลการยืมเงินและสินเชื่อที่ตรวจสอบได้ พร้อมเครื่องมือคำนวณฟรี
+          — เราไม่ใช่ผู้ให้กู้ ไม่ใช่นายหน้า และไม่เก็บข้อมูลของคุณ
+        </p>
+      </div>
+      <div>
+        <p class="text-sm font-semibold tracking-wide text-white uppercase">หมวดหลัก</p>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a href="/" class="hover:text-white">หน้าแรก</a></li>
+          {liveHubs.map((h) => (
+            <li><a href={h.href} class="hover:text-white">{h.label}</a></li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p class="text-sm font-semibold tracking-wide text-white uppercase">ข้อมูลเว็บไซต์</p>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a href="/about/" class="hover:text-white">เกี่ยวกับเรา</a></li>
+          <li><a href="/editorial-policy/" class="hover:text-white">นโยบายกองบรรณาธิการ</a></li>
+          <li><a href="/contact/" class="hover:text-white">ติดต่อเรา</a></li>
+          <li><a href="/disclaimer/" class="hover:text-white">ข้อจำกัดความรับผิดชอบ</a></li>
+          <li><a href="/privacy/" class="hover:text-white">นโยบายความเป็นส่วนตัว</a></li>
+          <li><a href="/terms/" class="hover:text-white">ข้อกำหนดการใช้งาน</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="mt-8 border-t border-blue-900 pt-6 text-xs leading-relaxed text-blue-300">
+      <p>
+        <strong class="text-blue-100">ข้อจำกัดความรับผิดชอบ:</strong>
+        เนื้อหาทั้งหมดบน {SITE.displayDomain} จัดทำเพื่อให้ข้อมูลและความรู้เท่านั้น
+        ไม่ใช่คำแนะนำทางการเงิน เราไม่ใช่ผู้ให้บริการสินเชื่อและไม่มีส่วนเกี่ยวข้องกับการอนุมัติสินเชื่อใด ๆ
+        เงื่อนไข ดอกเบี้ย และวงเงินขึ้นอยู่กับผู้ให้บริการแต่ละราย โปรดตรวจสอบกับผู้ให้บริการโดยตรงก่อนตัดสินใจ
+        การกู้ยืมมีภาระผูกพัน ควรกู้เท่าที่จำเป็นและชำระคืนไหว
+      </p>
+      <p class="mt-3">© {year} {SITE.displayDomain} สงวนลิขสิทธิ์</p>
+    </div>
+  </div>
+</footer>

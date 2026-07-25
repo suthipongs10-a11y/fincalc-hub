@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../config';
+
+const title = `เกี่ยวกับเรา — ${SITE.name} คือใคร ทำอะไร ไม่ทำอะไร`;
+const description =
+  'ยืมเงิน.com เป็นเว็บข้อมูลและเครื่องมือคำนวณด้านการยืมเงิน-สินเชื่อ จัดทำโดย Thanakorn Praisee — เราไม่ใช่ผู้ให้กู้ ไม่ใช่นายหน้า และไม่เก็บข้อมูลผู้ใช้';
+
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: title,
+    url: SITE.url + '/about/',
+    description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: SITE.author,
+    url: SITE.url + '/about/',
+    jobTitle: 'ผู้ก่อตั้งและบรรณาธิการ',
+    worksFor: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  },
+];
+---
+
+<BaseLayout title={title} description={description} schema={schema}>
+  <Breadcrumbs crumbs={[{ label: 'เกี่ยวกับเรา' }]} />
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-bold text-blue-950">เกี่ยวกับ {SITE.displayDomain}</h1>
+
+    <div class="mt-6 space-y-6 text-base leading-relaxed text-blue-900">
+      <p>
+        {SITE.displayDomain} เกิดจากปัญหาที่เจอกันทุกวัน: ค้นคำว่า "ยืมเงินด่วน"
+        แล้วสิ่งที่ได้คือแอพเถื่อน โฆษณาแฝง และข้อมูลที่ไม่มีใครรับผิดชอบ
+        เราตั้งใจทำเว็บที่ตรงกันข้าม — ข้อมูลการยืมเงินและสินเชื่อที่<strong>ตรวจสอบได้
+        มีแหล่งอ้างอิง มีวันที่ตรวจกำกับ</strong> พร้อมเครื่องมือคำนวณที่แสดงต้นทุน
+        ที่แท้จริงของการกู้ ใช้ฟรีโดยไม่ต้องสมัครสมาชิก
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">สิ่งที่เราไม่ทำ (สำคัญกว่าสิ่งที่ทำ)</h2>
+      <ul class="list-disc space-y-2 pl-6">
+        <li><strong>เราไม่ใช่ผู้ให้กู้</strong> — ไม่มีบริการปล่อยสินเชื่อใด ๆ บนเว็บนี้</li>
+        <li><strong>เราไม่ใช่นายหน้า</strong> — ไม่มีแบบฟอร์มสมัครสินเชื่อ ไม่ส่งต่อข้อมูลของคุณให้ใคร</li>
+        <li><strong>เราไม่เก็บข้อมูลของคุณ</strong> — เครื่องมือคำนวณทุกตัวทำงานในเบราว์เซอร์ของคุณเอง ตัวเลขที่กรอกไม่ถูกส่งออกไปไหน</li>
+        <li><strong>เราไม่แนะนำแหล่งกู้นอกระบบ</strong> — เนื้อหาเกี่ยวกับเงินกู้นอกระบบและแอพเถื่อนมีไว้เพื่อเตือนภัยเท่านั้น</li>
+      </ul>
+
+      <h2 class="text-xl font-bold text-blue-950">ใครทำเว็บนี้</h2>
+      <p>
+        {SITE.displayDomain} จัดทำ ตรวจสอบ และดูแลโดย <strong>{SITE.author}</strong>
+        นักพัฒนาอิสระและผู้เขียนด้านการเงินส่วนบุคคล ผู้สร้างเว็บเครื่องมือการเงิน
+        Payoff Logic (payofflogic.com) สำหรับตลาดสหรัฐฯ ด้วยแนวทางเดียวกัน:
+        เครื่องคำนวณทุกตัวสร้างจากคณิตศาสตร์การเงินโดยตรงและผ่านชุดทดสอบอัตโนมัติ
+        ก่อนเผยแพร่ ธนากรไม่ใช่ที่ปรึกษาการเงินที่มีใบอนุญาต — และนั่นคือเหตุผลที่
+        เว็บนี้ยึดเฉพาะสิ่งที่พิสูจน์ได้: ตัวเลข เงื่อนไขจากประกาศทางการ และคณิตศาสตร์
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">มาตรฐานข้อมูลของเรา</h2>
+      <ul class="list-disc space-y-2 pl-6">
+        <li>ตัวเลขสำคัญ (ดอกเบี้ย วงเงิน โค้ดกด ค่าธรรมเนียม) อ้างอิงประกาศ/หน้าทางการของผู้ให้บริการ พร้อมวันที่ตรวจสอบ</li>
+        <li>รายชื่อผู้ให้บริการสินเชื่อยึดตามฐานข้อมูลผู้ได้รับใบอนุญาตของธนาคารแห่งประเทศไทย (ธปท.)</li>
+        <li>เครื่องคำนวณผ่านชุดทดสอบกับเคสอ้างอิงที่คำนวณมือได้ ก่อนขึ้นเว็บทุกครั้ง</li>
+        <li>พบข้อผิดพลาด เราแก้และบันทึกการแก้ — ความถูกต้องสำคัญกว่าภาพลักษณ์</li>
+      </ul>
+      <p>
+        รายละเอียดเต็มอยู่ใน
+        <a href="/editorial-policy/" class="font-medium text-blue-700 underline hover:text-blue-900">นโยบายกองบรรณาธิการ</a>
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">รายได้ของเว็บ</h2>
+      <p>
+        เนื้อหาและเครื่องมือทั้งหมดฟรี เว็บไซต์มีรายได้จากโฆษณาแบบ display
+        (Google AdSense) ซึ่งไม่มีผลต่อเนื้อหา อันดับ หรือคำแนะนำใด ๆ
+        ผู้ลงโฆษณาไม่เห็นตัวเลขที่คุณกรอกในเครื่องมือ
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">ติดต่อเรา</h2>
+      <p>
+        พบข้อมูลผิด ตัวเลขล้าสมัย หรืออยากให้เพิ่มเนื้อหาเรื่องไหน —
+        <a href="/contact/" class="font-medium text-blue-700 underline hover:text-blue-900">ติดต่อเราได้ที่นี่</a>
+        เราอ่านทุกข้อความ
+      </p>
+    </div>
+  </article>
+</BaseLayout>

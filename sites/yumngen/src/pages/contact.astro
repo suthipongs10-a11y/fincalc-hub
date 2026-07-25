@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../config';
+
+const title = `ติดต่อเรา | ${SITE.name}`;
+const description =
+  'ติดต่อทีมงานยืมเงิน.com — แจ้งข้อมูลผิด ตัวเลขล้าสมัย หรือเสนอหัวข้อที่อยากให้ทำ เราอ่านทุกข้อความ';
+---
+
+<BaseLayout title={title} description={description}>
+  <Breadcrumbs crumbs={[{ label: 'ติดต่อเรา' }]} />
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-bold text-blue-950">ติดต่อเรา</h1>
+
+    <div class="mt-6 space-y-6 text-base leading-relaxed text-blue-900">
+      <p>
+        พบตัวเลขผิด ข้อมูลล้าสมัย ลิงก์เสีย หรืออยากเสนอหัวข้อ/เครื่องมือที่อยากให้ทำ
+        — ยินดีรับฟังทุกเรื่อง โดยเฉพาะการแจ้งข้อมูลผิด ซึ่งช่วยให้เว็บนี้ทำหน้าที่
+        ของมันได้จริง (ดู<a href="/editorial-policy/" class="font-medium text-blue-700 underline hover:text-blue-900">นโยบายแก้ไขข้อผิดพลาด</a>)
+      </p>
+      <p>
+        อีเมล:
+        <a href={`mailto:${SITE.contactEmail}`} class="font-medium text-blue-700 underline hover:text-blue-900">{SITE.contactEmail}</a>
+      </p>
+      <p>
+        <strong>ข้อควรทราบ:</strong> เราไม่ใช่ผู้ให้กู้และไม่มีบริการสินเชื่อ
+        จึงไม่สามารถตอบคำถามเรื่องการสมัคร สถานะการอนุมัติ หรือปัญหากับ
+        ผู้ให้บริการรายใดได้ — กรณีเหล่านั้นโปรดติดต่อผู้ให้บริการโดยตรง
+        หรือหากถูกเอาเปรียบจากผู้ให้กู้ ติดต่อศูนย์คุ้มครองผู้ใช้บริการทางการเงิน
+        ธนาคารแห่งประเทศไทย โทร 1213
+      </p>
+    </div>
+  </article>
+</BaseLayout>

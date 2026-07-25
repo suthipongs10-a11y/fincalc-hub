@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../config';
+
+const title = `นโยบายความเป็นส่วนตัว | ${SITE.name}`;
+const description =
+  'นโยบายความเป็นส่วนตัวของยืมเงิน.com: เราไม่มีระบบสมาชิก ไม่เก็บตัวเลขที่คุณกรอกในเครื่องมือ และใช้คุกกี้เท่าที่จำเป็นสำหรับสถิติและโฆษณา';
+---
+
+<BaseLayout title={title} description={description}>
+  <Breadcrumbs crumbs={[{ label: 'นโยบายความเป็นส่วนตัว' }]} />
+  <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-bold text-blue-950">นโยบายความเป็นส่วนตัว</h1>
+    <p class="mt-2 text-sm text-blue-600">อัปเดตล่าสุด: 25 กรกฎาคม 2569</p>
+
+    <div class="mt-6 space-y-6 text-base leading-relaxed text-blue-900">
+      <h2 class="text-xl font-bold text-blue-950">ข้อมูลที่เราไม่เก็บ</h2>
+      <ul class="list-disc space-y-2 pl-6">
+        <li>เว็บไซต์นี้<strong>ไม่มีระบบสมัครสมาชิก</strong> — เราไม่รู้ว่าคุณเป็นใคร</li>
+        <li>ตัวเลขที่คุณกรอกในเครื่องมือคำนวณ <strong>ประมวลผลในเบราว์เซอร์ของคุณทั้งหมด</strong> ไม่ถูกส่งมาที่เซิร์ฟเวอร์ของเรา และไม่ถูกบันทึกที่ใด</li>
+        <li>เราไม่มีแบบฟอร์มขอสินเชื่อ จึงไม่มีการเก็บข้อมูลการเงินส่วนบุคคลใด ๆ</li>
+      </ul>
+
+      <h2 class="text-xl font-bold text-blue-950">ข้อมูลที่เก็บโดยอัตโนมัติ</h2>
+      <p>
+        เราใช้สถิติผู้เข้าชมแบบไม่ระบุตัวตน (เช่น Cloudflare Web Analytics
+        ซึ่งไม่ใช้คุกกี้) เพื่อดูว่าหน้าไหนมีผู้อ่านมากน้อยเพียงใด
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">โฆษณาและคุกกี้ของบุคคลที่สาม</h2>
+      <p>
+        เว็บไซต์แสดงโฆษณาผ่าน Google AdSense ซึ่ง Google อาจใช้คุกกี้เพื่อแสดง
+        โฆษณาตามความสนใจ คุณจัดการการตั้งค่าโฆษณาของ Google ได้ที่
+        adssettings.google.com และอ่านวิธีที่ Google ใช้ข้อมูลได้ที่
+        policies.google.com/technologies/partner-sites
+        เราไม่สามารถเข้าถึงข้อมูลที่ Google เก็บ และผู้ลงโฆษณาไม่เห็นสิ่งที่คุณ
+        กรอกในเครื่องมือของเรา
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">ลิงก์ภายนอก</h2>
+      <p>
+        เว็บไซต์มีลิงก์ไปยังหน้าให้บริการของธนาคาร ผู้ให้บริการสินเชื่อ และหน่วยงาน
+        กำกับ เมื่อออกจากเว็บเราแล้ว นโยบายความเป็นส่วนตัวของปลายทางจะมีผลแทน
+      </p>
+
+      <h2 class="text-xl font-bold text-blue-950">สิทธิของคุณและการติดต่อ</h2>
+      <p>
+        เนื่องจากเราไม่เก็บข้อมูลระบุตัวตน จึงไม่มีบัญชีหรือประวัติให้ขอลบ
+        หากมีข้อสงสัยด้านความเป็นส่วนตัว
+        <a href="/contact/" class="font-medium text-blue-700 underline hover:text-blue-900">ติดต่อเราได้ที่นี่</a>
+      </p>
+    </div>
+  </article>
+</BaseLayout>
