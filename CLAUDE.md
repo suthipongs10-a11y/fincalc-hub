@@ -22,6 +22,7 @@
 | Folder | Site | Domain | Status |
 |--------|------|--------|--------|
 | `sites/payofflogic/` | Payoff Logic — US financial calculators | payofflogic.com | Active (see its STATUS.md) |
+| `sites/yumngen/` | ยืมเงิน.com — Thai loan info + calculators | ยืมเงิน.com (`xn--72c0bwad6gpa8d.com`) | Planning — SEO_PLAN.md awaiting owner approval |
 
 <!-- Add a row here when a new site is created. Keep this table current. -->
 
