@@ -1,0 +1,100 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import LoanCalc from '../../components/LoanCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณสินเชื่อ ลดต้นลดดอก — ค่างวด ดอกเบี้ยรวม และผลของการโปะ';
+const metaTitle = 'คำนวณสินเชื่อออนไลน์ ลดต้นลดดอก ฟรี — ค่างวด+ดอกเบี้ยรวม+โปะ | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณสินเชื่อลดต้นลดดอกฟรี: ใส่ยอดกู้ ดอกเบี้ย ระยะเวลา เห็นค่างวดต่อเดือน ดอกเบี้ยรวมทั้งสัญญา และลองใส่ยอดโปะเพื่อดูว่าปิดหนี้เร็วขึ้น-ประหยัดดอกเบี้ยเท่าไหร่';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณสินเชื่อ ยืมเงิน.com',
+    url: SITE.url + '/calc/loan/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'ลดต้นลดดอกคืออะไร?', a: 'คือวิธีคิดดอกเบี้ยจากยอดหนี้คงเหลือจริงในแต่ละเดือน — จ่ายไปเรื่อย ๆ เงินต้นลด ดอกเบี้ยที่เกิดต่อเดือนก็ลดตาม สินเชื่อส่วนบุคคล สินเชื่อบ้าน และบัตรกดเงินสดใช้วิธีนี้ ต่างจากสินเชื่อรถที่เป็น "ดอกเบี้ยคงที่" ซึ่งแพงกว่าที่ตัวเลขบอกเกือบเท่าตัว' },
+  { q: 'เครื่องนี้ใช้กับสินเชื่ออะไรได้บ้าง?', a: 'สินเชื่อส่วนบุคคล บัตรกดเงินสด สินเชื่อบ้าน (ใส่ดอกเบี้ยเฉลี่ยที่คาด) หรือหนี้ลดต้นลดดอกอะไรก็ได้ — ถ้าเป็นสินเชื่อรถ/มอเตอร์ไซค์ที่บอกดอกเบี้ยแบบคงที่ ให้ใช้เครื่องคำนวณผ่อนรถของเราแทน เพราะสูตรต่างกัน' },
+  { q: 'ทำไมการโปะไม่กี่ร้อยถึงประหยัดดอกเบี้ยได้เยอะ?', a: 'เพราะเงินโปะทุกบาทวิ่งไปตัดเงินต้นตรง ๆ เดือนถัดไปดอกเบี้ยจะคิดจากฐานที่เล็กลงทันทีและทบต่อไปทุกเดือนจนจบสัญญา ยิ่งโปะช่วงต้นสัญญายิ่งได้ผลแรง เพราะดอกเบี้ยยังมีเวลาเดินอีกนาน' },
+  { q: 'ค่างวดที่คำนวณได้ต่างจากธนาคารได้ไหม?', a: 'ได้เล็กน้อย — ธนาคารอาจปัดเศษค่างวดขึ้น คิดวันตามปฏิทินจริง (บางเดือน 28-31 วัน) หรือบวกค่าธรรมเนียม/เบี้ยประกันเข้าไป ตัวเลขจากเครื่องนี้เป็นสูตรมาตรฐานที่ใช้วางแผนและเทียบข้อเสนอได้ แต่เลขผูกพันจริงต้องดูจากสัญญา' },
+  { q: 'ดอกเบี้ยสินเชื่อส่วนบุคคลสูงสุดตามกฎหมายคือเท่าไหร่?', a: 'สินเชื่อส่วนบุคคลภายใต้การกำกับของ ธปท. เพดานรวมทุกอย่างไม่เกิน 25% ต่อปี (นาโนไฟแนนซ์ 33%, บัตรเครดิต 16%) — ถ้าเจอที่ไหนคิดเกินนี้ นั่นไม่ใช่ผู้ให้บริการที่ได้รับอนุญาต' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณสินเชื่อ' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <LoanCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">เครื่องนี้คำนวณยังไง</h2>
+  <p>
+    ใช้สูตรค่างวดมาตรฐานของสินเชื่อลดต้นลดดอก (สูตรเดียวกับที่ธนาคารใช้):
+  </p>
+  <div class="overflow-x-auto rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+    <p class="text-xs font-semibold tracking-wide text-blue-600 uppercase">ค่างวดต่อเดือน</p>
+    <p class="mt-1 font-mono text-sm whitespace-nowrap text-blue-950">M = P · r(1 + r)ⁿ ÷ ((1 + r)ⁿ − 1)</p>
+  </div>
+  <ul class="space-y-1 text-sm">
+    <li><span class="font-mono font-semibold text-blue-950">P</span> — ยอดเงินกู้</li>
+    <li><span class="font-mono font-semibold text-blue-950">r</span> — ดอกเบี้ยต่อเดือน (ดอกเบี้ยต่อปี ÷ 12)</li>
+    <li><span class="font-mono font-semibold text-blue-950">n</span> — จำนวนงวดทั้งหมด (ปี × 12)</li>
+  </ul>
+  <p>
+    จากนั้นเดินตารางผ่อนทีละเดือน: ดอกเบี้ยเดือนนี้ = ยอดคงเหลือ × r,
+    ส่วนที่เหลือของค่างวดตัดเงินต้น — ตัวเลขโปะจึงไม่ใช่การประมาณ
+    แต่วัดจากตารางจริงสองชุด (โปะ/ไม่โปะ) แล้วหาผลต่าง
+    โค้ดคำนวณชุดนี้ผ่านชุดทดสอบกับเคสที่คำนวณมือได้ก่อนขึ้นเว็บ
+    (<a href="/editorial-policy/" class="font-medium text-blue-700 underline hover:text-blue-950">วิธีตรวจสอบของเรา</a>)
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ตัวอย่างจริง: กู้ 300,000 บาท ดอกเบี้ย 18% ผ่อน 4 ปี</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ค่างวด</th><td class="px-4 py-2.5">8,813 บาท/เดือน</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ดอกเบี้ยรวม 48 งวด</th><td class="px-4 py-2.5">123,000 บาท</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ถ้าโปะเพิ่มเดือนละ 1,000</th><td class="px-4 py-2.5">ปิดหนี้ใน 42 งวด (เร็วขึ้น 6 เดือน)</td></tr>
+        <tr><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-medium text-blue-950">ดอกเบี้ยที่ประหยัด</th><td class="px-4 py-2.5 font-bold text-accent-700">18,592 บาท</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    สังเกตว่าโปะเดือนละ 1,000 บาท (รวมจ่ายเพิ่มราว 42,000 บาท) แต่ได้ดอกเบี้ยคืนมา
+    เกือบ 19,000 บาทพร้อมอิสรภาพเร็วขึ้นครึ่งปี — นี่คือเหตุผลที่การโปะสินเชื่อ
+    ดอกเบี้ยสูงเป็น "การลงทุน" ที่การันตีผลตอบแทนเท่าดอกเบี้ยเงินกู้ของคุณเอง
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">เคล็ดการใช้ให้เกิดประโยชน์จริง</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li><strong>เทียบข้อเสนอ:</strong> ใส่เงื่อนไขของสองธนาคารทีละชุด แล้วเทียบ "ดอกเบี้ยรวม" ไม่ใช่แค่ค่างวด — งวดถูกแต่ผ่อนนานอาจแพงกว่า</li>
+    <li><strong>ก่อนกู้:</strong> ลองลดยอดกู้ลง 10-20% ดูว่าค่างวดเบาลงแค่ไหน — กู้เท่าที่จำเป็นเสมอ</li>
+    <li><strong>มีหนี้อยู่แล้ว:</strong> ใส่ยอดคงเหลือ + ดอกเบี้ย + จำนวนงวดที่เหลือ แล้วทดลองยอดโปะที่ไหว</li>
+  </ul>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/car/', label: 'คำนวณผ่อนรถ (ดอกเบี้ยคงที่ + แปลงดอกเบี้ยจริง)' },
+      { href: '/calc/', label: 'เครื่องมือคำนวณทั้งหมด' },
+      { href: '/airtime/', label: 'ยืมเงินค่ายมือถือ ทุกค่าย' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

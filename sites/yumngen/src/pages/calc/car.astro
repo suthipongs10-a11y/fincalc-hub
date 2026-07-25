@@ -1,0 +1,111 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import CarCalc from '../../components/CarCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+
+const h1 = 'คำนวณผ่อนรถ ดอกเบี้ยคงที่ — ค่างวดจริง พร้อมแปลงเป็นดอกเบี้ยจริง (effective)';
+const metaTitle = 'คำนวณผ่อนรถออนไลน์ ดอกเบี้ยคงที่ + ดอกเบี้ยจริง ฟรี | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณค่างวดรถฟรี: ใส่ราคารถ เงินดาวน์ ดอกเบี้ยคงที่ จำนวนงวด เห็นค่างวดต่อเดือน ดอกเบี้ยรวม และดอกเบี้ยจริง (effective rate) ที่โฆษณาไม่บอก — สิ่งเดียวที่ทำให้เทียบกับสินเชื่ออื่นได้';
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณผ่อนรถ ยืมเงิน.com',
+    url: SITE.url + '/calc/car/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'ดอกเบี้ยคงที่ (flat rate) ต่างจากลดต้นลดดอกยังไง?', a: 'ดอกเบี้ยคงที่คิดจากยอดจัดเต็มก้อนคูณด้วยจำนวนปี ไม่สนว่าเราผ่อนต้นไปเท่าไหร่แล้ว — ผ่อนงวดสุดท้ายก็ยังจ่ายดอกเบี้ยเท่างวดแรก ผลคือต้นทุนจริงสูงกว่าตัวเลขที่เห็นราว 1.8-1.9 เท่า เช่น คงที่ 2.79% = ลดต้นลดดอกประมาณ 5.26%' },
+  { q: 'ทำไมต้องรู้ดอกเบี้ยจริง (effective)?', a: 'เพราะใช้เทียบข้ามผลิตภัณฑ์ได้ เช่น กำลังเลือกว่าจะรีไฟแนนซ์รถ (ดอกคงที่) หรือกู้ส่วนบุคคล (ลดต้นลดดอก) มาโปะ — เทียบตัวเลขที่ค่ายโฆษณาตรง ๆ ไม่ได้เพราะคนละระบบ ต้องแปลงเป็น effective ทั้งคู่ก่อน ซึ่งเครื่องนี้ทำให้อัตโนมัติ' },
+  { q: 'ผ่อนรถกี่งวดดี?', a: 'งวดยิ่งยาว ค่างวดยิ่งเบาแต่ดอกเบี้ยรวมยิ่งแพง (คงที่คิดตามปี) และเสี่ยงติดหล่ม "รถราคาต่ำกว่ายอดหนี้" นานขึ้น หลักทั่วไป: อย่าเกิน 60 งวดถ้าเลือกได้ และดาวน์อย่างน้อย 15-20% จะได้เรตดีกว่า', },
+  { q: 'ค่างวดที่คำนวณตรงกับไฟแนนซ์ไหม?', a: 'สูตรเดียวกับที่ไฟแนนซ์ใช้ (ต้น+ดอกรวม หารจำนวนงวด) แต่ของจริงอาจบวก VAT ของดอกเบี้ยเช่าซื้อ ค่าธรรมเนียม หรือปัดเศษขึ้นเล็กน้อย ใช้ตัวเลขนี้วางแผนและต่อรองได้ ส่วนเลขผูกพันดูจากตารางแนบสัญญา' },
+  { q: 'ดอกเบี้ยรถมือสอง/มอเตอร์ไซค์ทำไมแพงจัง?', a: 'ความเสี่ยงผู้ให้กู้สูงกว่า: รถมือสอง flat 3-8% ต่อปีเป็นเรื่องปกติ ส่วนมอเตอร์ไซค์บางเจ้าคงที่ 20%+ ซึ่งเทียบเป็นดอกเบี้ยจริงทะลุ 30% ต่อปี — สูงกว่าเพดานสินเชื่อส่วนบุคคล (25%) เสียอีก ลองใส่เลขจริงในเครื่องด้านบนแล้วจะเห็นภาพ' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'คำนวณผ่อนรถ' }]}
+  updatedISO="2026-07-25"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <CarCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">สูตรที่ใช้ (ระบบเช่าซื้อรถไทย)</h2>
+  <div class="space-y-3">
+    <div class="overflow-x-auto rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+      <p class="text-xs font-semibold tracking-wide text-blue-600 uppercase">ดอกเบี้ยรวม (คงที่)</p>
+      <p class="mt-1 font-mono text-sm whitespace-nowrap text-blue-950">ดอกเบี้ยรวม = ยอดจัด × อัตราคงที่ต่อปี × จำนวนปี</p>
+    </div>
+    <div class="overflow-x-auto rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+      <p class="text-xs font-semibold tracking-wide text-blue-600 uppercase">ค่างวด</p>
+      <p class="mt-1 font-mono text-sm whitespace-nowrap text-blue-950">ค่างวด = (ยอดจัด + ดอกเบี้ยรวม) ÷ จำนวนงวด</p>
+    </div>
+    <div class="overflow-x-auto rounded-xl border border-warn-100 bg-warn-50 px-4 py-3">
+      <p class="text-xs font-semibold tracking-wide text-warn-700 uppercase">ดอกเบี้ยจริง (สิ่งที่เราเพิ่มให้)</p>
+      <p class="mt-1 font-mono text-sm whitespace-nowrap text-warn-800">หาอัตราลดต้นลดดอกที่ให้ค่างวดเท่ากันเป๊ะ (bisection)</p>
+    </div>
+  </div>
+  <p>
+    ขั้นสุดท้ายคือจุดที่เว็บไฟแนนซ์ไม่ทำ: เราค้นหาอัตราดอกเบี้ยแบบลดต้นลดดอก
+    ที่ทำให้ค่างวดออกมาเท่ากับค่างวดคงที่ของคุณพอดี — ผลลัพธ์คือ "ดอกเบี้ยจริง"
+    ที่เอาไปเทียบกับสินเชื่อบ้าน สินเชื่อส่วนบุคคล หรือรีไฟแนนซ์ได้อย่างแฟร์
+    โค้ดคำนวณผ่านชุดทดสอบยืนยันว่าอัตราที่แปลงได้ reproduce ค่างวดเดิมทุกเคส
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ตัวอย่างจริง 2 เคส</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">เคส</th>
+          <th class="px-4 py-3 font-semibold">ค่างวด</th>
+          <th class="px-4 py-3 font-semibold">ดอกเบี้ยรวม</th>
+          <th class="px-4 py-3 font-semibold">ดอกเบี้ยจริง</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50">
+          <td class="px-4 py-3">รถใหม่ ยอดจัด 510,000 · คงที่ 2.79% · 60 งวด</td>
+          <td class="px-4 py-3">9,686 บาท</td>
+          <td class="px-4 py-3">71,145 บาท</td>
+          <td class="px-4 py-3 font-semibold text-warn-800">≈ 5.26%</td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <td class="px-4 py-3">มอเตอร์ไซค์ ยอดจัด 50,000 · คงที่ 20% · 36 งวด</td>
+          <td class="px-4 py-3">2,222 บาท</td>
+          <td class="px-4 py-3">30,000 บาท</td>
+          <td class="px-4 py-3 font-semibold text-warn-800">≈ 33.6%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    เคสมอเตอร์ไซค์คือคำเตือนที่ดีที่สุดของสูตรนี้: "ดอก 20%" ฟังดูแรงอยู่แล้ว
+    แต่ต้นทุนจริงคือ <strong>33.6% ต่อปี</strong> — สูงกว่าเพดานสินเชื่อส่วนบุคคล
+    ที่ ธปท. กำกับ (25%) ถ้ามีทางเลือก การกู้แบบลดต้นลดดอกมาซื้อสดอาจถูกกว่า
+    อย่างมีนัยสำคัญ
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/loan/', label: 'คำนวณสินเชื่อลดต้นลดดอก (เทียบกับผ่อนรถ)' },
+      { href: '/calc/', label: 'เครื่องมือคำนวณทั้งหมด' },
+      { href: '/airtime/', label: 'ยืมเงินค่ายมือถือ ทุกค่าย' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

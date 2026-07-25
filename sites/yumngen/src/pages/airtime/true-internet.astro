@@ -1,0 +1,70 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import carriers from '../../data/carriers.json';
+const c = carriers.true;
+
+const h1 = 'ยืมเน็ต True 2569 — กด *919*2# ได้ 10 MB หรือ *919*22# ได้ 50 MB';
+const metaTitle = 'ยืมเน็ต True กดอะไร? *919*2# (10MB) / *919*22# (50MB) ปี 2569 | ยืมเงิน.com';
+const description =
+  'วิธียืมเน็ตทรูเติมเงิน ปี 2569: กด *919*2# ยืมเน็ต 10 MB (2 บาท) หรือ *919*22# ยืม 50 MB (10 บาท) ใช้ได้ 24 ชม. พร้อมเงื่อนไข วิธีคืน และเทคนิคใช้ 50 MB ให้พอ';
+
+const faqs = [
+  { q: 'ยืมเน็ตทรูใช้ได้นานแค่ไหน?', a: 'แพ็กเน็ตที่ยืม (10 หรือ 50 MB) ใช้ได้ 24 ชั่วโมงนับจากยืมสำเร็จ หมดเวลาหรือหมดปริมาณอย่างใดอย่างหนึ่งก่อนก็จบแพ็ก' },
+  { q: '50 MB พอทำอะไรบ้าง?', a: 'พอสำหรับแชท LINE/ข้อความหลายชั่วโมง เช็คอีเมล เปิดแผนที่นำทางช่วงสั้น ๆ หรือโทรผ่านแอปแบบเสียงราว 30-60 นาที — แต่ไม่พอสำหรับวิดีโอ (YouTube กินได้หลาย MB ต่อนาที) ปิด autoplay และการอัปเดตแอปก่อนใช้' },
+  { q: 'ต้องมีคุณสมบัติอะไรถึงยืมได้?', a: 'เป็นซิมทรูเติมเงินที่เปิดมาแล้ว ≥90 วันหรือมียอดใช้สะสม ≥200 บาท, มีวันใช้งานเหลือ ≥1 วัน และเงินในซิมเหลือน้อยกว่า 5 บาท' },
+  { q: 'คืนยังไง?', a: 'เติมเงินครั้งถัดไป ระบบหักยอด + ค่าธรรมเนียม (2 หรือ 10 บาท) อัตโนมัติทันที ควรเติมเผื่อเกินยอดที่ค้างไว้' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ยืมเงินค่ายมือถือ', href: '/airtime/' }, { label: 'ยืมเน็ต True' }]}
+  updatedISO="2026-07-25"
+  kind="phone"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>คำตอบสั้น:</strong> กด <span class="yc-code">*919*2#</span> โทรออก
+    ยืมเน็ต <strong>10 MB</strong> (ค่าธรรมเนียม 2 บาท) หรือ
+    <span class="yc-code">*919*22#</span> ยืม <strong>50 MB</strong> (10 บาท)
+    ใช้ได้ 24 ชั่วโมง — ทรูเป็นค่ายเดียวที่มีเมนูยืมเน็ตแยกชัดเจนแบบนี้
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">เลือกขั้นไหนดี: 10 MB หรือ 50 MB</h2>
+  <p>
+    ราคาต่อ MB เท่ากันทั้งสองขั้น (0.2 บาท/MB) — ตัวตัดสินจึงไม่ใช่ความคุ้มต่อหน่วย
+    แต่เป็น<strong>โอกาสต้องยืมซ้ำ</strong>: 10 MB มักหมดก่อนทำธุระเสร็จ แล้วต้อง
+    กดยืมรอบสองซึ่งเสียค่าธรรมเนียมใหม่อีกครั้ง ถ้าเป้าหมายคือ "ประคองการติดต่อ
+    จนกว่าจะได้เติมเงิน" เลือก 50 MB ครั้งเดียวจบกว่า แต่ถ้าแค่ส่งข้อความ
+    บอกใครสักคน 10 MB ก็เกินพอและเสียแค่ 2 บาท
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">เงื่อนไขผู้มีสิทธิ์</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    {c.conditions.map((cond) => <li>{cond}</li>)}
+  </ul>
+
+  <h2 class="text-xl font-bold text-blue-950">เทคนิคใช้ MB น้อย ๆ ให้รอด</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li>ปิด autoplay วิดีโอในทุกแอปโซเชียลก่อนเปิดใช้ (ตัวกิน MB อันดับหนึ่ง)</li>
+    <li>ปิดการอัปเดตแอปอัตโนมัติ/สำรองรูปขึ้นคลาวด์ชั่วคราว</li>
+    <li>ใช้แชทข้อความแทนวิดีโอคอล — ข้อความกินไม่ถึง 0.1 MB ต่อข้อความ</li>
+    <li>ถ้าจะโทร ใช้นาทีโทรจาก <a href="/airtime/true/" class="font-medium text-blue-700 underline hover:text-blue-950">ใจดีทรู *919*1#</a> ถูกกว่าโทรผ่านแอปด้วยเน็ตที่ยืมมา</li>
+  </ul>
+
+  <p><strong>หมายเหตุหลังควบรวม:</strong> {c.note}</p>
+
+  <RelatedLinks
+    items={[
+      { href: '/airtime/true/', label: 'ยืมค่าโทร True — *919*1# / *919*12#' },
+      { href: '/airtime/dtac-internet/', label: 'ยืมเน็ต dtac ทำยังไง' },
+      { href: '/airtime/ais-internet/', label: 'ยืมเน็ต AIS ทำยังไง' },
+      { href: '/airtime/repay/', label: 'ยืมแล้วคืนยังไง / ไม่คืนได้ไหม' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

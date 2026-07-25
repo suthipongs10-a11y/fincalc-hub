@@ -1,0 +1,109 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import carriers from '../../data/carriers.json';
+
+const h1 = 'ยืมเงินค่ายมือถือ 2569 — AIS, True, dtac กดอะไร ค่าธรรมเนียมเท่าไหร่ (อัปเดตล่าสุด)';
+const metaTitle = 'ยืมเงินค่ายมือถือ 2569: โค้ดกด AIS True dtac ครบทุกค่าย | ยืมเงิน.com';
+const description =
+  'รวมวิธียืมเงิน-ยืมค่าโทร-ยืมเน็ตทุกค่ายมือถือ ปี 2569: AIS กด *602#, True กด *919#, dtac กด *110# พร้อมวงเงิน ค่าธรรมเนียมจริง เงื่อนไข และวิธีคืนเงิน ตรวจสอบแล้วทุกตัวเลข';
+
+const faqs = [
+  { q: 'ยืมเงินค่ายมือถือ ได้เงินสดไหม?', a: 'ไม่ได้ — บริการนี้ให้ยืมเป็น "ค่าโทร/ค่าเน็ต" ในซิมเท่านั้น ถอนเป็นเงินสดหรือโอนออกไม่ได้ ถ้าต้องการเงินสดจริงต้องดูสินเชื่อที่มีใบอนุญาต (เรากำลังทยอยเปิดหมวดแอพยืมเงินถูกกฎหมาย)' },
+  { q: 'ยืมได้สูงสุดกี่บาท?', a: 'ต่างกันตามค่าย: AIS ปัจจุบันให้ยืม 20 บาทต่อครั้ง, dtac ให้เลือกเป็นขั้นสูงสุด 130 บาทตามวงเงินของแต่ละเบอร์, ส่วน True ให้ยืมเป็นนาทีโทร (5 หรือ 25 นาที) และเน็ตเป็น MB แทนจำนวนเงิน' },
+  { q: 'ไม่คืนได้ไหม? จะโดนอะไร', a: 'ระบบหักคืนอัตโนมัติทันทีที่เติมเงินครั้งถัดไป จึง "หนี" ไม่ได้ตราบใดที่ยังใช้เบอร์นั้น ถ้าไม่เติมเงินเลย ยอดจะค้างอยู่และซิมจะหมดอายุไปตามรอบวันใช้งานตามปกติ ไม่มีการทวงหนี้หรือติดเครดิตบูโร เพราะไม่ใช่สินเชื่อ' },
+  { q: 'ทำไมกดโค้ดแล้วระบบบอกไม่มีสิทธิ์?', a: 'ทุกค่ายให้สิทธิ์ตามประวัติการใช้งาน เช่น ต้องเปิดเบอร์มานานพอ (AIS ~4 เดือน, True ~90 วัน) และมียอดเติม/ใช้สะสมขั้นต่ำ เบอร์เปิดใหม่หรือเบอร์ที่ไม่ค่อยเติมเงินมักยังไม่ได้สิทธิ์' },
+  { q: 'ข้อมูลในหน้านี้เชื่อถือได้แค่ไหน?', a: `เราตรวจไขว้จากหลายแหล่งและระบุวันที่ตรวจสอบกำกับ (ล่าสุด ${carriers.meta.verifiedThai}) แต่ค่ายมือถือเปลี่ยนเงื่อนไขได้ตลอดเวลา วิธีชัวร์ที่สุดคือกดโค้ดเช็คสิทธิ์จากซิมตัวเอง ซึ่งฟรีทุกค่าย` },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ยืมเงินค่ายมือถือ' }]}
+  updatedISO="2026-07-25"
+  kind="phone"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>คำตอบสั้น:</strong> ทุกค่ายมีบริการยืมค่าโทร/ยืมเน็ตฉุกเฉินสำหรับซิมเติมเงิน —
+    <strong>AIS</strong> กด <span class="yc-code">*602#</span> (ยืม 20 บาท ไม่มีค่าธรรมเนียม) ·
+    <strong>True</strong> กด <span class="yc-code">*919*1#</span> (ยืม 5 นาที ค่าธรรมเนียม 2 บาท) ·
+    <strong>dtac</strong> กด <span class="yc-code">*110*จำนวน#</span> (สูงสุด 130 บาท ค่าธรรมเนียม 2–5 บาท)
+    ระบบหักคืนอัตโนมัติเมื่อเติมเงินครั้งถัดไป
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางเปรียบเทียบทุกค่าย</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">ค่าย / บริการ</th>
+          <th class="px-4 py-3 font-semibold">โค้ดกดหลัก</th>
+          <th class="px-4 py-3 font-semibold">ยืมได้</th>
+          <th class="px-4 py-3 font-semibold">ค่าธรรมเนียม</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50">
+          <td class="px-4 py-3"><a href="/airtime/ais/" class="font-medium text-blue-700 underline hover:text-blue-950">AIS — ให้ยืมนะ</a></td>
+          <td class="px-4 py-3"><span class="yc-code">*602#</span></td>
+          <td class="px-4 py-3">20 บาท/ครั้ง</td>
+          <td class="px-4 py-3 text-accent-700">ฟรี</td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <td class="px-4 py-3"><a href="/airtime/true/" class="font-medium text-blue-700 underline hover:text-blue-950">True — ใจดีทรู</a></td>
+          <td class="px-4 py-3"><span class="yc-code">*919*1#</span></td>
+          <td class="px-4 py-3">5 หรือ 25 นาทีโทร</td>
+          <td class="px-4 py-3">2 / 10 บาท</td>
+        </tr>
+        <tr class="border-t border-blue-50">
+          <td class="px-4 py-3"><a href="/airtime/dtac/" class="font-medium text-blue-700 underline hover:text-blue-950">dtac — ใจดีให้ยืม</a></td>
+          <td class="px-4 py-3"><span class="yc-code">*110*จำนวน#</span></td>
+          <td class="px-4 py-3">10–130 บาท</td>
+          <td class="px-4 py-3">2–5 บาท</td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <td class="px-4 py-3">ยืมเน็ต True</td>
+          <td class="px-4 py-3"><span class="yc-code">*919*2#</span></td>
+          <td class="px-4 py-3">10 หรือ 50 MB</td>
+          <td class="px-4 py-3">2 / 10 บาท</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-600">
+    ตรวจสอบล่าสุด {carriers.meta.verifiedThai} · เงื่อนไขเปลี่ยนได้ — กดเช็คสิทธิ์จากซิมตัวเองก่อนเสมอ
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">บริการนี้คืออะไร (และไม่ใช่อะไร)</h2>
+  <p>
+    "ยืมเงินค่ายมือถือ" คือวงเงินฉุกเฉินสำหรับ<strong>ซิมเติมเงิน</strong>ที่เงินหมด
+    กลางทาง — ได้เป็นค่าโทร/เน็ตให้ใช้ต่อทันที แล้วระบบหักคืนตอนเติมเงินครั้งถัดไป
+    จุดสำคัญที่หลายคนเข้าใจผิด: <strong>ไม่ใช่เงินสด</strong> โอนออกไม่ได้ ถอนไม่ได้
+    และไม่ใช่สินเชื่อ จึงไม่มีดอกเบี้ย ไม่เช็คเครดิตบูโร และไม่กระทบประวัติการเงินใด ๆ
+  </p>
+  <p>
+    ค่าธรรมเนียมดูเผิน ๆ เหมือนน้อย แต่คิดเป็นสัดส่วนแล้วไม่น้อยเลย เช่น ยืม 10 บาท
+    เสีย 2 บาท = 20% ต่อการยืมครั้งเดียว ถ้าพบว่าตัวเองยืมประจำทุกสัปดาห์
+    เปลี่ยนไปสมัครแพ็กเกจรายเดือนหรือเติมเงินอัตโนมัติมักถูกกว่าอย่างชัดเจน
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">เลือกอ่านตามค่ายของคุณ</h2>
+  <RelatedLinks
+    title="วิธียืมแยกตามค่าย"
+    items={[
+      { href: '/airtime/ais/', label: 'ยืมเงิน AIS — ให้ยืมนะ กด *602# (ฟรีค่าธรรมเนียม)' },
+      { href: '/airtime/true/', label: 'ยืมเงิน True — ใจดีทรู กด *919# ยืมนาทีโทร' },
+      { href: '/airtime/dtac/', label: 'ยืมเงิน dtac — ใจดีให้ยืม กด *110# สูงสุด 130 บาท' },
+      { href: '/airtime/ais-internet/', label: 'ยืมเน็ต AIS ทำยังไง' },
+      { href: '/airtime/true-internet/', label: 'ยืมเน็ต True กด *919*2#' },
+      { href: '/airtime/dtac-internet/', label: 'ยืมเน็ต dtac ใช้วงเงินใจดีให้ยืม' },
+      { href: '/airtime/compare/', label: 'เปรียบเทียบ: ยืมค่าโทรค่ายไหนคุ้มสุด' },
+      { href: '/airtime/repay/', label: 'ยืมแล้วคืนยังไง / ไม่คืนได้ไหม' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

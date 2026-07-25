@@ -3,15 +3,18 @@
 > อัปเดตไฟล์นี้ก่อนจบทุก session
 
 ## สถานะปัจจุบัน
-- **Milestone:** M0 เสร็จ — scaffold + หน้าแรก (hero + QuickCalc 3 โหมด) +
-  legal 6 หน้า (about/editorial-policy/disclaimer/privacy/terms/contact)
-  รวม 7 หน้า build ผ่าน
-- **Gate M0:** engine tests ผ่าน (loan-check 7, flat-check 8 — รวม identity
-  แปลง flat→effective) · Lighthouse mobile หน้าแรก 100×4, CLS 0 ·
-  favicon/og.png/robots.txt ครบ
-- **กำลังทำต่อ:** M1 — cluster ยืมเงินค่ายมือถือ 10 หน้า + /calc/loan/ +
-  /calc/car/ (ต้อง verify ข้อมูลค่ายจากแหล่ง official ก่อน — โค้ดใน mockup
-  เจ้าของไม่ตรงกับที่ค้นเจอ)
+- **Milestone:** M1 เสร็จ — cluster ยืมเงินค่ายมือถือ 8 หน้า (hub, ais,
+  true, dtac, ยืมเน็ต×3, compare, repay) + เครื่องมือ /calc/loan/ +
+  /calc/car/ + /calc/ hub รวมทั้งเว็บ **19 หน้า**
+- **Gate M1:** build ผ่าน · engine tests ผ่าน · 0 broken links (19 หน้า) ·
+  Lighthouse 100×4 บน 3 template (airtime hub, airtime page, calc) ·
+  ทดสอบ calculator จริงใน browser — ค่าตรง engine ทุกตัว
+- **ข้อมูลค่าย:** src/data/carriers.json ตรวจไขว้ ≥2 แหล่ง/ค่าย ลงวันที่
+  2026-07-25 (หน้า official เข้าจาก sandbox ไม่ได้ — 403) · ตัด NT ออก
+  เพราะ verify ไม่ได้พอ · โค้ดจริง: AIS *602#, True *919*x#, dtac *110*n#
+  (โค้ดใน mockup เจ้าของผิดทั้ง 3 — แจ้งเจ้าของแล้วตั้งแต่รอบแผน)
+- **กำลังทำต่อ:** M2 — /apps/ (แอพถูกกฎหมาย) + /urgent/ (ยืมเงินด่วน
+  ตามจำนวน programmatic)
 
 ## งานฝั่งเจ้าของ (ทำเมื่อสะดวก)
 1. สร้าง Cloudflare Pages โปรเจ็คใหม่: repo เดิม, **Root directory =

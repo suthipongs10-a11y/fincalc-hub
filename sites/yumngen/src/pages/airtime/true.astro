@@ -1,0 +1,93 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import carriers from '../../data/carriers.json';
+const c = carriers.true;
+
+const h1 = 'ยืมเงิน True 2569 — "ใจดีทรู" กด *919# ยืมนาทีโทร 5/25 นาที';
+const metaTitle = 'ยืมเงิน True กดอะไร? ใจดีทรู *919*1# ยืมค่าโทร (2569) | ยืมเงิน.com';
+const description =
+  'วิธียืมค่าโทร TrueMove H ปี 2569: ใจดีทรู กด *919*1# ยืม 5 นาที (ค่าธรรมเนียม 2 บาท) หรือ *919*12# ยืม 25 นาที (10 บาท) พร้อมเงื่อนไขสิทธิ์ วิธีคืน และข้อควรระวังหลังควบรวม dtac';
+
+const faqs = [
+  { q: 'ยืมเงินทรูได้เป็นเงินบาทไหม?', a: 'รูปแบบหลักของใจดีทรูคือยืมเป็น "นาทีโทร" (5 หรือ 25 นาที โทรได้ทุกเครือข่าย) และ "เน็ต" (10/50 MB) ไม่ใช่ยอดเงินในซิมแบบ AIS/dtac — บางช่วงทรูมีเมนูยืมเป็นจำนวนเงินผ่านแอปหรือโค้ดอื่นด้วย ให้เช็คจากแอป True ของคุณเป็นหลัก' },
+  { q: 'ค่าธรรมเนียมเท่าไหร่?', a: 'ยืม 5 นาที ค่าธรรมเนียม 2 บาท, ยืม 25 นาที ค่าธรรมเนียม 10 บาท — หักคืนพร้อมยอดยืมตอนเติมเงินครั้งถัดไป คิดเป็นสัดส่วนแล้วแพงกว่า AIS (ฟรี) จึงควรยืมเท่าที่จำเป็นจริง' },
+  { q: 'ใครมีสิทธิ์ยืมบ้าง?', a: 'ลูกค้าทรูเติมเงินที่เปิดเบอร์มาแล้วไม่น้อยกว่า 90 วัน หรือมียอดใช้งานสะสม 200 บาทขึ้นไป โดยซิมต้องมีวันเหลืออย่างน้อย 1 วัน และเงินในซิมต้องเหลือน้อยกว่า 5 บาท (ระบบถึงมองว่าฉุกเฉิน)' },
+  { q: 'กด *919 แล้วใช้ไม่ได้ ทำไงดี?', a: 'หลังการควบรวม True-dtac มีรายงานว่าบางเบอร์ระบบย้ายไปใช้เมนูแบบ dtac — ลองกด *110# ดู หรือเปิดแอป True (เมนูใจดี/บริการเสริม) ซึ่งเป็นช่องทางที่อัปเดตที่สุด' },
+  { q: 'ยืมเน็ตทรูกดอะไร?', a: 'กด *919*2# ยืมเน็ต 10 MB (2 บาท) หรือ *919*22# ยืม 50 MB (10 บาท) — รายละเอียดอยู่ในหน้ายืมเน็ต True ของเรา' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ยืมเงินค่ายมือถือ', href: '/airtime/' }, { label: 'ยืมเงิน True' }]}
+  updatedISO="2026-07-25"
+  kind="phone"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>คำตอบสั้น:</strong> ใจดีทรูให้ยืมเป็น "นาทีโทร" — กด
+    <span class="yc-code">*919*1#</span> ยืม <strong>5 นาที</strong> (ค่าธรรมเนียม 2 บาท)
+    หรือ <span class="yc-code">*919*12#</span> ยืม <strong>25 นาที</strong> (10 บาท)
+    โทรได้ทุกเครือข่าย ระบบหักคืนเมื่อเติมเงินครั้งถัดไป
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">โค้ดกดใจดีทรูทั้งหมด</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">รายการ</th>
+          <th class="px-4 py-3 font-semibold">โค้ดกด</th>
+          <th class="px-4 py-3 font-semibold">ค่าธรรมเนียม</th>
+        </tr>
+      </thead>
+      <tbody>
+        {c.money.items.map((it, i) => (
+          <tr class:list={['border-t border-blue-50', i % 2 ? 'bg-blue-50/40' : '']}>
+            <td class="px-4 py-3">{it.label}</td>
+            <td class="px-4 py-3"><span class="yc-code">{it.code}</span></td>
+            <td class="px-4 py-3">{it.fee}</td>
+          </tr>
+        ))}
+        {c.net.items.map((it, i) => (
+          <tr class:list={['border-t border-blue-50', i % 2 ? '' : 'bg-blue-50/40']}>
+            <td class="px-4 py-3">{it.label}</td>
+            <td class="px-4 py-3"><span class="yc-code">{it.code}</span></td>
+            <td class="px-4 py-3">{it.fee}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">เงื่อนไขผู้มีสิทธิ์</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    {c.conditions.map((cond) => <li>{cond}</li>)}
+  </ul>
+
+  <h2 class="text-xl font-bold text-blue-950">วิธีคืนและสิ่งที่ควรรู้</h2>
+  <p>{c.repay} — ยืม 5 นาทีจะโดนหัก "ค่านาทีที่ใช้ + 2 บาท" ไม่ใช่ตัวเลขกลม ๆ
+    เหมือนยืมเงินสด จึงควรเติมเงินครั้งถัดไปเผื่อไว้มากกว่ายอดยืมเล็กน้อย</p>
+  <p>
+    <strong>ข้อควรระวังปี 2569:</strong> {c.note}
+  </p>
+  <p>
+    เทียบต้นทุนแล้ว ค่าธรรมเนียม 2 บาทต่อ 5 นาที = ตกนาทีละ 0.4 บาท<em>เพิ่มจากค่าโทรปกติ</em>
+    ถ้าต้องยืมประจำ สมัครแพ็กโทรรายสัปดาห์มักถูกกว่า — ลองดู
+    <a href="/airtime/compare/" class="font-medium text-blue-700 underline hover:text-blue-950">ตารางเปรียบเทียบความคุ้มทุกค่าย</a>
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/airtime/true-internet/', label: 'ยืมเน็ต True — *919*2# ละเอียดทีละขั้น' },
+      { href: '/airtime/dtac/', label: 'ยืมเงิน dtac (บริษัทเดียวกับทรูแล้ว) — *110#' },
+      { href: '/airtime/ais/', label: 'ยืมเงิน AIS — *602# ไม่มีค่าธรรมเนียม' },
+      { href: '/airtime/repay/', label: 'ยืมแล้วคืนยังไง / ไม่คืนได้ไหม' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

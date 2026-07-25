@@ -1,0 +1,105 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import carriers from '../../data/carriers.json';
+
+const h1 = 'ยืมค่าโทรค่ายไหนดี 2569 — เทียบ AIS vs True vs dtac แบบตัวเลขจริง';
+const metaTitle = 'ยืมค่าโทรค่ายไหนดี? เทียบ AIS True dtac ค่าธรรมเนียม-วงเงิน (2569) | ยืมเงิน.com';
+const description =
+  'เปรียบเทียบบริการยืมเงิน-ยืมค่าโทรทั้ง 3 ค่าย ปี 2569: วงเงิน ค่าธรรมเนียมคิดเป็น % รูปแบบที่ได้ และเงื่อนไขสิทธิ์ — AIS ฟรีแต่ได้น้อย dtac วงเงินสูงสุด True ได้เป็นนาที';
+
+const faqs = [
+  { q: 'สรุปสั้น ๆ ค่ายไหนดีสุด?', a: 'ขึ้นกับโจทย์: ต้องการต้นทุนต่ำสุด = AIS (ฟรีแต่ได้ 20 บาท), ต้องการวงเงินมากสุด = dtac (ถึง 130 บาท เสีย 2-5 บาท), ต้องการโทรหลายนาทีชัวร์ ๆ = True แบบ 25 นาที (10 บาท) — แต่ในความจริงคุณเลือกไม่ได้อยู่แล้ว เพราะต้องใช้ตามค่ายของซิมตัวเอง หน้านี้มีไว้ให้เห็นว่าค่ายเราแฟร์แค่ไหน' },
+  { q: 'ยืมบ่อย ๆ เสียเงินเยอะไหม?', a: 'ค่าธรรมเนียม 2-10 บาทต่อครั้งดูเล็ก แต่ถ้ายืมสัปดาห์ละครั้ง ปีหนึ่งคือ 100-500 บาท ซึ่งมากพอจะจ่ายแพ็กเสริมดี ๆ ได้ทั้งเดือน สัญญาณว่าควรเปลี่ยนพฤติกรรม: ยืมเกินเดือนละ 2 ครั้ง ให้พิจารณาเปิดเติมเงินอัตโนมัติหรือย้ายไปรายเดือนราคาเริ่มต้น' },
+  { q: 'มีค่ายไหนคิดดอกเบี้ยไหม?', a: 'ไม่มี — ทั้งสามค่ายคิดเป็น "ค่าธรรมเนียมคงที่ต่อครั้ง" ไม่ใช่ดอกเบี้ยตามเวลา ยืมนานแค่ไหนก็จ่ายเท่าเดิม จึงไม่มีเรื่องหนี้พอกแบบสินเชื่อ' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ยืมเงินค่ายมือถือ', href: '/airtime/' }, { label: 'เปรียบเทียบทุกค่าย' }]}
+  updatedISO="2026-07-25"
+  kind="phone"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>สรุปเร็ว:</strong> <strong>AIS</strong> = ฟรีค่าธรรมเนียมแต่ได้แค่ 20 บาท ·
+    <strong>dtac</strong> = วงเงินสูงสุด (130 บาท) ค่าธรรมเนียม 2–5 บาท ·
+    <strong>True</strong> = ได้เป็นนาทีโทร/MB ชัดเจน ค่าธรรมเนียม 2–10 บาท
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางเทียบหลัก</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-blue-50 text-left text-blue-950">
+          <th class="px-4 py-3 font-semibold">หัวข้อ</th>
+          <th class="px-4 py-3 font-semibold">AIS</th>
+          <th class="px-4 py-3 font-semibold">True</th>
+          <th class="px-4 py-3 font-semibold">dtac</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-t border-blue-50">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">โค้ดหลัก</th>
+          <td class="px-4 py-3"><span class="yc-code">*602#</span></td>
+          <td class="px-4 py-3"><span class="yc-code">*919*1#</span></td>
+          <td class="px-4 py-3"><span class="yc-code">*110*n#</span></td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">สิ่งที่ได้</th>
+          <td class="px-4 py-3">วงเงิน 20 บาท (ใช้ได้ทุกอย่าง)</td>
+          <td class="px-4 py-3">นาทีโทร 5/25 นาที หรือเน็ต 10/50 MB</td>
+          <td class="px-4 py-3">วงเงิน 10–130 บาท (ใช้ได้ทุกอย่าง)</td>
+        </tr>
+        <tr class="border-t border-blue-50">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">ค่าธรรมเนียม</th>
+          <td class="px-4 py-3 font-medium text-accent-700">ฟรี</td>
+          <td class="px-4 py-3">2 / 10 บาท</td>
+          <td class="px-4 py-3">2–5 บาทตามขั้น</td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">ต้นทุนแย่สุด (คิดเป็น %)</th>
+          <td class="px-4 py-3">0%</td>
+          <td class="px-4 py-3">40% (ยืม 5 นาที ~5 บาท เสีย 2)</td>
+          <td class="px-4 py-3">20% (ยืม 10 เสีย 2)</td>
+        </tr>
+        <tr class="border-t border-blue-50">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">เงื่อนไขอายุเบอร์</th>
+          <td class="px-4 py-3">≥4 เดือน + ยอดใช้ 150 บาท/3 เดือน</td>
+          <td class="px-4 py-3">≥90 วัน หรือสะสม ≥200 บาท</td>
+          <td class="px-4 py-3">สะสม ≥150 บาท + เดือนล่าสุด ≥20 บาท</td>
+        </tr>
+        <tr class="border-t border-blue-50 bg-blue-50/40">
+          <th scope="row" class="px-4 py-3 text-left font-medium text-blue-900">เช็คสิทธิ์/วงเงิน</th>
+          <td class="px-4 py-3"><span class="yc-code">*602#</span></td>
+          <td class="px-4 py-3">แอป True</td>
+          <td class="px-4 py-3"><span class="yc-code">*110*0#</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-600">ตรวจสอบล่าสุด {carriers.meta.verifiedThai} — เงื่อนไขเปลี่ยนได้ กดเช็คจากซิมตัวเองก่อนใช้เสมอ</p>
+
+  <h2 class="text-xl font-bold text-blue-950">อ่านตารางนี้ยังไงให้เป็นประโยชน์จริง</h2>
+  <p>
+    คนส่วนใหญ่เลือกค่ายไม่ได้ ณ วินาทีที่เงินหมด — ประโยชน์ของตารางคือ
+    <strong>รู้ต้นทุนจริงของค่ายตัวเอง</strong>: ผู้ใช้ dtac ควรจำว่ายืมขั้นเล็ก
+    เสียเปอร์เซ็นต์แพงสุด (ยืม 10 เสีย 2 = 20%) ผู้ใช้ True ควรจำว่ายืม 5 นาที
+    มีค่าธรรมเนียมแฝง 40% ของมูลค่า ส่วนผู้ใช้ AIS สบายใจได้ว่าฟรีจริง
+    แต่ 20 บาทอาจไม่พอ ต้องวางแผนเติมเงินให้ไวขึ้น
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/airtime/ais/', label: 'ยืมเงิน AIS ฉบับเต็ม' },
+      { href: '/airtime/true/', label: 'ยืมเงิน True ฉบับเต็ม' },
+      { href: '/airtime/dtac/', label: 'ยืมเงิน dtac ฉบับเต็ม' },
+      { href: '/airtime/repay/', label: 'ยืมแล้วคืนยังไง / ไม่คืนได้ไหม' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

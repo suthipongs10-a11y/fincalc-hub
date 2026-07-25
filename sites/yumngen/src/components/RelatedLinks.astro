@@ -1,0 +1,20 @@
+---
+interface Item {
+  href: string;
+  label: string;
+}
+const { title = 'เรื่องที่เกี่ยวข้อง', items } = Astro.props as { title?: string; items: Item[] };
+---
+
+<section class="rounded-xl border border-blue-100 bg-blue-50/50 p-5">
+  <h2 class="text-base font-bold text-blue-950">{title}</h2>
+  <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+    {
+      items.map((it) => (
+        <li>
+          <a href={it.href} class="text-sm font-medium text-blue-700 underline hover:text-blue-950">{it.label}</a>
+        </li>
+      ))
+    }
+  </ul>
+</section>

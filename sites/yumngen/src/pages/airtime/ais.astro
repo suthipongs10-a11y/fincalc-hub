@@ -1,0 +1,87 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import carriers from '../../data/carriers.json';
+const c = carriers.ais;
+
+const h1 = 'ยืมเงิน AIS 2569 — "ให้ยืมนะ" กด *602# ยืม 20 บาท ไม่มีค่าธรรมเนียม';
+const metaTitle = 'ยืมเงิน AIS กดอะไร? *602# ยืม 20 บาท ฟรีค่าธรรมเนียม (2569) | ยืมเงิน.com';
+const description =
+  'วิธียืมเงิน AIS วันทูคอล ปี 2569: กด *602# หรือ *611*1# ได้วงเงินฉุกเฉิน 20 บาท ใช้โทร-เล่นเน็ตได้ 1 วัน ไม่มีค่าธรรมเนียม พร้อมเงื่อนไขสิทธิ์และวิธีคืนเงิน';
+
+const faqs = [
+  { q: 'ยืมเงิน AIS ได้กี่บาท?', a: 'ปัจจุบัน (ตรวจสอบ ' + carriers.meta.verifiedThai + ') AIS ให้ยืม 20 บาทต่อครั้งเพียงขั้นเดียว — ขั้น 50/100 บาทที่เคยมีในปีก่อน ๆ ถูกยกเลิกไปแล้ว ถ้าเว็บไหนยังบอกว่ายืมได้ 100 บาท แสดงว่าข้อมูลเก่า' },
+  { q: 'ยืมเงิน AIS เสียค่าธรรมเนียมไหม?', a: 'ไม่เสีย — AIS ยกเลิกค่าธรรมเนียมบริการนี้ตั้งแต่ปี 2566 ยืม 20 บาท คืน 20 บาทพอดี ซึ่งเป็นข้อได้เปรียบที่ชัดเจนเมื่อเทียบกับ dtac (2–5 บาท) และ True (2–10 บาท)' },
+  { q: 'ยอดที่ยืมใช้เล่นเน็ตได้ไหม?', a: 'ได้ — วงเงิน 20 บาทใช้ได้ทั้งโทร เล่นเน็ต และสมัครแพ็กเกจเสริม แต่มีอายุใช้งาน 1 วันนับจากที่ยืม ควรใช้ให้เสร็จภายในวันนั้น' },
+  { q: 'ทำไมกด *602# แล้วไม่ได้สิทธิ์?', a: 'สิทธิ์เปิดตามประวัติ: ต้องใช้เบอร์มาแล้วราว 4 เดือนขึ้นไป และมียอดใช้ 3 เดือนย้อนหลังรวมเกิน 150 บาท เบอร์ใหม่หรือเบอร์ที่นาน ๆ เติมทีจึงมักกดไม่ผ่าน — ลองใหม่หลังเติมเงินใช้งานสม่ำเสมอสัก 1-2 เดือน' },
+  { q: 'ยกเลิกบริการยังไง?', a: 'กด *602*1# โทรออก เพื่อปิดบริการให้ยืมนะของเบอร์ตัวเอง' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'ยืมเงินค่ายมือถือ', href: '/airtime/' }, { label: 'ยืมเงิน AIS' }]}
+  updatedISO="2026-07-25"
+  kind="phone"
+>
+  <div class="rounded-xl border-l-4 border-accent-500 bg-accent-50 p-4">
+    <strong>คำตอบสั้น:</strong> กด <span class="yc-code">*602#</span> แล้วโทรออก
+    (หรือ <span class="yc-code">*611*1#</span>) จะได้วงเงินฉุกเฉิน <strong>20 บาท
+    ใช้ได้ 1 วัน ไม่มีค่าธรรมเนียม</strong> — ระบบหักคืน 20 บาทจากการเติมเงินครั้งถัดไป
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">สรุปบริการ "{c.service}" ของ AIS</h2>
+  <div class="overflow-x-auto rounded-xl border border-blue-100">
+    <table class="w-full text-sm">
+      <tbody>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">โค้ดยืม</th><td class="px-4 py-2.5"><span class="yc-code">*602#</span> หรือ <span class="yc-code">*611*1#</span> แล้วโทรออก</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">วงเงิน</th><td class="px-4 py-2.5">{c.money.amount}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ค่าธรรมเนียม</th><td class="px-4 py-2.5 font-medium text-accent-700">{c.money.fee}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ใช้ทำอะไรได้</th><td class="px-4 py-2.5">{c.money.usage}</td></tr>
+        <tr class="border-b border-blue-50"><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">วิธีคืน</th><td class="px-4 py-2.5">{c.repay}</td></tr>
+        <tr><th scope="row" class="bg-blue-50/60 px-4 py-2.5 text-left font-semibold text-blue-950">ยกเลิกบริการ</th><td class="px-4 py-2.5"><span class="yc-code">{c.cancel}</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="text-xl font-bold text-blue-950">เงื่อนไขผู้มีสิทธิ์ยืม</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    {c.conditions.map((cond) => <li>{cond}</li>)}
+  </ul>
+  <p>
+    วิธีเช็คว่าเบอร์เรามีสิทธิ์ไหม: {c.checkEligibility} —
+    ถ้าเคยได้รับ SMS "ให้ยืมนะ" จาก AIS แปลว่าเบอร์คุณผ่านเกณฑ์อยู่แล้ว
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ขั้นตอนแบบละเอียด (ทำครั้งแรก)</h2>
+  <ol class="list-decimal space-y-2 pl-6">
+    <li>เปิดแป้นโทรศัพท์ กด <span class="yc-code">*602#</span> แล้วกดโทรออก</li>
+    <li>ระบบจะแสดงเมนู/ข้อความยืนยันสิทธิ์ — ยืนยันการยืมตามหน้าจอ</li>
+    <li>รอ SMS ยืนยัน ยอด 20 บาทจะเข้าเบอร์ทันที ใช้โทรหรือเล่นเน็ตได้เลย (มีอายุ 1 วัน)</li>
+    <li>ครั้งถัดไปที่เติมเงิน ระบบหัก 20 บาทคืนอัตโนมัติ — ควรเติมอย่างน้อย 20 บาทขึ้นไปเพื่อให้เหลือใช้</li>
+  </ol>
+
+  <h2 class="text-xl font-bold text-blue-950">มุมที่ควรรู้ก่อนใช้</h2>
+  <p>
+    AIS เป็นค่ายเดียวที่<strong>ไม่คิดค่าธรรมเนียม</strong>การยืม จึงเป็นตัวเลือกที่
+    "ต้นทุนศูนย์" จริง ๆ สำหรับเหตุฉุกเฉิน แต่วงเงิน 20 บาทก็เล็กที่สุดในสามค่ายเช่นกัน
+    — เพียงพอสำหรับโทรสั้น ๆ หรือประคองเน็ตให้ติดต่อใครสักคนได้ ไม่ได้ออกแบบมา
+    ให้ใช้แทนการเติมเงิน ถ้าพบว่าต้องยืมบ่อย ลองดู
+    <a href="/airtime/compare/" class="font-medium text-blue-700 underline hover:text-blue-950">ตารางเปรียบเทียบทุกค่าย</a>
+    หรือคำนวณว่าแพ็กรายเดือนคุ้มกว่าหรือไม่
+  </p>
+
+  <RelatedLinks
+    items={[
+      { href: '/airtime/ais-internet/', label: 'ยืมเน็ต AIS ทำยังไง (ใช้วงเงินเดียวกัน)' },
+      { href: '/airtime/true/', label: 'ยืมเงิน True — ใจดีทรู *919#' },
+      { href: '/airtime/dtac/', label: 'ยืมเงิน dtac — ใจดีให้ยืม *110#' },
+      { href: '/airtime/repay/', label: 'ยืมแล้วคืนยังไง / ไม่คืนได้ไหม' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>

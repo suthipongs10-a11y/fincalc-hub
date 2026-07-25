@@ -17,6 +17,8 @@ export const SITE = {
 /** Nav หลัก — เพิ่มรายการเมื่อ cluster นั้น ๆ ขึ้นจริง (กติกา 0 ลิงก์เสีย) */
 export const NAV: { href: string; label: string }[] = [
   { href: '/', label: 'หน้าแรก' },
+  { href: '/airtime/', label: 'ยืมเงินค่ายมือถือ' },
+  { href: '/calc/', label: 'เครื่องมือคำนวณ' },
 ];
 
 /** Cluster hubs — ใช้สร้างการ์ดหน้าแรก + footer; status ควบคุมการแสดงลิงก์ */
@@ -26,8 +28,8 @@ export const HUBS: {
   desc: string;
   status: 'live' | 'soon';
 }[] = [
-  { href: '/airtime/', label: 'ยืมเงินค่ายมือถือ', desc: 'ยืมค่าโทร-ยืมเน็ต AIS, True, dtac, NT โค้ดกดล่าสุด ค่าธรรมเนียม และวิธีคืน', status: 'soon' },
+  { href: '/airtime/', label: 'ยืมเงินค่ายมือถือ', desc: 'ยืมค่าโทร-ยืมเน็ต AIS, True, dtac โค้ดกดล่าสุด ค่าธรรมเนียมจริง และวิธีคืน', status: 'live' },
   { href: '/apps/', label: 'แอพยืมเงินถูกกฎหมาย', desc: 'รวมแอพกู้เงินที่มีใบอนุญาต ธปท. วงเงิน ดอกเบี้ย และวิธีเช็คแอพเถื่อน', status: 'soon' },
   { href: '/loans/', label: 'กู้เงิน-สินเชื่อ', desc: 'สินเชื่อส่วนบุคคล บัตรกดเงินสด สินเชื่อบ้าน-รถ เปรียบเทียบรายธนาคาร', status: 'soon' },
-  { href: '/calc/', label: 'เครื่องมือคำนวณ', desc: 'คำนวณยอดผ่อน ดอกเบี้ยจริง ผ่อนบ้าน ผ่อนรถ ฟรี ไม่ต้องสมัคร', status: 'soon' },
+  { href: '/calc/', label: 'เครื่องมือคำนวณ', desc: 'คำนวณสินเชื่อลดต้นลดดอก ผ่อนรถพร้อมดอกเบี้ยจริง ฟรี ไม่ต้องสมัคร', status: 'live' },
 ];
