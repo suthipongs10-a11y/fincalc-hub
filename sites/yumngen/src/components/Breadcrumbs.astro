@@ -8,13 +8,14 @@ const { crumbs } = Astro.props as { crumbs: Crumb[] };
 
 <nav aria-label="Breadcrumb" class="border-b border-blue-50 bg-blue-50/50">
   <ol class="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2 text-xs text-blue-700 sm:px-6">
-    <li><a href="/" class="hover:text-blue-900 hover:underline">หน้าแรก</a></li>
+    {/* py-2 + -my-2 = tap area สูง 32px โดยแถบไม่สูงขึ้น (ลิงก์เปล่าสูงแค่ 16px แตะยากบนมือถือ) */}
+    <li><a href="/" class="-my-2 inline-block py-2 hover:text-blue-900 hover:underline">หน้าแรก</a></li>
     {
       crumbs.map((c) => (
         <li class="flex items-center gap-1">
           <span aria-hidden="true">›</span>
           {c.href ? (
-            <a href={c.href} class="hover:text-blue-900 hover:underline">{c.label}</a>
+            <a href={c.href} class="-my-2 inline-block py-2 hover:text-blue-900 hover:underline">{c.label}</a>
           ) : (
             <span aria-current="page" class="font-medium text-blue-900">{c.label}</span>
           )}

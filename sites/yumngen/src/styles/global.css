@@ -49,6 +49,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* กันข้อความยาวตัดคำไม่ได้ (URL, เลขบัญชี, ชื่อบริษัทอังกฤษยาว ๆ) ดันจอ
+ * เลื่อนซ้ายขวาบนมือถือจอเล็ก — ตรวจพบจริงที่ 320px หน้า /privacy/ */
+body {
+  overflow-wrap: break-word;
+}
+
 /* Shared calculator form styles (yc-*) — global on purpose: component
  * markup and JS-rendered strings share one source of truth (lesson from
  * payofflogic scoped-specificity bug). */
