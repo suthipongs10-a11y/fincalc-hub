@@ -1,0 +1,100 @@
+---
+/** รีไฟแนนซ์คุ้มไหม: สัญญาเดิม vs สัญญาใหม่ → ประหยัด/เดือน จุดคืนทุน และภาพรวมทั้งสัญญา */
+---
+
+<div class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm" id="rf">
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="yc-label" for="rf-balance">ยอดหนี้คงเหลือ (บาท)</label>
+      <input class="yc-input" id="rf-balance" type="text" inputmode="numeric" value="2,000,000" />
+    </div>
+    <div>
+      <label class="yc-label" for="rf-cur-rate">ดอกเบี้ยปัจจุบัน (% ต่อปี)</label>
+      <input class="yc-input" id="rf-cur-rate" type="number" step="0.01" min="0" max="30" value="6.5" />
+    </div>
+    <div>
+      <label class="yc-label" for="rf-cur-years">เหลือผ่อนอีก (ปี)</label>
+      <input class="yc-input" id="rf-cur-years" type="number" step="1" min="1" max="40" value="15" />
+    </div>
+    <div>
+      <label class="yc-label" for="rf-new-rate">ดอกเบี้ยที่ใหม่เฉลี่ย (% ต่อปี)</label>
+      <input class="yc-input" id="rf-new-rate" type="number" step="0.01" min="0" max="30" value="5.0" />
+    </div>
+    <div>
+      <label class="yc-label" for="rf-new-years">ระยะเวลาสัญญาใหม่ (ปี)</label>
+      <input class="yc-input" id="rf-new-years" type="number" step="1" min="1" max="40" value="15" />
+    </div>
+    <div>
+      <label class="yc-label" for="rf-costs">ค่าใช้จ่ายรีไฟแนนซ์รวม (บาท)</label>
+      <input class="yc-input" id="rf-costs" type="text" inputmode="numeric" value="30,000" />
+    </div>
+    <label class="flex items-center gap-2 text-sm text-blue-800 sm:col-span-2">
+      <input type="checkbox" id="rf-finance" class="h-4 w-4 accent-blue-700" />
+      บวกค่าใช้จ่ายเข้าไปในยอดกู้ใหม่ (ไม่จ่ายสด)
+    </label>
+  </div>
+
+  <div class="mt-5 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">ค่างวดเดิม → ใหม่</p>
+      <p class="mt-1 text-lg font-bold text-blue-950" id="rf-pays">—</p>
+    </div>
+    <div class="rounded-xl bg-accent-50 p-4 text-center">
+      <p class="text-xs text-accent-700">ประหยัดต่อเดือน</p>
+      <p class="mt-1 text-lg font-bold text-accent-800" id="rf-save">—</p>
+    </div>
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">คืนทุนค่าใช้จ่ายใน</p>
+      <p class="mt-1 text-lg font-bold text-blue-950" id="rf-be">—</p>
+    </div>
+  </div>
+
+  <div class="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm" id="rf-life">
+    <p class="text-blue-900" id="rf-life-line">—</p>
+  </div>
+  <div class="mt-3 hidden rounded-xl border-l-4 border-warn-600 bg-warn-50 p-4 text-sm" id="rf-warn">
+    <p class="font-semibold text-warn-800" id="rf-warn-line"></p>
+  </div>
+  <p class="mt-4 text-center text-xs text-blue-600">
+    ใส่ดอกเบี้ย "เฉลี่ยตลอดสัญญา" ไม่ใช่แค่โปร 3 ปีแรก · คำนวณในเครื่องคุณ ไม่ส่งข้อมูล
+  </p>
+</div>
+
+<script>
+  import { computeRefinance } from '../lib/refi.js';
+  import { baht0, yearMonth } from '../lib/th.js';
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const els = ['rf-balance', 'rf-cur-rate', 'rf-cur-years', 'rf-new-rate', 'rf-new-years', 'rf-costs'].map($);
+  const fin = $('rf-finance');
+  const num = (el: HTMLInputElement) => parseFloat(el.value.replace(/[^\d.]/g, '')) || 0;
+
+  function compute() {
+    const [balance, currentRate, remainingYears, newRate, newTermYears, closingCosts] = els.map(num);
+    const warn = $('rf-warn');
+    warn.classList.add('hidden');
+    if (balance <= 0 || remainingYears <= 0 || newTermYears <= 0) return;
+    const r = computeRefinance({
+      balance, currentRate, remainingYears, newRate, newTermYears, closingCosts,
+      financeClosingCosts: fin.checked,
+    });
+    $('rf-pays').textContent = `${baht0(r.currentPayment)} → ${baht0(r.newPayment)}`;
+    $('rf-save').textContent = r.monthlySavings > 0 ? baht0(r.monthlySavings) : 'ไม่ประหยัด';
+    $('rf-be').textContent = r.breakEvenMonths === Infinity ? 'ไม่คืนทุน' : yearMonth(r.breakEvenMonths);
+    $('rf-life-line').textContent =
+      r.lifetimeSavings >= 0
+        ? `ภาพรวมทั้งสัญญา: ประหยัด ${baht0(r.lifetimeSavings)} (ดอกเบี้ยลดจาก ${baht0(r.currentInterest)} เหลือ ${baht0(r.newInterest)} หลังหักค่าใช้จ่ายแล้ว)`
+        : `ภาพรวมทั้งสัญญา: จ่ายแพงขึ้น ${baht0(-r.lifetimeSavings)} (ดอกเบี้ยเดิม ${baht0(r.currentInterest)} → ใหม่ ${baht0(r.newInterest)} รวมค่าใช้จ่าย)`;
+    if (r.monthlySavings > 0 && r.lifetimeSavings < 0) {
+      $('rf-warn-line').textContent =
+        `กับดักยืดงวด: ค่างวดเบาลง ${baht0(r.monthlySavings)}/เดือน แต่ผ่อนนานขึ้น (${yearMonth(r.curMonths)} → ${yearMonth(r.newMonths)}) รวมแล้วจ่ายแพงกว่าเดิม — ถ้าไหว เลือกสัญญาใหม่ให้สั้นเท่าหรือสั้นกว่าที่เหลืออยู่`;
+      warn.classList.remove('hidden');
+    }
+  }
+  let t: ReturnType<typeof setTimeout>;
+  els.forEach((el) => el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(compute, 150); }));
+  fin.addEventListener('change', compute);
+  [els[0], els[5]].forEach((el) =>
+    el.addEventListener('blur', () => { const v = num(el); if (v > 0) el.value = v.toLocaleString('th-TH'); })
+  );
+  compute();
+</script>
