@@ -6,7 +6,7 @@ const year = new Date().getFullYear() + 543;
 
 <footer class="mt-16 bg-blue-950 text-blue-200">
   <div class="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-    <div class="grid gap-8 sm:grid-cols-3">
+    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       <div>
         <p class="text-lg font-bold text-white">ยืมเงิน<span class="text-blue-400">.com</span></p>
         <p class="mt-2 text-sm leading-relaxed">
@@ -21,6 +21,18 @@ const year = new Date().getFullYear() + 543;
           {liveHubs.map((h) => (
             <li><a href={h.href} class="hover:text-white">{h.label}</a></li>
           ))}
+        </ul>
+      </div>
+      <div>
+        <p class="text-sm font-semibold tracking-wide text-white uppercase">ยอดนิยม</p>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a href="/airtime/ais/" class="hover:text-white">ยืมเงิน AIS</a></li>
+          <li><a href="/airtime/dtac/" class="hover:text-white">ยืมเงิน dtac</a></li>
+          <li><a href="/urgent/5000/" class="hover:text-white">ยืมเงินด่วน 5,000</a></li>
+          <li><a href="/calc/loan/" class="hover:text-white">คำนวณสินเชื่อ</a></li>
+          <li><a href="/calc/home/" class="hover:text-white">คำนวณผ่อนบ้าน</a></li>
+          <li><a href="/apps/check-legal/" class="hover:text-white">เช็คแอพถูกกฎหมาย</a></li>
+          <li><a href="/knowledge/glossary/" class="hover:text-white">คำศัพท์การเงิน</a></li>
         </ul>
       </div>
       <div>

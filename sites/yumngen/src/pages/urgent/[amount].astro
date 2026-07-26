@@ -30,9 +30,9 @@ const h1 = `ยืมเงินด่วน ${u.label} — ทางเลื�
 const metaTitle = `ยืมเงิน ${u.label} ด่วน ที่ไหนได้จริง? ทางเลือกถูกกฎหมาย 2569 | ยืมเงิน.com`;
 const description = `ต้องการเงินด่วน ${u.label}: แหล่งที่ให้ยืมได้จริงระดับนี้ (แอพมีใบอนุญาต จำนำ สวัสดิการ) พร้อมค่างวด-ดอกเบี้ยจริงคำนวณให้ดู และคำเตือนกับดักเงินกู้นอกระบบ`;
 
-const otherAmounts = URGENT.filter((x) => x.amount !== u.amount)
-  .sort((a, b) => Math.abs(a.amount - u.amount) - Math.abs(b.amount - u.amount))
-  .slice(0, 4);
+// เพื่อนบ้านแบบหมุนวน — จำนวนหัวท้าย (500/100,000) ได้ inbound เท่าตัวกลาง
+const uIdx = URGENT.findIndex((x) => x.amount === u.amount);
+const otherAmounts = [-1, 1, 2, 3].map((k) => URGENT[(uIdx + k + URGENT.length) % URGENT.length]);
 ---
 
 <ArticleLayout

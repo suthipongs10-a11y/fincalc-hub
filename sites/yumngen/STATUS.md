@@ -43,9 +43,19 @@
 - **Gate M6:** build ผ่าน · tests 3 ชุดผ่าน · 0 broken links (64) ·
   browser-test เครื่องคำนวณ 4 ตัวตรง engine (รวมเคสเตือนจ่ายไม่พอดอก) ·
   Lighthouse 100×4 ทั้ง 3 template ใหม่
-- **Backlog (เฟสถัดไป):** เครื่องคำนวณรีไฟแนนซ์, หน้า type สินเชื่อบ้าน-รถ-
-  SME, แอพเพิ่ม (Promise, เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, SPayLater —
-  ต้อง verify ก่อน), บัตรกดเงินสดรายใบ ×5, หน้าอัตราดอกเบี้ยวันนี้ (C7)
+- **M7 เสร็จ (2026-07-26) — Internal linking + type pages ครบ:**
+  วิเคราะห์กราฟลิงก์จริงจาก dist (นับเฉพาะ in-content ไม่รวม nav/footer)
+  → แก้ระบบ related ของ dynamic templates (apps/urgent/banks) เป็นแบบ
+  **หมุนวน (circular)** ให้ inbound กระจายเท่ากัน, เพิ่ม cross-cluster links
+  (airtime→urgent/apps, calc↔loans guides), หน้าแรกเพิ่ม 2 section ตาม
+  mockup (เครื่องมือยอดนิยม 6 + เรื่องที่คนหาบ่อย 10 ลิงก์ลึก), footer เพิ่ม
+  คอลัมน์ยอดนิยม 7 ลิงก์ + สร้างหน้า type ที่เหลือ: สินเชื่อบ้าน, สินเชื่อรถ
+  (เช่าซื้อ), SME — ครบ 5 ประเภทตาม mockup รวมทั้งเว็บ **67 หน้า**
+- **Gate M7:** ทุกหน้า (ยกเว้น legal) มี in-content inbound ≥2 — ไม่มีหน้า
+  อ่อนเหลือ · 0 broken links (67) · tests 3 ชุดผ่าน · Lighthouse 100×4
+- **Backlog (เฟสถัดไป):** เครื่องคำนวณรีไฟแนนซ์, แอพเพิ่ม (Promise,
+  เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, SPayLater — ต้อง verify ก่อน),
+  บัตรกดเงินสดรายใบ ×5, หน้าอัตราดอกเบี้ยวันนี้ (C7)
 - **M5 AdSense:** ads.txt ขึ้นแล้ว — ถ้าต้องการให้โฆษณาแสดงจริง ต้องใส่
   สคริปต์ AdSense (Auto ads) ใน <head> ด้วย รอเจ้าของยืนยัน/ส่งโค้ด
 
