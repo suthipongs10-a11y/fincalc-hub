@@ -3,7 +3,8 @@
  * ชุดภาพประกอบ SVG inline โทนน้ำเงิน — ไม่ใช้ stock photo (นโยบายเดียวกับ
  * payofflogic): เบา คมทุกจอ ไม่มี request เพิ่ม และไม่เสี่ยงลิขสิทธิ์.
  * kinds: hero (เหรียญ+กราฟ), phone (ยืมค่าโทร), shield (ปลอดภัย/ถูกกฎหมาย),
- * calc (เครื่องคิดเลข), bank (สินเชื่อ), warn (เตือนภัย)
+ * calc (เครื่องคิดเลข), bank (สินเชื่อ), warn (เตือนภัย),
+ * doc (เอกสาร/นโยบาย), mail (ติดต่อ), person (ผู้เขียน/เกี่ยวกับเรา)
  */
 const { kind = 'hero', class: className = '' } = Astro.props as { kind?: string; class?: string };
 ---
@@ -75,5 +76,39 @@ const { kind = 'hero', class: className = '' } = Astro.props as { kind?: string;
     <path d="M100 16 184 124H16L100 16Z" class="stroke-warn-600" stroke-width="4" fill="none" stroke-linejoin="round" />
     <rect x="94" y="52" width="12" height="38" rx="6" class="fill-warn-700" />
     <circle cx="100" cy="106" r="7" class="fill-warn-700" />
+  </svg>
+)}
+
+{kind === 'doc' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <path d="M60 10h56l28 28v92H60V10Z" class="fill-blue-50" />
+    <path d="M60 10h56l28 28v92H60V10Z" class="stroke-blue-700" stroke-width="4" fill="none" stroke-linejoin="round" />
+    <path d="M116 10v28h28" class="stroke-blue-700" stroke-width="4" fill="none" stroke-linejoin="round" />
+    <rect x="74" y="56" width="52" height="6" rx="3" class="fill-blue-300" />
+    <rect x="74" y="72" width="52" height="6" rx="3" class="fill-blue-300" />
+    <rect x="74" y="88" width="32" height="6" rx="3" class="fill-blue-300" />
+    <circle cx="128" cy="104" r="18" class="fill-accent-100" />
+    <path d="m120 104 6 6 12-14" class="stroke-accent-600" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'mail' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <rect x="30" y="34" width="140" height="88" rx="10" class="fill-blue-50" />
+    <rect x="30" y="34" width="140" height="88" rx="10" class="stroke-blue-700" stroke-width="4" fill="none" />
+    <path d="m34 42 66 48 66-48" class="stroke-blue-700" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <circle cx="162" cy="34" r="14" class="fill-accent-400" />
+    <path d="m156 34 4 4 8-9" class="stroke-white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'person' && (
+  <svg viewBox="0 0 200 140" fill="none" class={className} aria-hidden="true">
+    <circle cx="100" cy="66" r="54" class="fill-blue-50" />
+    <circle cx="100" cy="66" r="54" class="stroke-blue-200" stroke-width="3" fill="none" />
+    <circle cx="100" cy="52" r="20" class="fill-blue-700" />
+    <path d="M64 108c6-20 20-28 36-28s30 8 36 28a54 54 0 0 1-72 0Z" class="fill-blue-700" />
+    <circle cx="144" cy="98" r="16" class="fill-accent-500" />
+    <path d="m137 98 5 5 10-11" class="stroke-white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
   </svg>
 )}
