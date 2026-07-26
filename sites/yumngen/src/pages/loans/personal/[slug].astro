@@ -21,8 +21,14 @@ const examples = [15, 20, 25].map((rate) => {
 });
 
 const h1 = `${b.product} — ${b.bank}: วงเงิน เงื่อนไข วิธีสมัคร (และสิ่งที่ควรถามก่อนเซ็น)`;
-const metaTitle = `สินเชื่อส่วนบุคคล ${b.bank.replace('ธนาคาร', '')} ${b.product} ปี 2569 | ยืมเงิน.com`;
-const description = `${b.product} ของ${b.bank}: ${b.maxAmount} ${b.term} สมัครผ่าน ${b.channel} — เกณฑ์รายได้ จุดเด่น ข้อควรระวัง และตัวอย่างค่างวดจริง`;
+// ชื่อย่อสำหรับ title (คุม ≤70 ตัวอักษร): ตัดคำว่าธนาคาร+วงเล็บ และย่อชื่อผลิตภัณฑ์
+const bankShort = b.bank.replace('ธนาคาร', '').replace(/\s*\(.+?\)\s*$/, '').trim();
+const prodShort =
+  b.slug === 'gsb'
+    ? 'ผ่านแอป MyMo'
+    : b.product.replace(/^สินเชื่อ(ส่วนบุคคล|บุคคล|เงินด่วน)?\s*/, '').split('/')[0].replace(/\s*\(.+?\)\s*$/, '').trim();
+const metaTitle = `สินเชื่อส่วนบุคคล ${bankShort} ${prodShort} 2569 | ยืมเงิน.com`;
+const description = `${b.product} ของ${b.bank}: วงเงิน เกณฑ์รายได้ตาม ธปท. จุดเด่น ข้อควรระวัง พร้อมตัวอย่างค่างวดจริง — สมัครผ่าน${b.channel}`;
 
 // เพื่อนบ้านแบบหมุนวน — ทุกธนาคารได้ inbound เท่ากัน
 const bIdx = banksData.banks.findIndex((x) => x.slug === b.slug);

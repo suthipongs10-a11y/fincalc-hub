@@ -67,6 +67,15 @@
 - **Gate M8:** build ผ่าน · tests 4 ชุดผ่าน · 0 broken links (68) ·
   browser-test 4 เคสตรง engine ทุกตัว (รวมเคสเตือนยืดงวด + บวกค่าใช้จ่าย
   เข้ายอดกู้) · Lighthouse 100×4 · overflow @360px = 0
+- **On-page SEO audit (2026-07-26) — คะแนน 98/100:** สแกน 68 หน้าจาก dist
+  (title/desc/H1/canonical/OG/schema/alt/sitemap/anchor/ความยาวเนื้อหา) —
+  critical = 0 ตั้งแต่ก่อนแก้ · แก้ WARN ทั้งหมด 61 จุด: title ยาวเกิน 70
+  ตัวอักษร ~40 หน้า (สูงสุด 100 → ตอนนี้ max 70), description ยาวเกิน
+  (สูงสุด 330 → max 177), เติมเนื้อหา /calc/ hub (บาง 1,009 chars →
+  มี section วิธีใช้+ลิงก์) · template dynamic ใช้ชื่อย่อคุมความยาว
+  (apps: ตัดวงเล็บ, banks: bankShort+prodShort) · เหลือ INFO อย่างเดียว:
+  หน้า legal ไม่มี BreadcrumbList schema (ตั้งใจ — ไม่ใช่หน้า SEO) ·
+  Lighthouse ยัง 100×4
 - **Backlog (เฟสถัดไป — ทุกตัวต้อง verify ข้อมูลก่อน จึงเหมาะทำเป็นรอบใหม่):**
   แอพเพิ่ม (Promise, เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, SPayLater),
   บัตรกดเงินสดรายใบ ×5, หน้าอัตราดอกเบี้ยวันนี้ (C7)

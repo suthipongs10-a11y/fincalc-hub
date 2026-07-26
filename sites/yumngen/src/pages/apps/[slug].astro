@@ -12,8 +12,11 @@ const { app } = Astro.props;
 const meta = appsData.meta;
 
 const h1 = `${app.name} ยืมเงินได้จริงไหม — วงเงิน ดอกเบี้ย เงื่อนไข (ตรวจสอบแล้ว)`;
-const metaTitle = `${app.name} ยืมเงิน ดีไหม? วงเงิน-ดอกเบี้ย-เอกสาร ปี 2569 | ยืมเงิน.com`;
-const description = `${app.name} โดย ${app.company}: ${app.amountRange} ดอกเบี้ย${app.rate} — ใบอนุญาต จุดแข็ง ข้อควรระวัง และเอกสารที่ใช้ ตรวจสอบล่าสุด ${meta.verifiedThai}`;
+// title/description ใช้ชื่อสั้น (ตัดวงเล็บ) คุมความยาว title ≤70 ตัวอักษร
+const shortName = app.name.replace(/\s*\(.+?\)\s*$/, '');
+const shortCompany = app.company.replace(/\s*\(.+?\)\s*$/, '');
+const metaTitle = `${shortName} ยืมเงินดีไหม วงเงิน-ดอกเบี้ย 2569 | ยืมเงิน.com`;
+const description = `${shortName} โดย ${shortCompany}: ใบอนุญาต วงเงิน ดอกเบี้ย จุดแข็ง-ข้อควรระวัง เอกสารที่ใช้ — ตรวจสอบล่าสุด ${meta.verifiedThai}`;
 
 // เลือกเพื่อนบ้านแบบหมุนวน — ทุกแอพได้ inbound link เท่ากัน (ไม่ใช่ 3 ตัวแรกตลอด)
 const idx = appsData.apps.findIndex((a) => a.slug === app.slug);
