@@ -31,9 +31,11 @@ const tier = amount <= 200000 ? 'entry' : amount <= 450000 ? 'core' : amount <= 
 
 const matrix = MATRIX_RATES.map((r) => ({ r, m30: pmt(amount, r, 360), m15: pmt(amount, r, 180) }));
 
-// Adjacent amounts for internal links.
+// Adjacent amounts for internal links — circular, so the endpoints of the
+// range get the same inbound count as the middle instead of one link fewer.
 const idx = AMOUNTS.indexOf(amount);
-const adjacent = [AMOUNTS[idx - 1], AMOUNTS[idx + 1]].filter(Boolean);
+const n = AMOUNTS.length;
+const adjacent = [AMOUNTS[(idx - 1 + n) % n], AMOUNTS[(idx + 1) % n]];
 
 const pageUrl = SITE.url + '/mortgage-payment/' + amount + '/';
 const hubUrl = SITE.url + '/mortgage-payment/';
