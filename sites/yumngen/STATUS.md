@@ -85,7 +85,11 @@
 ## งานฝั่งเจ้าของ (ทำเมื่อสะดวก)
 1. สร้าง Cloudflare Pages โปรเจ็คใหม่: repo เดิม, **Root directory =
    `sites/yumngen`**, build command `npm run build`, output `dist`,
-   production branch = `claude/m0-milestone-398sab` (แบบเดียวกับ payofflogic)
+   `NODE_VERSION=22`, production branch = `claude/m0-milestone-398sab`
+   (แบบเดียวกับ payofflogic) — ขั้นตอนเต็ม + วิธีแก้ build ล้ม อยู่ใน `README.md`
+   ⚠️ ถ้าไม่ตั้ง Root directory จะ build ไม่ผ่านด้วย
+   `ENOENT ... /opt/buildhome/repo/package.json` เพราะรากของ repo ไม่มี
+   `package.json` (เป็น monorepo หลายเว็บ)
 2. ผูกโดเมน ยืมเงิน.com (`xn--72c0bwad6gpa8d.com`) กับโปรเจ็คนั้น
 3. ตั้งอีเมล contact@ ของโดเมนนี้ (ตอนนี้หน้า contact ใช้อีเมล payofflogic ชั่วคราว)
 4. (หลัง M1-M2 ขึ้น) submit sitemap ใน GSC:
