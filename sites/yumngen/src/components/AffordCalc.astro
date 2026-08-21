@@ -1,0 +1,71 @@
+---
+/** คำนวณวงเงินกู้สูงสุดจากเงินเดือน: รายได้-หนี้เดิม-DSR-ดอกเบี้ย-ระยะเวลา → งบผ่อน + วงเงินโดยประมาณ */
+---
+
+<div class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm" id="af">
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="yc-label" for="af-income">รายได้ต่อเดือน (บาท)</label>
+      <input class="yc-input" id="af-income" type="text" inputmode="numeric" value="15,000" />
+    </div>
+    <div>
+      <label class="yc-label" for="af-debts">ค่างวดหนี้เดิมรวม/เดือน (รถ บัตร ฯลฯ)</label>
+      <input class="yc-input" id="af-debts" type="text" inputmode="numeric" value="0" />
+    </div>
+    <div>
+      <label class="yc-label" for="af-dsr">เพดาน DSR ที่ใช้ (%)</label>
+      <input class="yc-input" id="af-dsr" type="text" inputmode="decimal" value="40" />
+      <p class="mt-1 text-xs text-blue-600">ธนาคารส่วนใหญ่ใช้ 40-50% — ตั้ง 40 ไว้ก่อนปลอดภัยสุด</p>
+    </div>
+    <div>
+      <label class="yc-label" for="af-rate">ดอกเบี้ยต่อปี (%)</label>
+      <input class="yc-input" id="af-rate" type="text" inputmode="decimal" value="6.5" />
+    </div>
+    <div>
+      <label class="yc-label" for="af-years">ระยะเวลาผ่อน (ปี)</label>
+      <input class="yc-input" id="af-years" type="text" inputmode="numeric" value="30" />
+    </div>
+  </div>
+
+  <div class="mt-5 grid gap-3 sm:grid-cols-2">
+    <div class="rounded-xl bg-blue-50 p-4 text-center">
+      <p class="text-xs text-blue-700">งบค่างวดที่เหลือให้หนี้ก้อนใหม่</p>
+      <p class="mt-1 text-3xl font-bold text-blue-950" id="af-budget">—</p>
+      <p class="mt-1 text-xs text-blue-600" id="af-budget-note"></p>
+    </div>
+    <div class="rounded-xl bg-accent-50 p-4 text-center">
+      <p class="text-xs text-accent-700">วงเงินกู้สูงสุดโดยประมาณ</p>
+      <p class="mt-1 text-3xl font-bold text-accent-700" id="af-loan">—</p>
+      <p class="mt-1 text-xs text-blue-600" id="af-loan-note"></p>
+    </div>
+  </div>
+  <p class="mt-4 text-center text-xs text-blue-600">
+    เป็นการประมาณจากเกณฑ์ DSR เท่านั้น — วงเงินจริงขึ้นกับนโยบายแต่ละธนาคาร อาชีพ
+    อายุงาน และประวัติเครดิต · ตัวเลขคำนวณในเครื่องคุณ ไม่ถูกส่งไปไหน
+  </p>
+</div>
+
+<script>
+  import { computeAfford } from '../lib/afford.js';
+  import { baht0 } from '../lib/th.js';
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const els = ['af-income', 'af-debts', 'af-dsr', 'af-rate', 'af-years'].map($);
+  const num = (el: HTMLInputElement) => parseFloat(el.value.replace(/[^\d.]/g, '')) || 0;
+
+  function compute() {
+    const [income, debts, dsr, rate, years] = els.map(num);
+    if (income <= 0 || dsr <= 0 || years <= 0) return;
+    const r = computeAfford({ income, existingDebt: debts, dsrPct: dsr, annualRate: rate, termYears: years });
+    $('af-budget').textContent = baht0(r.maxPayment);
+    $('af-budget-note').textContent =
+      r.maxPayment <= 0 ? 'ภาระหนี้เดิมชนเพดานแล้ว — ต้องลดหนี้เดิมก่อน' : `จากงบรวม ${baht0(income * (dsr / 100))} หักหนี้เดิม ${baht0(debts)}`;
+    $('af-loan').textContent = baht0(Math.round(r.maxLoan / 1000) * 1000);
+    $('af-loan-note').textContent = r.maxLoan > 0 ? `ที่ดอกเบี้ย ${rate}% ผ่อน ${years} ปี` : '';
+  }
+  let t: ReturnType<typeof setTimeout>;
+  els.forEach((el) => {
+    el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(compute, 150); });
+    el.addEventListener('blur', () => { const v = num(el); if (v > 0 && (el.id === 'af-income' || el.id === 'af-debts')) el.value = v.toLocaleString('th-TH'); });
+  });
+  compute();
+</script>

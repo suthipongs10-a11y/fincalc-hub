@@ -76,6 +76,26 @@
   (apps: ตัดวงเล็บ, banks: bankShort+prodShort) · เหลือ INFO อย่างเดียว:
   หน้า legal ไม่มี BreadcrumbList schema (ตั้งใจ — ไม่ใช่หน้า SEO) ·
   Lighthouse ยัง 100×4
+- **M9 เสร็จ (2026-08-21) — 6 หน้าใหม่จาก long-tail keyword research:**
+  วิจัยคำค้นผ่าน SERP ไทย (WebSearch) ยืนยันดีมานด์ก่อนสร้างทุกหน้า —
+  (1) /calc/affordability/ "เงินเดือนเท่านี้กู้ได้เท่าไหร่" engine ใหม่
+  afford.js (ผกผัน pmt, DSR-based) + afford-check.mjs 8 เคสเข้า npm test
+  + ตารางเงินเดือน 15k-100k คำนวณจาก engine ตอน build
+  (2) /knowledge/salary-garnishment/ อายัดเงินเดือน (ป.วิ.แพ่ง ม.302:
+  ≤20,000 อายัดไม่ได้/ไม่เกิน 30%/เหลือ ≥20,000/โบนัส 50%)
+  (3) /knowledge/student-loan-debt/ หนี้ กยศ (พ.ร.บ. 2566: ดอก ≤1%
+  เบี้ยปรับ ≤0.5%, ปรับโครงสร้างออนไลน์ลดเบี้ยปรับ 100%, ผิดนัด >6 งวดสิทธิ์หลุด)
+  (4) /knowledge/cant-pay-home-loan/ ผ่อนบ้านไม่ไหว 6 ทางออก (+คุณสู้เราช่วย
+  ระบุชัดว่าเป็นรอบประกาศ ให้เช็ค bot.or.th)
+  (5) /knowledge/pico-finance/ พิโกไฟแนนซ์ (คลัง/สศค. 1359.go.th: 36%
+  ลดต้นลดดอก ≤50k, พิโกพลัส ≤100k ส่วนเกิน 50k ≤28%)
+  (6) /loans/debt-consolidation/ สินเชื่อรวมหนี้ (เกณฑ์ ธปท. รวมหนี้เข้าบ้าน
+  ดอก ≤บ้าน+2%) — รวมทั้งเว็บ **74 หน้า**
+- **Gate M9:** build ผ่าน 74 หน้า · tests 5 ชุดผ่าน · 0 broken links ·
+  inbound ≥3 ทุกหน้าใหม่ (ถักจาก index 3 หมวด + 7 หน้าเดิม) · title ≤70 /
+  desc ≤180 ทุกหน้าใหม่ · browser-test เครื่องคำนวณ 3 เคสตรง engine ·
+  Lighthouse 100/100/96/100 (96 = console error ของ adsbygoogle ใน
+  localhost เท่านั้น — โปรดักชันไม่เกิด, gate ≥95 ผ่าน)
 - **Backlog (เฟสถัดไป — ทุกตัวต้อง verify ข้อมูลก่อน จึงเหมาะทำเป็นรอบใหม่):**
   แอพเพิ่ม (Promise, เงินติดล้อ, ศรีสวัสดิ์, KTC พี่เบิ้ม, SPayLater),
   บัตรกดเงินสดรายใบ ×5, หน้าอัตราดอกเบี้ยวันนี้ (C7)

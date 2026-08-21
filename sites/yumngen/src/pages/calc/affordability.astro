@@ -1,0 +1,111 @@
+---
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+import AffordCalc from '../../components/AffordCalc.astro';
+import Faq from '../../components/Faq.astro';
+import RelatedLinks from '../../components/RelatedLinks.astro';
+import { SITE } from '../../config';
+import { computeAfford } from '../../lib/afford.js';
+import { baht0 } from '../../lib/th.js';
+
+const h1 = 'เงินเดือนเท่านี้ กู้ได้เท่าไหร่ — คำนวณวงเงินกู้สูงสุดจากรายได้จริง';
+const metaTitle = 'เงินเดือนเท่านี้กู้ได้เท่าไหร่? คำนวณวงเงินกู้บ้าน 2569 | ยืมเงิน.com';
+const description =
+  'เครื่องคำนวณวงเงินกู้สูงสุดจากเงินเดือน: ใส่รายได้ หนี้เดิม ดอกเบี้ย รู้ทันทีว่ากู้บ้าน/สินเชื่อได้ประมาณเท่าไหร่ พร้อมตารางเงินเดือน 15,000-100,000 ตามเกณฑ์ DSR ที่ธนาคารใช้';
+
+// ตารางอ้างอิง: DSR 40%, ดอกเบี้ยประกอบตัวอย่าง 6.5%, ผ่อน 30 ปี — คำนวณจาก
+// engine ตัวเดียวกับเครื่องด้านบน (ผ่าน tests/afford-check.mjs)
+const RATE = 6.5;
+const rows = [15000, 20000, 25000, 30000, 40000, 50000, 70000, 100000].map((income) => {
+  const r = computeAfford({ income, existingDebt: 0, dsrPct: 40, annualRate: RATE, termYears: 30 });
+  return { income, pay: r.maxPayment, loan: Math.round(r.maxLoan / 1000) * 1000 };
+});
+
+const extraSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'เครื่องคำนวณวงเงินกู้จากเงินเดือน ยืมเงิน.com',
+    url: SITE.url + '/calc/affordability/',
+    description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web Browser',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
+  },
+];
+
+const faqs = [
+  { q: 'เงินเดือน 15,000 กู้บ้านได้เท่าไหร่?', a: `ถ้าไม่มีหนี้เดิมเลย ที่เกณฑ์ DSR 40% งบผ่อนคือ 6,000 บาท/เดือน — คิดที่ดอกเบี้ยประกอบตัวอย่าง ${RATE}% ผ่อน 30 ปี ได้วงเงินราว ${baht0(rows[0].loan)} (สอดคล้องช่วง 8 แสน-1 ล้านที่ธนาคารสื่อสารทั่วไป) แต่ถ้ามีผ่อนรถอยู่ 4,000 งบจะเหลือแค่ 2,000 และวงเงินหดเหลือราวสามแสนทันที — หนี้เดิมคือตัวแปรที่กินวงเงินแรงที่สุด` },
+  { q: 'ธนาคารใช้ DSR กี่ % กันแน่ 40 หรือ 50?', a: 'ไม่มีเลขเดียวตายตัว: แนวที่พบมากคือ 40-50% ของรายได้ โดยรายได้สูงมักได้เพดานสูงกว่า และสินเชื่อบ้านมักยืดหยุ่นกว่าสินเชื่อบุคคล บางธนาคารคิดจาก "รายได้คงเหลือ" แทนสัดส่วนตรง ๆ — เครื่องนี้ตั้งค่าเริ่มต้น 40% ซึ่งเป็นฝั่งระมัดระวัง ปรับช่อง DSR เป็น 50 เพื่อดูกรอบบนได้' },
+  { q: 'อยากได้วงเงินเพิ่ม ทำอะไรได้บ้าง?', a: 'เรียงตามแรงกระแทก: (1) ปิดหนี้ผ่อนรายเดือนก้อนเล็กก่อนยื่นกู้ — ค่างวดหนี้เดิมทุก 1,000 บาทที่หายไป คืนวงเงินให้ราวแสนหก (ที่ 6.5%/30ปี) (2) กู้ร่วมเพื่อรวมฐานรายได้ (3) ยืดระยะเวลาผ่อน (แลกกับดอกรวมที่แพงขึ้น) (4) หาหลักฐานรายได้เสริมที่สม่ำเสมอ 6 เดือนขึ้นไป' },
+  { q: 'ตัวเลขนี้เชื่อได้แค่ไหน?', a: 'สูตรเป็นคณิตศาสตร์การเงินมาตรฐาน (ผกผันของสูตรค่างวดลดต้นลดดอก) และโค้ดผ่านชุดทดสอบอัตโนมัติ — แต่ "เกณฑ์" ที่ป้อนเข้าไป (DSR, ดอกเบี้ย, จำนวนปีที่อายุคุณกู้ได้) ต่างกันตามธนาคารและตัวคุณ ใช้เป็นกรอบตั้งต้นเพื่อเลือกราคาบ้าน/รถที่ไม่เกินตัว แล้วให้ธนาคารประเมินจริงอีกชั้นเสมอ' },
+];
+---
+
+<ArticleLayout
+  h1={h1}
+  metaTitle={metaTitle}
+  description={description}
+  crumbs={[{ label: 'เครื่องมือคำนวณ', href: '/calc/' }, { label: 'วงเงินกู้ตามเงินเดือน' }]}
+  updatedISO="2026-08-21"
+  kind="calc"
+  extraSchema={extraSchema}
+>
+  <AffordCalc />
+
+  <h2 class="text-xl font-bold text-blue-950">หลักคิด: ธนาคารไม่ได้ดูเงินเดือน — เขาดู "งบผ่อนที่เหลือ"</h2>
+  <p>
+    ทุกธนาคารเริ่มจากคำถามเดียวกัน: เดือนหนึ่งคุณผ่อนหนี้ได้สูงสุดกี่บาทโดยไม่พัง
+    เกณฑ์ที่ใช้คือ <strong>DSR (ภาระหนี้ต่อรายได้)</strong> ราว 40-50% —
+    รายได้ 15,000 ที่เพดาน 40% คืองบผ่อนรวม 6,000 บาท <strong>ทุกหนี้ที่มีอยู่แล้ว
+    หักออกจากงบนี้ก่อน</strong> เหลือเท่าไหร่จึงค่อยแปลงกลับเป็นวงเงินกู้
+    ด้วยดอกเบี้ยและจำนวนปีผ่อน นี่คือเหตุผลที่คนเงินเดือนเท่ากันกู้ได้ไม่เท่ากัน
+    (อ่านเกณฑ์ DSR เต็ม ๆ ที่<a href="/calc/dsr/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณ DSR</a>)
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ตารางอ้างอิง: เงินเดือน → วงเงินกู้โดยประมาณ</h2>
+  <p>
+    เงื่อนไขตาราง: ไม่มีหนี้เดิม, DSR 40%, ดอกเบี้ยประกอบตัวอย่าง {RATE}% คงที่, ผ่อน 30 ปี
+    — ตัวเลขจาก engine เดียวกับเครื่องด้านบน
+  </p>
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[420px] text-sm">
+      <thead>
+        <tr class="border-b border-blue-200 text-left text-xs font-semibold tracking-wide text-blue-600 uppercase">
+          <th class="py-2 pr-2">เงินเดือน</th>
+          <th class="py-2 pr-2 text-right">งบผ่อน/เดือน (40%)</th>
+          <th class="py-2 text-right">วงเงินกู้โดยประมาณ</th>
+        </tr>
+      </thead>
+      <tbody class="text-blue-900">
+        {rows.map((r) => (
+          <tr class="border-b border-blue-50">
+            <td class="py-2 pr-2 font-medium">{baht0(r.income)}</td>
+            <td class="py-2 pr-2 text-right tabular-nums">{baht0(r.pay)}</td>
+            <td class="py-2 text-right font-semibold tabular-nums">{baht0(r.loan)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-blue-700">
+    มีหนี้เดิม? ตัวเลขจะต่ำกว่านี้เสมอ — ใส่ค่างวดหนี้เดิมในเครื่องด้านบนเพื่อดูตัวเลขจริงของคุณ
+    แล้วลองแปลงวงเงินเป็นค่างวดจริงต่อเดือนที่<a href="/calc/home/" class="font-medium text-blue-700 underline hover:text-blue-950">เครื่องคำนวณผ่อนบ้าน</a>
+  </p>
+
+  <h2 class="text-xl font-bold text-blue-950">ก่อนเอาตัวเลขไปยื่นจริง</h2>
+  <ul class="list-disc space-y-2 pl-6">
+    <li><strong>อายุกำหนดจำนวนปี:</strong> ธนาคารมักให้อายุผู้กู้ + ระยะผ่อน ไม่เกิน ~65-70 ปี — อายุ 45 อาจได้แค่ 20-25 ปี ซึ่งทำให้วงเงินต่ำกว่าตาราง (ปรับช่อง "ปี" ในเครื่องดูได้)</li>
+    <li><strong>รายได้ไม่ใช่สลิปอย่างเดียว:</strong> โบนัส/โอที/รายได้เสริมนับได้บางส่วนถ้ามีหลักฐานสม่ำเสมอ — คนไม่มีสลิปอ่านทาง<a href="/loans/no-payslip/" class="font-medium text-blue-700 underline hover:text-blue-950">กู้แบบไม่มีสลิปเงินเดือน</a></li>
+    <li><strong>บูโรชี้ขาดพอ ๆ กับรายได้:</strong> วงเงินถึงแต่ประวัติสะดุดก็ถูกปฏิเสธได้ — <a href="/knowledge/check-credit-bureau/" class="font-medium text-blue-700 underline hover:text-blue-950">เช็คบูโรตัวเองก่อนยื่น</a> (ไม่เสียคะแนน)</li>
+  </ul>
+
+  <RelatedLinks
+    items={[
+      { href: '/calc/home/', label: 'คำนวณค่างวดบ้านจากวงเงินที่ได้' },
+      { href: '/calc/dsr/', label: 'เช็ค DSR ของตัวเองแบบละเอียด' },
+      { href: '/loans/home-loan/', label: 'สินเชื่อบ้าน: เอกสารและขั้นตอนยื่นกู้' },
+    ]}
+  />
+
+  <Faq faqs={faqs} />
+</ArticleLayout>
