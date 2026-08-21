@@ -3,7 +3,7 @@
  * Brand illustration set — pure inline SVG in the design-token palette.
  * Decorative (aria-hidden); crisp at any size; zero network cost.
  * kinds: hero, piti, payoff, snowball, breakeven, car, affordability,
- *        shield, race, map
+ *        shield, race, map, doc, mail, person, scale
  */
 interface Props {
   kind: string;
@@ -135,5 +135,52 @@ const amber = '#fbbf24';
     )}
     <circle cx="116" cy="52" r="10" fill="none" stroke={navy9} stroke-width="3.4"/>
     <path d="M123 60 l12 12" stroke={navy9} stroke-width="3.4" stroke-linecap="round"/>
+  </svg>
+)}
+
+{kind === 'doc' && (
+  <svg viewBox="0 0 200 140" fill="none" class={cls} aria-hidden="true">
+    <path d="M60 10h56l28 28v92H60V10Z" fill={navy1} />
+    <path d="M60 10h56l28 28v92H60V10Z" stroke={navy9} stroke-width="4" fill="none" stroke-linejoin="round" />
+    <path d="M116 10v28h28" stroke={navy9} stroke-width="4" fill="none" stroke-linejoin="round" />
+    <rect x="74" y="56" width="52" height="6" rx="3" fill={navy3} />
+    <rect x="74" y="72" width="52" height="6" rx="3" fill={navy3} />
+    <rect x="74" y="88" width="32" height="6" rx="3" fill={navy3} />
+    <circle cx="128" cy="104" r="18" fill={greenL} opacity="0.45" />
+    <path d="m120 104 6 6 12-14" stroke={green} stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'mail' && (
+  <svg viewBox="0 0 200 140" fill="none" class={cls} aria-hidden="true">
+    <rect x="30" y="34" width="140" height="88" rx="10" fill={navy1} />
+    <rect x="30" y="34" width="140" height="88" rx="10" stroke={navy9} stroke-width="4" fill="none" />
+    <path d="m34 42 66 48 66-48" stroke={navy9} stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <circle cx="162" cy="34" r="14" fill={green} />
+    <path d="m156 34 4 4 8-9" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'person' && (
+  <svg viewBox="0 0 200 140" fill="none" class={cls} aria-hidden="true">
+    <circle cx="100" cy="66" r="54" fill={navy1} />
+    <circle cx="100" cy="66" r="54" stroke={navy3} stroke-width="3" fill="none" />
+    <circle cx="100" cy="52" r="20" fill={navy9} />
+    <path d="M64 108c6-20 20-28 36-28s30 8 36 28a54 54 0 0 1-72 0Z" fill={navy9} />
+    <circle cx="144" cy="98" r="16" fill={green} />
+    <path d="m137 98 5 5 10-11" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+  </svg>
+)}
+
+{kind === 'scale' && (
+  <svg viewBox="0 0 200 140" fill="none" class={cls} aria-hidden="true">
+    <rect x="94" y="22" width="12" height="86" rx="6" fill={navy9} />
+    <rect x="60" y="108" width="80" height="10" rx="5" fill={navy9} />
+    <path d="M40 42h120" stroke={navy9} stroke-width="6" stroke-linecap="round" />
+    <path d="M40 42 26 74h28L40 42Z" fill={navy1} stroke={navy5} stroke-width="3" stroke-linejoin="round" />
+    <path d="M26 74a14 14 0 0 0 28 0" fill={navy3} />
+    <path d="M160 42l-14 32h28l-14-32Z" fill={navy1} stroke={navy5} stroke-width="3" stroke-linejoin="round" />
+    <path d="M146 74a14 14 0 0 0 28 0" fill={navy3} />
+    <circle cx="100" cy="30" r="9" fill={green} />
   </svg>
 )}

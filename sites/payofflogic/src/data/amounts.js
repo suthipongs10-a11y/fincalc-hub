@@ -1,11 +1,20 @@
 // @ts-check
 /**
- * Loan amounts for the /mortgage-payment/{amount}/ programmatic pages
- * (SEO_PLAN §2.2): $100k–$500k step $25k, $550k–$1M step $50k, plus
- * $1.5M and $2M. 29 pages total. Shared by the page template, the hub,
- * and tests.
+ * Loan amounts for the /mortgage-payment/{amount}/ pages. Trimmed from 29
+ * to the 8 highest-demand sizes (2026-08-21, AdSense thin-content cleanup —
+ * the removed 21 URLs 301 to the hub via public/_redirects). The hub page
+ * still tabulates the full range via TABLE_AMOUNTS below.
  */
 export const AMOUNTS = [
+  ...Array.from({ length: 8 }, (_, i) => 150000 + i * 50000), // 150k..500k
+];
+
+/**
+ * Full range shown in the hub's comparison table (rows without a dedicated
+ * page render as plain text): $100k–$500k step $25k, $550k–$1M step $50k,
+ * plus $1.5M and $2M.
+ */
+export const TABLE_AMOUNTS = [
   ...Array.from({ length: 17 }, (_, i) => 100000 + i * 25000), // 100k..500k
   ...Array.from({ length: 10 }, (_, i) => 550000 + i * 50000), // 550k..1M
   1500000,

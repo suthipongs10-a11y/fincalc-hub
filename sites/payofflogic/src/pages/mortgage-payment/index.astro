@@ -4,19 +4,20 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import Illustration from '../../components/Illustration.astro';
 import { SITE } from '../../config';
 import { pmt } from '../../lib/loan.js';
-import { AMOUNTS, ILLUSTRATIVE_RATE, CONFORMING_LIMIT } from '../../data/amounts.js';
+import { AMOUNTS, TABLE_AMOUNTS, ILLUSTRATIVE_RATE, CONFORMING_LIMIT } from '../../data/amounts.js';
 
 const fmt = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
-const rows = AMOUNTS.map((a) => ({
+const rows = TABLE_AMOUNTS.map((a) => ({
   a,
   label: a >= 1000000 ? `$${(a / 1000000).toLocaleString('en-US')} million` : fmt(a),
   m30: pmt(a, ILLUSTRATIVE_RATE, 360),
   m15: pmt(a, ILLUSTRATIVE_RATE, 180),
+  hasPage: AMOUNTS.includes(a),
 }));
 
 const title = 'Mortgage Payments by Loan Amount — $100k to $2M | Payoff Logic';
 const description =
-  'Monthly mortgage payments for every common loan amount from $100,000 to $2 million: 30-year and 15-year costs side by side, with a dedicated rate table and calculator for each amount.';
+  'Monthly mortgage payments for every common loan amount from $100,000 to $2 million: 30-year and 15-year costs side by side, with a dedicated rate table and calculator for the most-searched amounts.';
 
 const hubUrl = SITE.url + '/mortgage-payment/';
 const schema = [
@@ -40,11 +41,12 @@ const schema = [
       <h1 class="text-2xl font-bold text-navy-900 sm:text-3xl">Mortgage Payments by Loan Amount</h1>
       <p class="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700 sm:text-base">
         The monthly cost of every common loan size at an illustrative {ILLUSTRATIVE_RATE}%
-        rate. Each amount links to a full page: payment at every rate from 5% to 8%,
-        income needed, total interest, and a preloaded calculator.
+        rate. The most-searched amounts link to a full page: payment at every rate from
+        5% to 8%, income needed, total interest, and a preloaded calculator — for any
+        other size, the table below gives the payment and the math scales linearly.
       </p>
     </div>
-      <Illustration kind="piti" class="hidden w-40 shrink-0 sm:block" />
+      <Illustration kind="piti" class="block w-20 shrink-0 sm:w-40" />
     </header>
 
     <div class="overflow-x-auto rounded-xl border border-navy-100">
@@ -61,7 +63,9 @@ const schema = [
           {rows.map((r) => (
             <tr class="border-b border-navy-50 hover:bg-navy-50">
               <td class="px-3 py-2">
-                <a href={`/mortgage-payment/${r.a}/`} class="font-medium text-navy-900 underline hover:text-navy-600">{r.label} mortgage</a>
+                {r.hasPage
+                  ? <a href={`/mortgage-payment/${r.a}/`} class="font-medium text-navy-900 underline hover:text-navy-600">{r.label} mortgage</a>
+                  : <span class="text-navy-800">{r.label} mortgage</span>}
               </td>
               <td class="px-3 py-2 text-right tabular-nums">{fmt(r.m30)}/mo</td>
               <td class="px-3 py-2 text-right tabular-nums">{fmt(r.m15)}/mo</td>
@@ -90,7 +94,7 @@ const schema = [
           price, use the
           <a href="/house-affordability-calculator/" class="font-medium text-navy-900 underline hover:text-navy-600">affordability calculator</a>;
           to see your state's taxes and insurance on top, the
-          <a href="/mortgage-calculator/by-state/" class="font-medium text-navy-900 underline hover:text-navy-600">state pages</a> have you covered.
+          <a href="/mortgage-calculator/by-state/" class="font-medium text-navy-900 underline hover:text-navy-600">state-by-state comparison</a> has you covered.
         </p>
       </section>
     </article>

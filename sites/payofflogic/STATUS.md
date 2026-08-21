@@ -3,17 +3,23 @@
 > Claude Code: update this file before ending every session.
 
 ## Current state
-- **Milestone:** ALL BUILD MILESTONES COMPLETE (M0–M4.75). Site is
-  content-complete per SEO_PLAN: **146 pages** — 23 calculators, 50 state
-  pages, 29 amount pages, 33 guides, hubs, legal + 3 trust pages
-  (editorial-policy/sources/disclaimer, added 2026-07-19). Built
-  autonomously overnight per owner instruction (2026-07-11); M5 (AdSense
-  insertion) remains owner-triggered.
-- **Last commit:** `Add ads.txt for AdSense verification` (pub-3381605860539529)
-- **Build status:** `npm run build` clean (143 pages + sitemap) · ALL 7
-  test suites pass (mortgage/m2/m25/m3-data/m3-similarity/m35/m45) ·
-  0 broken internal links (143 pages scanned) · Lighthouse 100×4
-  spot-checked on every template type. Live at https://payofflogic.com.
+- **Milestone:** ALL BUILD MILESTONES COMPLETE (M0–M4.75), then
+  **2026-08-21 thin-content consolidation** after 2nd AdSense rejection
+  ("low value content"): site slimmed **146 → 75 pages**. 50 state pages
+  merged into one rich `/mortgage-calculator/by-state/` (full 50-state
+  table + rankings + quirk notes + all transfer-tax rules in a
+  `<details>`); amount pages trimmed 29 → 8 highest-demand
+  ($150k–$500k step $50k) with the hub still tabulating all 29 sizes.
+  All 71 removed URLs 301-redirect via `public/_redirects` (states →
+  by-state, amounts → hub). Illustrations added to all 7 trust pages
+  (new SVG kinds: doc/mail/person/scale) and every illustration now
+  shows on mobile (was hidden <640px). Owner-approved plan 2026-08-21;
+  reapply AdSense ~3-4 weeks after Google recrawls.
+- **Build status:** `npm run build` clean (75 pages + sitemap) · all
+  test suites pass (m3-similarity retired with the state pages; m35
+  updated for 8+29 amounts) · 0 broken internal links (75 pages
+  scanned) · Lighthouse 99/100/100/100 on the new by-state page.
+  Live at https://payofflogic.com.
 
 ## Owner review queue (morning checklist)
 1. Browse https://payofflogic.com — homepage, a few tools, a state page,

@@ -20,12 +20,39 @@ const rows = states
   .sort((a, b) => a.name.localeCompare(b.name));
 
 const avgIns = Math.round(states.reduce((t, x) => t + x.ins, 0) / states.length);
-const hi = [...rows].sort((a, b) => b.monthly - a.monthly)[0];
-const lo = [...rows].sort((a, b) => a.monthly - b.monthly)[0];
+const avgTax = states.reduce((t, x) => t + x.tax, 0) / states.length;
+const byMonthly = [...rows].sort((a, b) => b.monthly - a.monthly);
+const hi = byMonthly[0];
+const lo = byMonthly[byMonthly.length - 1];
+const top5 = byMonthly.slice(0, 5);
+const bottom5 = byMonthly.slice(-5).reverse();
+const byTax = [...rows].sort((a, b) => b.tax - a.tax);
+const byIns = [...rows].sort((a, b) => b.ins - a.ins);
+
+// State quirks: data-driven curation — tax-rate extremes and insurance
+// outliers that carry an editorial note in states.json.
+const taxQuirks = byTax.filter((s) => s.taxNote).slice(0, 5);
+const lowTaxQuirks = [...byTax].reverse().filter((s) => s.taxNote).slice(0, 3);
+const insQuirks = byIns.filter((s) => s.insNote && !taxQuirks.includes(s) && !lowTaxQuirks.includes(s)).slice(0, 4);
+
+const faqs = [
+  {
+    q: 'Which states have the highest and lowest property taxes?',
+    a: `${byTax[0].name} tops the table at a ${byTax[0].tax}% average effective rate, with ${byTax[1].name} (${byTax[1].tax}%) and ${byTax[2].name} (${byTax[2].tax}%) close behind. At the other end, ${byTax[byTax.length - 1].name} averages just ${byTax[byTax.length - 1].tax}%. The national average is about ${avgTax.toFixed(2)}% — and because the rate applies every year you own the home, the gap compounds far beyond what a small-looking percentage suggests.`,
+  },
+  {
+    q: 'Why does homeowners insurance vary so much by state?',
+    a: `Catastrophe exposure. Hurricane coasts (${byIns[0].name}, ${byIns[1].name}), hail alley, and wildfire zones price years of expected claims into every premium, while temperate inland states pay a fraction of that. The 50-state average is about ${fmt(avgIns)} a year for $300k of dwelling coverage, but the spread runs from ${fmt(byIns[byIns.length - 1].ins)} to ${fmt(byIns[0].ins)}.`,
+  },
+  {
+    q: 'Does my mortgage rate depend on which state I live in?',
+    a: 'Barely — rates are set by national markets and vary by fraction-of-a-point between states. What actually changes your monthly payment across state lines is the escrow half: property tax and insurance. That is exactly what this table compares, using the same loan assumptions for every state.',
+  },
+];
 
 const title = 'Mortgage Calculator by State — All 50 States Compared | Payoff Logic';
 const description =
-  'State-by-state mortgage costs in one table: typical home value, effective property tax rate, average insurance, and an example monthly payment — with a preloaded calculator for every state.';
+  'State-by-state mortgage costs in one table: typical home value, effective property tax rate, average insurance, and an example monthly payment for all 50 states — plus the tax and insurance quirks that move the number most.';
 
 const schema = [
   {
@@ -46,20 +73,29 @@ const schema = [
   <div class="mx-auto max-w-5xl px-4 pb-4 sm:px-6">
     <header class="flex items-start justify-between gap-6 py-5">
       <div class="min-w-0">
-      <h1 class="text-2xl font-bold text-navy-900 sm:text-3xl">Mortgage Calculator by State</h1>
+      <h1 class="text-2xl font-bold text-navy-900 sm:text-3xl">Mortgage Costs by State</h1>
       <p class="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700 sm:text-base">
         The same house payment looks very different across state lines: property tax rates
         span {Math.min(...states.map((s) => s.tax))}% to {Math.max(...states.map((s) => s.tax))}%
         and average insurance runs from {fmt(Math.min(...states.map((s) => s.ins)))} to
-        {fmt(Math.max(...states.map((s) => s.ins)))} a year. Pick your state for a
-        calculator preloaded with its real numbers — from {lo.name}'s {fmt(lo.monthly)}/month
+        {fmt(Math.max(...states.map((s) => s.ins)))} a year. This table compares all 50
+        states on identical loan assumptions — from {lo.name}'s {fmt(lo.monthly)}/month
         typical-home example to {hi.name}'s {fmt(hi.monthly)}.
       </p>
     </div>
-      <Illustration kind="map" class="hidden w-40 shrink-0 sm:block" />
+      <Illustration kind="map" class="block w-20 shrink-0 sm:w-40" />
     </header>
 
-    <div class="overflow-x-auto rounded-xl border border-navy-100">
+    <p class="rounded-lg border border-accent-200 bg-accent-50 p-4 text-sm font-medium text-accent-800">
+      Want your own numbers? Open the
+      <a href="/mortgage-calculator/" class="underline hover:text-accent-900">full mortgage calculator</a>,
+      set your price and rate, then copy your state's tax rate and insurance figure
+      straight from the row below.
+    </p>
+
+    <!-- AD_SLOT: by-state, above table -->
+
+    <div class="mt-6 overflow-x-auto rounded-xl border border-navy-100">
       <table class="w-full min-w-[640px] text-sm">
         <thead>
           <tr class="border-b border-navy-200 bg-navy-50 text-left text-xs font-semibold tracking-wide text-navy-600 uppercase">
@@ -73,9 +109,7 @@ const schema = [
         <tbody>
           {rows.map((s) => (
             <tr class="border-b border-navy-50 hover:bg-navy-50">
-              <td class="px-3 py-2">
-                <a href={`/${s.slug}/mortgage-calculator/`} class="font-medium text-navy-900 underline hover:text-navy-600">{s.name}</a>
-              </td>
+              <td class="px-3 py-2 font-medium text-navy-900">{s.name}</td>
               <td class="px-3 py-2 text-right tabular-nums">{fmt(s.home)}</td>
               <td class="px-3 py-2 text-right tabular-nums">{s.tax}%</td>
               <td class="px-3 py-2 text-right tabular-nums">{fmt(s.ins)}</td>
@@ -87,26 +121,104 @@ const schema = [
     </div>
     <p class="mt-2 text-xs text-navy-600">
       *Typical home for the state, 20% down, 30-year loan at an illustrative {RATE}% rate,
-      including average property tax and insurance. Enter a real quote on the state page.
+      including average property tax and insurance. Swap in a real quote in the
+      <a href="/mortgage-calculator/" class="underline hover:text-navy-900">calculator</a>.
     </p>
 
-    <article class="mx-auto mt-10 max-w-3xl space-y-6 text-base leading-relaxed text-navy-700">
+    <!-- AD_SLOT: by-state, below table -->
+
+    <article class="mx-auto mt-10 max-w-3xl space-y-8 text-base leading-relaxed text-navy-700">
       <section>
-        <h2 class="text-xl font-bold text-navy-900">Why state pages instead of one calculator?</h2>
+        <h2 class="text-xl font-bold text-navy-900">The most and least expensive states to carry a mortgage</h2>
         <p class="mt-3">
-          Property tax and insurance are the two payment components people forget to
-          localize — and they vary more than rates do. A {fmt(400000)} home carries about
-          {fmt((400000 * Math.max(...states.map((s) => s.tax))) / 100 / 12)}/month of tax in the
-          highest-rate state but only {fmt((400000 * Math.min(...states.map((s) => s.tax))) / 100 / 12)}
-          in the lowest; insurance spreads even wider (50-state average: {fmt(avgIns)}/yr).
-          Each state page preloads those defaults — sourced and dated — so the first number
-          you see is already realistic for your market.
+          On identical loan terms, the five priciest typical-home payments are
+          {top5.map((s, i) => `${i ? ', ' : ''}${s.name} (${fmt(s.monthly)}/mo)`).join('')} —
+          driven mostly by home prices, not rates. The five cheapest are
+          {bottom5.map((s, i) => `${i ? ', ' : ''}${s.name} (${fmt(s.monthly)}/mo)`).join('')}.
+          Note what the ranking hides: a cheap house with a {byTax[0].tax}%-style tax rate can
+          cost more per borrowed dollar than an expensive one at {byTax[byTax.length - 1].tax}%,
+          because tax is charged on the home's full value every year, forever — it never
+          amortizes away like interest does.
         </p>
       </section>
+
+      <section>
+        <h2 class="text-xl font-bold text-navy-900">State quirks worth knowing</h2>
+        <p class="mt-3">
+          A state average never tells the whole story. These are the rules and market
+          conditions that most often surprise buyers:
+        </p>
+        <ul class="mt-3 list-disc space-y-2 pl-6">
+          {taxQuirks.map((s) => (
+            <li><strong>{s.name} ({s.tax}% tax):</strong> {s.taxNote}</li>
+          ))}
+          {lowTaxQuirks.map((s) => (
+            <li><strong>{s.name} ({s.tax}% tax):</strong> {s.taxNote}</li>
+          ))}
+          {insQuirks.map((s) => (
+            <li><strong>{s.name} ({fmt(s.ins)}/yr insurance):</strong> {s.insNote}</li>
+          ))}
+        </ul>
+        <p class="mt-3">
+          Wherever you buy, check for a <strong>homestead exemption</strong> — most states
+          reduce the taxable value of a primary residence, and the filing (usually a
+          one-time form with the county) is the single most commonly missed money-saver
+          among first-time buyers. Our guide to
+          <a href="/guides/property-taxes-escrow-explained/" class="font-medium text-navy-900 underline hover:text-navy-600">property taxes &amp; escrow</a>
+          walks through how the annual bill turns into a monthly escrow payment.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="text-xl font-bold text-navy-900">Transfer taxes: every state's rule</h2>
+        <p class="mt-3">
+          Transfer (deed) tax is the closing cost that varies most purely by state law —
+          from nothing at all to several percent of the price — and in many states
+          <em>who pays it</em> is negotiable in the contract. The full list:
+        </p>
+        <details class="group mt-3 rounded-lg border border-navy-100 bg-white">
+          <summary class="cursor-pointer px-4 py-3 font-medium text-navy-900 select-none hover:bg-navy-50">
+            Show all 50 states' transfer-tax rules
+          </summary>
+          <ul class="space-y-2 border-t border-navy-100 px-4 py-4 text-sm">
+            {rows.map((s) => (
+              <li><strong>{s.name}:</strong> {s.transfer}</li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      <section>
+        <h2 class="text-xl font-bold text-navy-900">How to localize your own payment</h2>
+        <ol class="mt-3 list-decimal space-y-2 pl-6">
+          <li>Find your state's row above and note the <strong>tax rate</strong> and <strong>insurance</strong> figures.</li>
+          <li>Open the <a href="/mortgage-calculator/" class="font-medium text-navy-900 underline hover:text-navy-600">mortgage calculator</a> and enter your real price, down payment, and quoted rate.</li>
+          <li>Replace the default tax rate and insurance with your state's numbers — or better, your county assessor's rate and an actual insurance quote.</li>
+          <li>Sanity-check affordability against income with the <a href="/house-affordability-calculator/" class="font-medium text-navy-900 underline hover:text-navy-600">affordability calculator</a> — property tax differences move how much house an income supports by tens of thousands of dollars.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 class="text-xl font-bold text-navy-900">Frequently asked questions</h2>
+        <div class="mt-4 space-y-5">
+          {faqs.map((f) => (
+            <div>
+              <h3 class="font-semibold text-navy-900">{f.q}</h3>
+              <p class="mt-1">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section class="rounded-lg bg-navy-50 p-4 text-sm">
         <p>
           <strong>Data &amp; sources:</strong> {meta.vintage.tax}. {meta.vintage.home}.
-          {meta.vintage.ins}. {meta.caveat}
+          {meta.vintage.ins}. {meta.caveat} The {RATE}% rate is illustrative, not an offer —
+          always enter a real quote.
+        </p>
+        <p class="mt-2">
+          <strong>Disclaimer:</strong> Educational purposes only — not financial advice.
+          See our <a href="/terms/" class="underline hover:text-navy-900">Terms of Use</a>.
         </p>
       </section>
     </article>
