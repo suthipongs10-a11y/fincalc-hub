@@ -47,7 +47,12 @@ const baseSchema = [
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={SITE.url + '/og.png'} />
     <script type="application/ld+json" set:html={JSON.stringify(baseSchema)} />
-    <!-- AD_SLOT: head (AdSense code เมื่อเจ้าของสั่ง M5) -->
+    <!-- AdSense Auto ads (M5 — เจ้าของสั่งเปิด 2026-08-21) -->
+    <script
+      is:inline
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3381605860539529"
+      crossorigin="anonymous"></script>
   </head>
   <body class="min-h-screen bg-white font-sans text-blue-950 antialiased">
     <Header />
