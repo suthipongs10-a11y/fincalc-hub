@@ -21,8 +21,21 @@ export class ShopScene extends Phaser.Scene {
     text(this, cx, 60, `◎ ${save.coins}`, FONT.body);
 
     const container = this.add.container(0, 0);
+
+    // Remove-ads sits at the top of the shop because it is what players who
+    // spend anything at all buy first in this genre (RESEARCH.md §2.4).
+    const noAds = save.entitlements.noAds;
+    container.add(row(this, cx, 100, 320, 42, noAds));
+    container.add(text(this, 26, 100, `⛔  ${t('shop.noAds')}`, FONT.body).setOrigin(0, 0.5));
+    container.add(
+      button(this, 290, 100, noAds ? t('shop.owned') : t('common.soon'), () => undefined, {
+        width: 86, height: 32, fontSize: '13px', enabled: false,
+        color: 0x2c3860, textColor: UI.inkDim,
+      })
+    );
+
     SKINS.forEach((skin, i) => {
-      const y = 100 + i * 50;
+      const y = 152 + i * 50;
       const owned = save.skins.owned.includes(skin.id);
       const equipped = save.skins.equipped === skin.id;
       container.add(row(this, cx, y, 320, 42, equipped));
@@ -54,7 +67,7 @@ export class ShopScene extends Phaser.Scene {
       );
     });
 
-    const maxScroll = Math.max(0, 100 + SKINS.length * 50 - (T.H - 150));
+    const maxScroll = Math.max(0, 152 + SKINS.length * 50 - (T.H - 150));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || maxScroll === 0) return;
       container.y = Phaser.Math.Clamp(container.y + p.velocity.y * 0.06, -maxScroll, 0);

@@ -1,7 +1,6 @@
 {
   "app.title": "ปีนฟ้า",
   "app.subtitle": "Sky Climber",
-
   "title.play": "เล่นเลย",
   "title.infinity": "โหมดไม่สิ้นสุด",
   "title.stages": "โหมดด่าน",
@@ -13,12 +12,10 @@
   "title.best": "สถิติสูงสุด",
   "title.coins": "เบี้ย",
   "title.buyHeart": "ซื้อหัวใจ",
-
   "hud.meters": "{n} ม.",
   "hud.combo": "คอมโบ ×{n}",
   "hud.stage": "ด่าน {n}",
   "hud.goal": "เป้าหมาย {n} ม.",
-
   "over.title": "จบรอบ",
   "over.cleared": "ผ่านด่าน!",
   "over.height": "ความสูง",
@@ -31,12 +28,10 @@
   "over.share": "แชร์คะแนน",
   "over.byLava": "โดนลาวากลืน",
   "over.byEnemy": "หัวใจหมด",
-
   "stage.locked": "ยังไม่ปลดล็อก",
   "stage.stars": "ดาว {n}/3",
   "stage.par": "ภายใน {n} วิ",
   "stage.coinTarget": "เก็บ {n} เบี้ย",
-
   "rewards.title": "รางวัลล็อกอิน",
   "rewards.daily": "รายวัน",
   "rewards.weekly": "รายสัปดาห์",
@@ -47,7 +42,6 @@
   "rewards.comeBack": "กลับมาพรุ่งนี้",
   "rewards.day": "วันที่ {n}",
   "rewards.progress": "{a}/{b} วัน",
-
   "rank.title": "อันดับ",
   "rank.allTime": "ตลอดกาล",
   "rank.weekly": "สัปดาห์นี้",
@@ -55,20 +49,17 @@
   "rank.you": "คุณ",
   "rank.empty": "ยังไม่มีคะแนน",
   "rank.local": "อันดับในเครื่อง (ยังไม่ได้ต่อเซิร์ฟเวอร์)",
-
   "social.share": "แชร์",
   "social.invite": "ชวนเพื่อน",
   "social.inviteBody": "มาปีนฟ้าแข่งกัน! สถิติผม {n} ม. ทำได้ไหม?",
   "social.copied": "คัดลอกลิงก์แล้ว",
   "social.inviteCode": "รหัสชวนเพื่อน",
-
   "shop.title": "ร้านค้า",
   "shop.equip": "สวมใส่",
   "shop.equipped": "กำลังใส่",
   "shop.buy": "ซื้อ",
   "shop.watchAd": "ดูโฆษณา {a}/{b}",
   "shop.notEnough": "เบี้ยไม่พอ",
-
   "settings.title": "ตั้งค่า",
   "settings.sfx": "เสียงเอฟเฟกต์",
   "settings.bgm": "เพลงประกอบ",
@@ -78,27 +69,44 @@
   "settings.resetConfirm": "แน่ใจหรือไม่? ข้อมูลทั้งหมดจะหายถาวร",
   "settings.name": "ชื่อผู้เล่น",
   "settings.country": "ประเทศ",
-
   "tutorial.step1": "แตะค้างเพื่อชาร์จ",
   "tutorial.step2": "ปล่อยเพื่อกระโดด — เส้นประคือทางที่จะไป",
   "tutorial.step3": "แตะซีกซ้าย/ขวาเพื่อเลือกทิศ — ลาวามาแล้ว!",
-
   "biome.forest": "ป่ามรสุม",
   "biome.clouds": "เหนือเมฆ",
   "biome.space": "อวกาศ",
   "biome.inferno": "บาดาลไฟ",
-
   "item.mushroom": "เห็ดโคน",
   "item.chili": "พริกไฟ",
   "item.feather": "ขนนกยูง",
   "item.orb": "ดวงแก้วมณี",
   "item.heart": "หัวใจ",
   "item.fruit": "ผลไม้",
-
   "common.back": "กลับ",
   "common.on": "เปิด",
   "common.off": "ปิด",
   "common.cancel": "ยกเลิก",
   "common.ok": "ตกลง",
-  "common.soon": "เร็วๆ นี้"
+  "common.soon": "เร็วๆ นี้",
+  "rewards.tabLogin": "รางวัลล็อกอิน",
+  "rewards.tabMissions": "ภารกิจ",
+  "missions.daily": "ภารกิจรายวัน",
+  "missions.weekly": "ภารกิจรายสัปดาห์",
+  "missions.claim": "รับ",
+  "missions.claimed": "รับแล้ว",
+  "missions.resetIn": "รีเซ็ตเที่ยงคืน",
+  "mission.metres": "ไต่ถึง {n} ม. ในรอบเดียว",
+  "mission.totalMetres": "ไต่รวมให้ได้ {n} ม.",
+  "mission.stomps": "เหยียบศัตรู {n} ตัว",
+  "mission.coins": "เก็บ {n} เบี้ย",
+  "mission.combo": "ทำคอมโบ ×{n} ในรอบเดียว",
+  "mission.runs": "เล่นให้จบ {n} รอบ",
+  "mission.items": "เก็บไอเทม {n} ชิ้น",
+  "mission.stageStars": "เก็บดาว {n} ดวงในโหมดด่าน",
+  "over.double": "รับเบี้ย ×2 (ดูโฆษณา)",
+  "over.doubled": "ได้เบี้ย ×2 แล้ว",
+  "rank.country": "ในประเทศ",
+  "rank.offline": "ออฟไลน์ — คะแนนจะส่งเมื่อกลับมาออนไลน์",
+  "shop.noAds": "ตัดโฆษณาถาวร",
+  "shop.owned": "เป็นเจ้าของแล้ว"
 }

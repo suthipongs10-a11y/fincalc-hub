@@ -7,6 +7,7 @@ import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
 import type { Renderer } from '@/render/Renderer';
 import { FOCAL, extrude, mix, shade, toScreen, type P2 } from '@/render/r25d/projection';
+import { Particles, type BurstKind } from '@/render/r25d/particles';
 
 /**
  * Phaser types fillPoints as Vector2[], but it only reads `.x`/`.y` at runtime.
@@ -31,6 +32,11 @@ export class Renderer25D implements Renderer {
   private fx: Phaser.GameObjects.Graphics;
   /** Deterministic decor, generated once and scrolled with parallax. */
   private decor: Array<Array<{ x: number; y: number; r: number }>> = [];
+  private particles = new Particles();
+  private lastTime = 0;
+  /** Full-screen flash, used sparingly for power-ups and personal bests. */
+  private flash = 0;
+  private flashColor = 0xffffff;
 
   constructor(private scene: Phaser.Scene) {
     this.bg = scene.add.graphics().setDepth(0);
@@ -63,8 +69,22 @@ export class Renderer25D implements Renderer {
     }
   }
 
+  /** Fire a particle burst at a world position. Called from GameScene events. */
+  emit(kind: BurstKind, x: number, y: number, accent = 0xffd166): void {
+    this.particles.burst(kind, x, y, accent);
+  }
+
+  /** Tint the whole screen briefly. */
+  screenFlash(color: number, strength = 0.35): void {
+    this.flash = strength;
+    this.flashColor = color;
+  }
+
   draw(world: World, timeMs: number): void {
     const t = timeMs / 1000;
+    // Clamped so a dropped frame cannot teleport every particle off screen.
+    const dt = Math.min(0.05, this.lastTime ? (timeMs - this.lastTime) / 1000 : 1 / 60);
+    this.lastTime = timeMs;
     const pal = this.palette(world.maxMetres);
     this.drawSky(pal, world.camY, t);
     this.drawLava(world, pal, t);
@@ -75,8 +95,14 @@ export class Renderer25D implements Renderer {
     this.drawEnemies(world, pal, t);
     this.drawPlayer(world, t);
     this.fx.clear();
+    this.particles.draw(this.fx, world.camY, dt);
     this.drawTrajectory(world);
     this.drawVignette(world, pal);
+    if (this.flash > 0) {
+      this.fx.fillStyle(this.flashColor, this.flash);
+      this.fx.fillRect(0, 0, T.W, T.H);
+      this.flash = Math.max(0, this.flash - dt * 1.6);
+    }
   }
 
   /** Biome colours, cross-faded so a transition never pops. */
@@ -409,7 +435,13 @@ export class Renderer25D implements Renderer {
     /* Phaser's Scale.FIT handles the letterboxing; the logical size is fixed. */
   }
 
+  /** Accent colour for the current biome, so bursts match the palette. */
+  accentAt(metres: number): number {
+    return this.palette(metres).accent;
+  }
+
   destroy(): void {
+    this.particles.clear();
     this.bg.destroy();
     this.mid.destroy();
     this.g.destroy();

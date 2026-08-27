@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { T } from '@/config/tuning';
 import { t } from '@/i18n';
 import { World } from '@/sim/world';
-import type { RunConfig } from '@/sim/types';
+import type { RunConfig, SimEvent } from '@/sim/types';
 import { Renderer25D } from '@/render/r25d/Renderer25D';
 import type { Renderer } from '@/render/Renderer';
 import { InputSystem } from '@/systems/input';
@@ -26,6 +26,7 @@ export interface GameSceneData {
 export class GameScene extends Phaser.Scene {
   private world!: World;
   private view!: Renderer;
+  private fx!: Renderer25D;
   private input_!: InputSystem;
   private hud!: HUD;
   private data_!: GameSceneData;
@@ -49,7 +50,8 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave();
     const best = this.data_.cfg.mode === 'infinity' ? save.best.infinity : 0;
     this.world = new World(this.data_.cfg, best);
-    this.view = new Renderer25D(this);
+    this.fx = new Renderer25D(this);
+    this.view = this.fx;
     this.input_ = new InputSystem(this);
     this.hud = new HUD(this, this.data_.cfg.goalM, this.data_.stageId);
 
@@ -68,6 +70,7 @@ export class GameScene extends Phaser.Scene {
 
     for (const e of this.world.drainEvents()) {
       playEvent(e);
+      this.spark(e);
       if (e.t === 'gameover' || e.t === 'goal') this.finish();
       if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
     }
@@ -75,6 +78,43 @@ export class GameScene extends Phaser.Scene {
     this.view.draw(this.world, this.time.now);
     this.hud.update(this.world, this);
     if (this.tutorial) this.updateTutorial(dt);
+  }
+
+  /** Translate a simulation event into screen feedback. */
+  private spark(e: SimEvent): void {
+    const p = this.world.player;
+    const accent = this.fx.accentAt(this.world.maxMetres);
+    switch (e.t) {
+      case 'land':
+        this.fx.emit('land', p.x, p.y - p.h / 2, accent);
+        break;
+      case 'spring':
+        this.fx.emit('power', p.x, p.y - p.h / 2, accent);
+        break;
+      case 'wall':
+        this.fx.emit('wall', p.x, p.y, accent);
+        break;
+      case 'stomp':
+        this.fx.emit('stomp', p.x, p.y - p.h / 2, accent);
+        break;
+      case 'coin':
+        this.fx.emit('coin', p.x, p.y, accent);
+        break;
+      case 'powerUp':
+        this.fx.emit('power', p.x, p.y, accent);
+        this.fx.screenFlash(0xffffff, 0.28);
+        break;
+      case 'hurt':
+      case 'heartLost':
+        this.fx.emit('hurt', p.x, p.y, accent);
+        this.fx.screenFlash(0xff4d6d, 0.3);
+        break;
+      case 'newBest':
+        this.fx.screenFlash(0xffd166, 0.3);
+        break;
+      default:
+        break;
+    }
   }
 
   private shake(intensity: number): void {

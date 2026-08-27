@@ -3,6 +3,7 @@ import { T } from '@/config/tuning';
 import { META } from '@/config/tuning';
 import { t } from '@/i18n';
 import { getStatus } from '@/systems/rewards';
+import { claimableCount } from '@/systems/missions';
 import { loadSave, updateSave } from '@/systems/save';
 import { synth } from '@/systems/audio';
 import { FONT, UI } from '@/ui/theme';
@@ -65,15 +66,17 @@ export class TitleScene extends Phaser.Scene {
     // The login-reward button carries a dot when something is claimable, which
     // is the single highest-leverage retention cue in a game this small.
     const status = getStatus(save);
-    const rewards = button(this, cx, 522, t('title.rewards'), () => this.scene.start('Rewards'), {
-      width: 280, height: 46, color: status.canClaimDaily ? UI.gold : 0x2c3860,
-      textColor: status.canClaimDaily ? UI.accentInk : UI.ink,
+    const missionsReady = claimableCount(save);
+    const pending = (status.canClaimDaily ? 1 : 0) + missionsReady;
+    button(this, cx, 522, t('title.rewards'), () => this.scene.start('Rewards'), {
+      width: 280, height: 46, color: pending > 0 ? UI.gold : 0x2c3860,
+      textColor: pending > 0 ? UI.accentInk : UI.ink,
     });
-    if (status.canClaimDaily) {
-      const dot = this.add.graphics();
+    if (pending > 0) {
+      const dot = this.add.graphics().setDepth(5);
       dot.fillStyle(0xff4d6d, 1);
-      dot.fillCircle(cx + 128, 506, 6);
-      rewards.setScale(1);
+      dot.fillCircle(cx + 128, 506, 9);
+      text(this, cx + 128, 506, String(pending), { ...FONT.small, color: '#ffffff' }).setDepth(6);
     }
     if (status.streak > 0) {
       text(this, cx, 556, t('rewards.streak', { n: status.streak }), FONT.small);

@@ -31,10 +31,11 @@ export class RankScene extends Phaser.Scene {
       ['allTime', t('rank.allTime')],
       ['weekly', t('rank.weekly')],
       ['daily', t('rank.daily')],
+      ['country', t('rank.country')],
     ];
     tabs.forEach(([id, label], i) => {
-      button(this, 62 + i * 118, 72, label, () => this.select(id), {
-        width: 110, height: 34, fontSize: '13px',
+      button(this, 47 + i * 89, 72, label, () => this.select(id), {
+        width: 84, height: 34, fontSize: '12px',
         color: this.board === id ? UI.accent : 0x2c3860,
         textColor: this.board === id ? UI.accentInk : UI.ink,
       });
@@ -61,10 +62,12 @@ export class RankScene extends Phaser.Scene {
 
     const save = loadSave();
     const lb = getLeaderboard();
-    const entries = await lb.top(this.board, 12);
-    const myRank = await lb.rankOf(save.profile.id, this.board);
+    const country = save.profile.country;
+    const entries = await lb.top(this.board, 12, country);
+    const myRank = await lb.rankOf(save.profile.id, this.board, country);
 
-    text(this, T.W / 2, 100, t('rank.local'), FONT.small);
+    // Say plainly where these numbers come from rather than implying a server.
+    text(this, T.W / 2, 100, lb.online ? '' : t('rank.local'), FONT.small);
 
     if (entries.length === 0) {
       this.rows.push(text(this, T.W / 2, 200, t('rank.empty'), FONT.body));
@@ -75,7 +78,9 @@ export class RankScene extends Phaser.Scene {
 
     // Always show the player's own row, even when they are off the visible page.
     if (myRank > 12) {
-      const mine = (await lb.top(this.board, 500)).find((r) => r.playerId === save.profile.id);
+      const mine = (await lb.top(this.board, 500, country)).find(
+        (r) => r.playerId === save.profile.id
+      );
       if (mine) this.drawRow(mine, myRank, T.H - 82, true);
     }
   }

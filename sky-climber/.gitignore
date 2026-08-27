@@ -9,3 +9,5 @@ coverage/
 android/
 ios/
 .smoke/
+.env.local
+.env

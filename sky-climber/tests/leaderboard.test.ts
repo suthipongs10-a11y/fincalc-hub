@@ -87,3 +87,30 @@ describe('demo seeding', () => {
     expect((await lb.top('allTime'))[0].playerId).toBe('me');
   });
 });
+
+describe('country board', () => {
+  it('shows only players from the requested country', async () => {
+    await lb.submit({ ...entry('th1', 300), country: 'TH' });
+    await lb.submit({ ...entry('jp1', 500), country: 'JP' });
+    await lb.submit({ ...entry('th2', 100), country: 'TH' });
+
+    const rows = await lb.top('country', 50, 'TH');
+    expect(rows.map((r) => r.playerId)).toEqual(['th1', 'th2']);
+    expect(await lb.rankOf('th2', 'country', 'TH')).toBe(2);
+    expect(await lb.rankOf('jp1', 'country', 'TH')).toBe(-1);
+  });
+
+  it('keeps one row per player on the country board', async () => {
+    await lb.submit({ ...entry('th1', 100, '20260101'), country: 'TH' });
+    await lb.submit({ ...entry('th1', 400, '20260102'), country: 'TH' });
+    const rows = await lb.top('country', 50, 'TH');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].metres).toBe(400);
+  });
+});
+
+describe('provider contract', () => {
+  it('declares itself offline so the UI can say so', () => {
+    expect(lb.online).toBe(false);
+  });
+});

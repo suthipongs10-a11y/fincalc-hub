@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { initI18n } from '@/i18n';
-import { LocalLeaderboard, getLeaderboard } from '@/systems/leaderboard';
+import { LocalLeaderboard, getLeaderboard, setLeaderboard } from '@/systems/leaderboard';
+import { SupabaseLeaderboard, supabaseConfigFromEnv } from '@/systems/leaderboardSupabase';
 import { captureReferral } from '@/systems/social';
-import { loadSave } from '@/systems/save';
+import { clearSaveCache, loadSave } from '@/systems/save';
+import { initNativeStorage } from '@/systems/storage';
 
 /** One-time startup: language, referral capture, ranking seed. */
 export class BootScene extends Phaser.Scene {
@@ -11,11 +13,24 @@ export class BootScene extends Phaser.Scene {
   }
 
   async create(): Promise<void> {
+    // Native storage has to win before anything reads the save.
+    if (await initNativeStorage()) clearSaveCache();
     loadSave();
     initI18n();
     captureReferral();
-    const lb = getLeaderboard();
-    if (lb instanceof LocalLeaderboard) await lb.seedDemo();
+
+    // Online ranking activates purely from configuration: set the two Supabase
+    // env vars and the same screens start talking to the server instead.
+    const cfg = supabaseConfigFromEnv();
+    if (cfg) {
+      const remote = new SupabaseLeaderboard(cfg);
+      setLeaderboard(remote);
+      // Push anything earned while offline; failures stay queued.
+      void remote.flush();
+    } else {
+      const lb = getLeaderboard();
+      if (lb instanceof LocalLeaderboard) await lb.seedDemo();
+    }
     this.scene.start('Title');
   }
 }

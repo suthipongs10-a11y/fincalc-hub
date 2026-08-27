@@ -1,4 +1,4 @@
-import { updateSave } from '@/systems/save';
+import { loadSave, updateSave } from '@/systems/save';
 
 /**
  * Ad wrapper. On the web every call is a no-op that resolves immediately, so
@@ -29,8 +29,12 @@ export async function showRewarded(): Promise<boolean> {
 /** Decide whether an interstitial is due, and consume the counter if so. */
 export function shouldShowInterstitial(): boolean {
   let show = false;
+  // A player who paid to remove ads never sees one again - including the run
+  // counter side effects, which stay accurate for analytics either way.
+  const noAds = loadSave().entitlements.noAds;
   updateSave((s) => {
     s.flags.runsFinished++;
+    if (noAds) return;
     if (s.flags.runsFinished <= ADS.graceRuns) return;
     if (lastWasRewarded) {
       // Never stack an interstitial straight after a rewarded ad.
@@ -48,4 +52,13 @@ export function shouldShowInterstitial(): boolean {
 
 export async function showInterstitial(): Promise<void> {
   /* no-op on web */
+}
+
+/**
+ * Rewarded ads stay available to everyone, including players who removed ads:
+ * they are opt-in and give something back, so suppressing them would only take
+ * value away from the person who paid.
+ */
+export function rewardedAvailable(): boolean {
+  return true;
 }

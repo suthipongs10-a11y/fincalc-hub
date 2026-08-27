@@ -59,6 +59,8 @@ export class World {
   maxMetres = 0;
   coins = 0;
   stomps = 0;
+  /** Power-ups picked up this run (coins/fruit excluded). */
+  items = 0;
   combo = 0;
   maxCombo = 0;
   seconds = 0;
@@ -477,6 +479,7 @@ export class World {
         this.events.push({ t: 'powerUp' });
         break;
     }
+    this.items++;
     this.events.push({ t: 'item', kind: it.kind });
   }
 

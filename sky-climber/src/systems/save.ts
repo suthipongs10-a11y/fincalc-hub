@@ -1,4 +1,5 @@
 import { bangkokDayKey } from '@/sim/rng';
+import type { MissionsBlock } from '@/systems/missions';
 import { getStorage } from '@/systems/storage';
 
 export const SAVE_KEY = 'skyclimber.save.v2';
@@ -54,6 +55,9 @@ export interface SaveData {
     monthDays: string[];
     monthlyClaimed: boolean;
   };
+  missions: MissionsBlock;
+  /** Purchases that outlive a run. `noAds` suppresses interstitials for good. */
+  entitlements: { noAds: boolean };
   settings: {
     sfx: boolean;
     bgm: boolean;
@@ -105,6 +109,8 @@ export function defaultSave(): SaveData {
       lastClaim: '', streak: 0, cycleDay: 0, weeklyClaimedAt: 0,
       monthKey: bangkokDayKey().slice(0, 6), monthDays: [], monthlyClaimed: false,
     },
+    missions: { day: '', daily: [], week: '', weekly: null },
+    entitlements: { noAds: false },
     settings: { sfx: true, bgm: true, haptics: true, lang: 'th' },
     flags: { tutorialDone: false, interstitialCounter: 0, runsFinished: 0 },
   };
@@ -133,6 +139,8 @@ function migrate(raw: unknown): SaveData {
     skins: { ...base.skins, ...(r.skins ?? {}) },
     stats: { ...base.stats, ...(r.stats ?? {}) },
     rewards: { ...base.rewards, ...(r.rewards ?? {}) },
+    missions: { ...base.missions, ...(r.missions ?? {}) },
+    entitlements: { ...base.entitlements, ...(r.entitlements ?? {}) },
     settings: { ...base.settings, ...(r.settings ?? {}) },
     flags: { ...base.flags, ...(r.flags ?? {}) },
   };

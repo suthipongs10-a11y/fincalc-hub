@@ -10,7 +10,7 @@ import { getStorage } from '@/systems/storage';
  * adds `SupabaseLeaderboard` implementing the same interface; no screen changes.
  */
 
-export type Board = 'allTime' | 'weekly' | 'daily';
+export type Board = 'allTime' | 'weekly' | 'daily' | 'country';
 
 export interface RankEntry {
   playerId: string;
@@ -28,8 +28,11 @@ export interface RankEntry {
 
 export interface LeaderboardProvider {
   submit(entry: RankEntry): Promise<void>;
-  top(board: Board, limit?: number): Promise<RankEntry[]>;
-  rankOf(playerId: string, board: Board): Promise<number>;
+  /** `country` scopes the 'country' board; ignored by the other boards. */
+  top(board: Board, limit?: number, country?: string): Promise<RankEntry[]>;
+  rankOf(playerId: string, board: Board, country?: string): Promise<number>;
+  /** True when scores reach a server; false for the offline stand-in. */
+  readonly online: boolean;
 }
 
 const LB_KEY = 'skyclimber.leaderboard.v1';
@@ -48,6 +51,8 @@ export function weekKey(day: string): string {
 }
 
 export class LocalLeaderboard implements LeaderboardProvider {
+  readonly online = false;
+
   private read(): RankEntry[] {
     try {
       const raw = getStorage().get(LB_KEY);
@@ -74,17 +79,17 @@ export class LocalLeaderboard implements LeaderboardProvider {
     this.write(rows.sort((a, b) => b.metres - a.metres));
   }
 
-  async top(board: Board, limit = META.rankPageSize): Promise<RankEntry[]> {
-    return this.filter(board).slice(0, limit);
+  async top(board: Board, limit: number = META.rankPageSize, country?: string): Promise<RankEntry[]> {
+    return this.filter(board, country).slice(0, limit);
   }
 
-  async rankOf(playerId: string, board: Board): Promise<number> {
-    const rows = this.filter(board);
+  async rankOf(playerId: string, board: Board, country?: string): Promise<number> {
+    const rows = this.filter(board, country);
     const i = rows.findIndex((r) => r.playerId === playerId);
     return i < 0 ? -1 : i + 1;
   }
 
-  private filter(board: Board): RankEntry[] {
+  private filter(board: Board, country?: string): RankEntry[] {
     const today = bangkokDayKey();
     const rows = this.read();
     const scoped =
@@ -92,9 +97,13 @@ export class LocalLeaderboard implements LeaderboardProvider {
         ? rows.filter((r) => r.day === today)
         : board === 'weekly'
           ? rows.filter((r) => weekKey(r.day) === weekKey(today))
-          : rows;
-    // All-time keeps only each player's best; the dated boards already do.
-    if (board !== 'allTime') return scoped.sort((a, b) => b.metres - a.metres);
+          : board === 'country'
+            ? rows.filter((r) => r.country === (country ?? ''))
+            : rows;
+    // All-time and country keep only each player's best; dated boards already do.
+    if (board === 'daily' || board === 'weekly') {
+      return scoped.sort((a, b) => b.metres - a.metres);
+    }
     const best = new Map<string, RankEntry>();
     for (const r of scoped) {
       const cur = best.get(r.playerId);

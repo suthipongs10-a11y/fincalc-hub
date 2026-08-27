@@ -8,7 +8,8 @@ import type { World } from '@/sim/world';
 import { showInterstitial, showRewarded, shouldShowInterstitial } from '@/systems/ads';
 import { getLeaderboard } from '@/systems/leaderboard';
 import { loadSave, updateSave } from '@/systems/save';
-import { shareScore } from '@/systems/social';
+import { shareScoreCard } from '@/systems/shareCard';
+import { recordRun } from '@/systems/missions';
 import { FONT, UI } from '@/ui/theme';
 import { button, panel, text, toast } from '@/ui/widgets';
 import type { GameScene } from '@/scenes/GameScene';
@@ -23,6 +24,10 @@ export interface GameOverData {
 export class GameOverScene extends Phaser.Scene {
   private data_!: GameOverData;
   private reviveTimer?: Phaser.Time.TimerEvent;
+  /** Coins already banked for this run, so a double cannot be taken twice. */
+  private doubled = false;
+  private coinsText?: Phaser.GameObjects.Text;
+  private doubleButton?: Phaser.GameObjects.Container;
 
   constructor() {
     super('GameOver');
@@ -30,6 +35,7 @@ export class GameOverScene extends Phaser.Scene {
 
   init(data: GameOverData): void {
     this.data_ = data;
+    this.doubled = false;
   }
 
   create(): void {
@@ -59,7 +65,7 @@ export class GameOverScene extends Phaser.Scene {
     } else {
       text(this, cx, 284, `${t('over.best')} ${Math.floor(prevBest)} m`, FONT.small);
     }
-    text(this, cx, 312, `${t('over.coins')} ◎ ${world.coins}`, FONT.body);
+    this.coinsText = text(this, cx, 312, `${t('over.coins')} ◎ ${world.coins}`, FONT.body);
 
     if (stageId !== undefined) this.drawStars(cx, 342, stageId, cleared, world);
 
@@ -80,6 +86,15 @@ export class GameOverScene extends Phaser.Scene {
         },
       });
       y += 56;
+    }
+
+    // Doubling the run's coins is the highest-consent rewarded placement there
+    // is: the player already earned them, the ad only multiplies.
+    if (world.coins > 0 && !this.doubled) {
+      this.doubleButton = button(this, cx, y, t('over.double'), () => this.doubleCoins(), {
+        width: 280, height: 44, color: UI.gold,
+      });
+      y += 52;
     }
 
     button(this, cx, y, t('over.retry'), () => this.retry(), { width: 280 });
@@ -123,11 +138,15 @@ export class GameOverScene extends Phaser.Scene {
         if (s.best.daily.date !== day) s.best.daily = { date: day, m: 0 };
         if (metres > s.best.daily.m) s.best.daily.m = metres;
       }
+      let newStars = 0;
       if (stageId !== undefined) {
         const stage = stageById(stageId);
         const stars = stage ? starsFor(stage, world.state === 'cleared', world.seconds, world.coins) : 0;
         const key = String(stageId);
         const prev = s.stages[key];
+        // Only stars the player did not already hold count toward a mission,
+        // otherwise replaying stage 1 farms the star mission forever.
+        newStars = Math.max(0, stars - (prev?.stars ?? 0));
         s.stages[key] = {
           stars: Math.max(prev?.stars ?? 0, stars),
           bestM: Math.max(prev?.bestM ?? 0, metres),
@@ -137,6 +156,16 @@ export class GameOverScene extends Phaser.Scene {
               : (prev?.bestSeconds ?? 0),
         };
       }
+
+      // Mission progress is folded in here, once, alongside the rest of the run.
+      recordRun(s, {
+        metres,
+        stomps: world.stomps,
+        coins: world.coins,
+        combo: world.maxCombo,
+        items: world.items,
+        stageStars: newStars,
+      });
     });
 
     if (cfg.mode !== 'stage' && metres > 0) {
@@ -149,6 +178,21 @@ export class GameOverScene extends Phaser.Scene {
         day,
       });
     }
+  }
+
+  private async doubleCoins(): Promise<void> {
+    if (this.doubled) return;
+    const ok = await showRewarded();
+    if (!ok) return;
+    this.doubled = true;
+    const bonus = this.data_.world.coins;
+    updateSave((s) => {
+      s.coins += bonus;
+    });
+    this.doubleButton?.destroy();
+    this.doubleButton = undefined;
+    this.coinsText?.setText(`${t('over.coins')} ◎ ${bonus * 2}`).setColor('#ffd166');
+    toast(this, `${t('over.doubled')}  ◎ +${bonus}`);
   }
 
   private async revive(): Promise<void> {
@@ -180,7 +224,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   private async share(metres: number): Promise<void> {
-    const res = await shareScore(metres, t('social.inviteBody'));
-    if (res.copied) toast(this, t('social.copied'));
+    const res = await shareScoreCard(metres, t('social.inviteBody'));
+    if (res.ok && !res.image) toast(this, t('social.copied'));
   }
 }

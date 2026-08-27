@@ -51,6 +51,65 @@ export class MemoryStorage implements Storage {
   }
 }
 
+/**
+ * Capacitor Preferences, mirrored into memory.
+ *
+ * The plugin's API is async but every caller here is synchronous, so the store
+ * is read once at startup into a cache and writes are fired off in the
+ * background. That keeps `loadSave()` synchronous - which is what lets the boot
+ * path stay simple - while still persisting to native storage.
+ */
+class CapacitorStorage implements Storage {
+  private cache = new Map<string, string>();
+
+  constructor(private plugin: PreferencesPlugin) {}
+
+  static async tryCreate(): Promise<CapacitorStorage | null> {
+    const cap = (globalThis as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor;
+    if (!cap?.isNativePlatform?.()) return null;
+    try {
+      // The specifier is widened to `string` on purpose: the package is only
+      // installed for native builds, so neither the type checker nor the web
+      // bundler may try to resolve it.
+      const spec: string = '@capacitor/preferences';
+      const mod = (await import(/* @vite-ignore */ spec)) as { Preferences: PreferencesPlugin };
+      const store = new CapacitorStorage(mod.Preferences);
+      await store.hydrate();
+      return store;
+    } catch {
+      return null;
+    }
+  }
+
+  private async hydrate(): Promise<void> {
+    const { keys } = await this.plugin.keys();
+    for (const key of keys) {
+      const { value } = await this.plugin.get({ key });
+      if (value !== null && value !== undefined) this.cache.set(key, value);
+    }
+  }
+
+  get(key: string): string | null {
+    return this.cache.get(key) ?? null;
+  }
+  set(key: string, value: string): void {
+    this.cache.set(key, value);
+    void this.plugin.set({ key, value }).catch(() => {});
+  }
+  remove(key: string): void {
+    this.cache.delete(key);
+    void this.plugin.remove({ key }).catch(() => {});
+  }
+}
+
+interface PreferencesPlugin {
+  get(o: { key: string }): Promise<{ value: string | null }>;
+  set(o: { key: string; value: string }): Promise<void>;
+  remove(o: { key: string }): Promise<void>;
+  keys(): Promise<{ keys: string[] }>;
+}
+
 let instance: Storage | null = null;
 
 export function getStorage(): Storage {
@@ -60,7 +119,18 @@ export function getStorage(): Storage {
   return instance;
 }
 
-/** Test seam. */
+/** Test seam, and how the native adapter installs itself at boot. */
 export function setStorage(s: Storage): void {
   instance = s;
+}
+
+/**
+ * Upgrade to native storage when running under Capacitor. Call once at boot,
+ * before the first save read. A no-op on the web.
+ */
+export async function initNativeStorage(): Promise<boolean> {
+  const native = await CapacitorStorage.tryCreate();
+  if (!native) return false;
+  instance = native;
+  return true;
 }

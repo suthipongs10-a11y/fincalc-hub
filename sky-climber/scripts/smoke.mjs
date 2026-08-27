@@ -76,8 +76,14 @@ await page.screenshot({ path: `${SHOTS}/5-climbing.png` });
 
 await expectScene('Game', 'while playing');
 
-// Let the lava take us so the results overlay appears.
-await page.waitForTimeout(14000);
+// Let the lava take us so the results overlay appears. Poll rather than sleep:
+// how long a run lasts depends on the seed, and a fixed wait makes this flaky.
+const deadline = Date.now() + 60000;
+while (Date.now() < deadline) {
+  const active = await sceneOf();
+  if (active?.includes('GameOver')) break;
+  await page.waitForTimeout(1000);
+}
 await page.screenshot({ path: `${SHOTS}/6-gameover.png` });
 await expectScene('GameOver', 'after the lava ends the run');
 
