@@ -3,7 +3,8 @@ import { T } from '@/config/tuning';
 import { flagOf } from '@/config/countries';
 import { skinById } from '@/config/skins';
 import { t } from '@/i18n';
-import { getLeaderboard, type Board, type RankEntry } from '@/systems/leaderboard';
+import { friendsOnly, getLeaderboard, type Board, type RankEntry } from '@/systems/leaderboard';
+import { addFriend, isFriend } from '@/systems/friends';
 import { loadSave } from '@/systems/save';
 import { inviteFriends } from '@/systems/social';
 import { FONT, UI } from '@/ui/theme';
@@ -32,10 +33,11 @@ export class RankScene extends Phaser.Scene {
       ['weekly', t('rank.weekly')],
       ['daily', t('rank.daily')],
       ['country', t('rank.country')],
+      ['friends', t('rank.friends')],
     ];
     tabs.forEach(([id, label], i) => {
-      button(this, 47 + i * 89, 72, label, () => this.select(id), {
-        width: 84, height: 34, fontSize: '12px',
+      button(this, 39 + i * 71, 72, label, () => this.select(id), {
+        width: 67, height: 34, fontSize: '11px',
         color: this.board === id ? UI.accent : 0x2c3860,
         textColor: this.board === id ? UI.accentInk : UI.ink,
       });
@@ -44,9 +46,14 @@ export class RankScene extends Phaser.Scene {
     button(this, cx - 78, T.H - 34, t('common.back'), () => this.scene.start('Title'), {
       width: 150, height: 40, color: 0x2c3860, textColor: UI.ink,
     });
-    button(this, cx + 78, T.H - 34, t('social.invite'), () => this.invite(), {
-      width: 150, height: 40, color: UI.accent,
-    });
+    button(
+      this,
+      cx + 78,
+      T.H - 34,
+      this.board === 'friends' ? t('friends.add') : t('social.invite'),
+      () => (this.board === 'friends' ? this.addFriend() : this.invite()),
+      { width: 150, height: 40, color: UI.accent }
+    );
 
     void this.refresh();
   }
@@ -63,14 +70,26 @@ export class RankScene extends Phaser.Scene {
     const save = loadSave();
     const lb = getLeaderboard();
     const country = save.profile.country;
-    const entries = await lb.top(this.board, 12, country);
-    const myRank = await lb.rankOf(save.profile.id, this.board, country);
+    // The friends board is the all-time board narrowed to people the player
+    // added, so a friend's best still shows even on a quiet day.
+    const raw = await lb.top(this.board === 'friends' ? 'allTime' : this.board, 200, country);
+    const entries = (this.board === 'friends'
+      ? friendsOnly(raw, save.profile.id, isFriend)
+      : raw
+    ).slice(0, 12);
+    const myRank =
+      this.board === 'friends'
+        ? entries.findIndex((r) => r.playerId === save.profile.id) + 1
+        : await lb.rankOf(save.profile.id, this.board, country);
 
     // Say plainly where these numbers come from rather than implying a server.
     text(this, T.W / 2, 100, lb.online ? '' : t('rank.local'), FONT.small);
 
     if (entries.length === 0) {
-      this.rows.push(text(this, T.W / 2, 200, t('rank.empty'), FONT.body));
+      const msg = this.board === 'friends' ? t('friends.empty') : t('rank.empty');
+      this.rows.push(
+        text(this, T.W / 2, 200, msg, { ...FONT.body, align: 'center', wordWrap: { width: 300 } })
+      );
       return;
     }
 
@@ -111,6 +130,21 @@ export class RankScene extends Phaser.Scene {
     this.rows.push(
       text(this, T.W - 26, y, `${Math.floor(e.metres)} m`, FONT.body).setOrigin(1, 0.5)
     );
+  }
+
+  /** Canvas has no text input, so a friend code comes from a prompt for now. */
+  private addFriend(): void {
+    const raw = globalThis.prompt?.(t('friends.prompt'), '');
+    if (!raw) return;
+    const res = addFriend(raw);
+    toast(
+      this,
+      res === 'ok' ? t('friends.added')
+        : res === 'self' ? t('friends.self')
+          : res === 'dupe' ? t('friends.dupe')
+            : t('friends.bad')
+    );
+    if (res === 'ok') this.time.delayedCall(500, () => this.scene.restart());
   }
 
   private async invite(): Promise<void> {

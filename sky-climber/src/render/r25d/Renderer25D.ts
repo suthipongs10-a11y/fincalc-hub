@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
-import { T, T25D } from '@/config/tuning';
-import { BIOMES, biomeIndexAt, type DecorKind } from '@/config/biomes';
+import { EXTRA, T, T25D } from '@/config/tuning';
+import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import { createTrace, traceJump } from '@/sim/aim';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
 import type { Renderer } from '@/render/Renderer';
 import { FOCAL, extrude, mix, shade, toScreen, type P2 } from '@/render/r25d/projection';
 import { Particles, type BurstKind } from '@/render/r25d/particles';
+import { Backdrop } from '@/render/r25d/backdrop';
+import { Lava } from '@/render/r25d/lava';
 import { ART_SCALE, TEX, buildPlayerTextures, buildTextures } from '@/render/r25d/textures';
 
 /**
@@ -30,8 +32,8 @@ export class Renderer25D implements Renderer {
   private mid: Phaser.GameObjects.Graphics;
   private g: Phaser.GameObjects.Graphics;
   private fx: Phaser.GameObjects.Graphics;
-  /** Deterministic decor, generated once and scrolled with parallax. */
-  private decor: Array<Array<{ x: number; y: number; r: number }>> = [];
+  private backdrop = new Backdrop();
+  private lavaFx = new Lava();
   private particles = new Particles();
   /** Reused sprite pool; entities are positioned each frame, never recreated. */
   private sprites: Phaser.GameObjects.Image[] = [];
@@ -58,7 +60,6 @@ export class Renderer25D implements Renderer {
     this.g = scene.add.graphics().setDepth(2);
     this.fx = scene.add.graphics().setDepth(3);
     buildTextures(scene, playerColor);
-    this.buildDecor();
   }
 
   /** Re-render the player sprites after a skin change. */
@@ -86,75 +87,13 @@ export class Renderer25D implements Renderer {
     return img;
   }
 
-  private buildDecor(): void {
-    // A fixed pseudo-random field per parallax layer, tiled vertically.
-    let s = 12345;
-    const rnd = () => {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-    for (let layer = 0; layer < T25D.parallax.length; layer++) {
-      const items = [];
-      // Far layers are few and large, near layers many and small. That contrast
-      // is most of the depth illusion.
-      const count = layer < 2 ? 7 + layer * 4 : 16 + layer * 7;
-      for (let i = 0; i < count; i++) {
-        items.push({
-          x: rnd() * T.W,
-          y: rnd() * T.H * 2,
-          r: layer < 2 ? 26 + rnd() * 46 : 2 + rnd() * 7,
-        });
-      }
-      this.decor.push(items);
-    }
-  }
-
   /**
-   * One decor shape. The silhouette carries the biome far more than colour
-   * does - a hill and a cloud at the same tint still read as different places.
+   * Blend a value between its previous and current simulation state. Everything
+   * that moves is drawn through this, which is what keeps motion even on a
+   * display whose refresh rate is not a multiple of the simulation rate.
    */
-  private decorShape(
-    kind: DecorKind,
-    x: number,
-    y: number,
-    r: number,
-    layer: number,
-    t: number
-  ): void {
-    const g = this.mid;
-    switch (kind) {
-      case 'hills':
-        if (layer < 2) {
-          g.fillEllipse(x, y + r * 0.55, r * 2.4, r * 1.5);
-        } else {
-          // Distant treetops: a crown and a trunk is enough at this size.
-          g.fillEllipse(x, y, r * 1.4, r * 1.7);
-          g.fillRect(x - r * 0.18, y, r * 0.36, r * 1.2);
-        }
-        break;
-      case 'clouds':
-        g.fillEllipse(x, y, r * 2.2, r * 1.1);
-        g.fillEllipse(x - r * 0.6, y + r * 0.2, r * 1.3, r * 0.9);
-        g.fillEllipse(x + r * 0.7, y + r * 0.15, r * 1.1, r * 0.8);
-        break;
-      case 'stars':
-        if (layer < 2) {
-          // A distant planet, with a ring on the larger ones.
-          g.fillCircle(x, y, r * 0.7);
-          if (r > 50) g.fillEllipse(x, y, r * 2.2, r * 0.28);
-        } else {
-          const twinkle = 0.6 + Math.abs(Math.sin(t * 1.5 + x)) * 0.6;
-          g.fillCircle(x, y, r * 0.5 * twinkle);
-        }
-        break;
-      case 'rocks':
-        if (layer < 2) {
-          g.fillTriangle(x - r, y + r, x + r, y + r, x + r * 0.2, y - r * 1.1);
-        } else {
-          g.fillTriangle(x - r, y + r, x + r, y + r, x, y - r);
-        }
-        break;
-    }
+  private ip(prev: number, cur: number): number {
+    return prev + (cur - prev) * this.a;
   }
 
   /** Fire a particle burst at a world position. Called from GameScene events. */
@@ -168,15 +107,6 @@ export class Renderer25D implements Renderer {
     this.flashColor = color;
   }
 
-  /**
-   * Blend a value between its previous and current simulation state. Everything
-   * that moves is drawn through this, which is what keeps motion even on a
-   * display whose refresh rate is not a multiple of the simulation rate.
-   */
-  private ip(prev: number, cur: number): number {
-    return prev + (cur - prev) * this.a;
-  }
-
   draw(world: World, timeMs: number): void {
     const t = timeMs / 1000;
     this.a = world.alpha;
@@ -185,11 +115,17 @@ export class Renderer25D implements Renderer {
     const dt = Math.min(0.05, this.lastTime ? (timeMs - this.lastTime) / 1000 : 1 / 60);
     this.lastTime = timeMs;
     const pal = this.palette(world.maxMetres);
-    this.drawSky(pal, this.camY, t, BIOMES[biomeIndexAt(world.maxMetres)].decor);
-    this.drawLava(world, pal, t);
+    const kind = BIOMES[biomeIndexAt(world.maxMetres)].decor;
+    this.bg.clear();
+    this.backdrop.draw(this.bg, pal, this.camY, t, kind);
+    this.mid.clear();
+    // Proximity drives every part of the lava effect, so compute it once.
+    const gap = world.player.y - world.lavaY;
+    const proximity = Math.max(0, Math.min(1, 1 - gap / (T.H * 0.75)));
+    this.lavaFx.draw(this.mid, world.lavaY, this.camY, t, dt, proximity);
     this.g.clear();
     this.spriteCursor = 0;
-    this.drawPlatforms(world, pal);
+    this.drawPlatforms(world, pal, t);
     this.drawBoxes(world, t);
     this.drawPickups(world, t);
     this.drawEnemies(world, pal, t);
@@ -200,7 +136,7 @@ export class Renderer25D implements Renderer {
     this.fx.clear();
     this.particles.draw(this.fx, this.camY, dt);
     this.drawTrajectory(world, t);
-    this.drawVignette(world, pal);
+    this.drawVignette(world, t);
     if (this.flash > 0) {
       this.fx.fillStyle(this.flashColor, this.flash);
       this.fx.fillRect(0, 0, T.W, T.H);
@@ -227,59 +163,6 @@ export class Renderer25D implements Renderer {
       accent: mix(cur.accent, nxt.accent, t),
       trajectory: t > 0.5 ? nxt.trajectory : cur.trajectory,
     };
-  }
-
-  private drawSky(
-    pal: ReturnType<typeof this.palette>,
-    camY: number,
-    t: number,
-    kind: DecorKind
-  ): void {
-    this.bg.clear();
-    this.bg.fillGradientStyle(pal.sky0, pal.sky0, pal.sky1, pal.sky1, 1);
-    this.bg.fillRect(0, 0, T.W, T.H);
-
-    this.mid.clear();
-    // Parallax decor: far layers barely move, near layers slide past quickly.
-    for (let layer = 0; layer < this.decor.length; layer++) {
-      const p = T25D.parallax[layer];
-      const alpha = layer < 2 ? 0.06 + layer * 0.04 : 0.1 + layer * 0.05;
-      this.mid.fillStyle(pal.fog, alpha);
-      const tile = T.H * 2;
-      const shift = ((camY * p) % tile + tile) % tile;
-      for (const d of this.decor[layer]) {
-        const y = ((d.y + shift) % tile + tile) % tile;
-        // Draw the tile above as well so shapes never pop in at the edges.
-        for (const oy of [y - tile, y]) {
-          if (oy < -120 || oy > T.H + 120) continue;
-          const wobble = Math.sin(t * 0.25 + d.x) * (layer + 1) * 0.6;
-          this.decorShape(kind, d.x + wobble, oy, d.r, layer, t);
-        }
-      }
-    }
-  }
-
-  private drawLava(world: World, pal: ReturnType<typeof this.palette>, t: number): void {
-    const s = toScreen(0, world.lavaY, this.camY);
-    if (s.y < -40) return;
-    const top = Math.max(-40, s.y);
-
-    // Glow above the surface, strongest when the lava is close.
-    const proximity = Math.max(0, Math.min(1, (T.H - top) / T.H));
-    this.mid.fillStyle(0xff3b00, 0.1 + proximity * 0.18);
-    this.mid.fillRect(0, top - 60, T.W, 60);
-
-    this.mid.fillStyle(0xff5a1f, 1);
-    this.mid.fillRect(0, top, T.W, T.H - top + 40);
-    this.mid.fillStyle(0xffd166, 0.9);
-    // Wavy crest so the surface reads as liquid, not a coloured rectangle.
-    const pts: P2[] = [{ x: 0, y: T.H + 40 }];
-    for (let x = 0; x <= T.W; x += 12) {
-      pts.push({ x, y: top + Math.sin(x * 0.06 + t * 3) * 3 + Math.sin(x * 0.02 - t * 2) * 2 });
-    }
-    pts.push({ x: T.W, y: T.H + 40 });
-    poly(this.mid, pts);
-    void pal;
   }
 
   /** Draw one extruded slab: near face, plus whichever side/cap faces show. */
@@ -323,15 +206,39 @@ export class Renderer25D implements Renderer {
     poly(g, [nTL, nTR, nBR, nBL]);
   }
 
-  private drawPlatforms(world: World, pal: ReturnType<typeof this.palette>): void {
+  private drawPlatforms(world: World, pal: ReturnType<typeof this.palette>, t: number): void {
     for (const p of world.platforms) {
       const s = toScreen(this.ip(p.px, p.x), p.y, this.camY);
       if (s.y < -60 || s.y > T.H + 60) continue;
       const h = 10;
+      if (p.gone) {
+        // Ghost outline: shows where it will reform, and that it will.
+        this.g.lineStyle(1.5, pal.top, 0.28);
+        this.g.strokeRect(s.x, s.y - h, p.w, h);
+        continue;
+      }
       // Moving platforms read as a different material so they are never a surprise.
-      const top = p.vx !== 0 ? shade(pal.top, 1.15) : pal.top;
-      const side = p.vx !== 0 ? shade(pal.side, 1.1) : pal.side;
-      this.slab(this.g, s.x, s.y - h, p.w, h, T25D.platformDepth, top, side);
+      let top = p.vx !== 0 ? shade(pal.top, 1.15) : pal.top;
+      let side = p.vx !== 0 ? shade(pal.side, 1.1) : pal.side;
+      let sx = s.x;
+      if (p.crumble > 0) {
+        // Cracked from the start, then shaking and reddening as it runs out.
+        top = shade(top, 0.82);
+        side = shade(side, 0.78);
+        if (p.crumbling) {
+          const left = Math.max(0, p.crumble / EXTRA.crumbleTime);
+          sx += Math.sin(t * 42) * (1 - left) * 2.6;
+          top = mix(top, 0xff6b6b, (1 - left) * 0.6);
+          side = mix(side, 0xb03030, (1 - left) * 0.6);
+        }
+      }
+      this.slab(this.g, sx, s.y - h, p.w, h, T25D.platformDepth, top, side);
+      if (p.crumble > 0) {
+        // Two cracks, so a crumbling platform is identifiable before it moves.
+        this.g.fillStyle(shade(side, 0.5), 0.9);
+        this.g.fillRect(sx + p.w * 0.32, s.y - h, 1.5, h);
+        this.g.fillRect(sx + p.w * 0.66, s.y - h + 2, 1.5, h - 2);
+      }
 
       if (p.hasSpring) {
         const base = extrude({ x: s.x + p.w / 2, y: s.y - h }, T25D.platformDepth);
@@ -418,6 +325,13 @@ export class Renderer25D implements Renderer {
     if (p.orb > 0) {
       this.g.fillStyle(0xffd60a, 0.25 + Math.sin(t * 14) * 0.12);
       this.g.fillCircle(n.x, n.y, 22);
+    }
+    if (p.magnet > 0) {
+      // Shows the pull radius, so its reach is learnable rather than guessed.
+      this.g.lineStyle(1.5, 0xef476f, 0.22 + Math.sin(t * 5) * 0.1);
+      this.g.strokeCircle(n.x, n.y, EXTRA.magnetRadius * 0.72);
+      this.g.lineStyle(1, 0xef476f, 0.35);
+      this.g.strokeCircle(n.x, n.y, 26 + Math.sin(t * 4) * 3);
     }
 
     const state = p.onGround ? 'idle' : 'air';
@@ -510,17 +424,17 @@ export class Renderer25D implements Renderer {
   }
 
   /** Red edge pulse when the lava is closing in — the main tension cue. */
-  private drawVignette(world: World, pal: ReturnType<typeof this.palette>): void {
+  private drawVignette(world: World, t: number): void {
     const dist = world.player.y - world.lavaY;
-    if (dist > 220) return;
-    const a = Math.max(0, Math.min(0.55, (220 - dist) / 220)) * 0.6;
+    if (dist > 260) return;
     // Bottom-only: a strip across the top would sit behind the HUD and read as
     // a dirty band rather than danger.
-    this.fx.fillStyle(0xff2000, a);
-    this.fx.fillRect(0, T.H - 70, T.W, 70);
-    this.fx.fillStyle(0xff2000, a * 0.5);
-    this.fx.fillRect(0, T.H - 110, T.W, 40);
-    void pal;
+    const k = Math.max(0, Math.min(1, (260 - dist) / 260));
+    const pulse = 0.75 + Math.sin(t * 7) * 0.25 * k;
+    for (let i = 3; i >= 1; i--) {
+      this.fx.fillStyle(0xff2000, k * 0.16 * i * pulse);
+      this.fx.fillRect(0, T.H - 42 * i, T.W, 42 * i);
+    }
   }
 
   resize(): void {

@@ -89,6 +89,37 @@ export const CHARGE = {
 } as const;
 
 /**
+ * Mechanics added after the original spec. Kept out of `T` so the locked
+ * physics set stays auditable; each is recorded in STATUS.md.
+ */
+export const EXTRA = {
+  /** Landing within this many px of a platform's centre counts as perfect. */
+  perfectWindow: 11,
+  /** Coins paid for a perfect landing, before the streak bonus. */
+  perfectCoins: 1,
+  /** Cap on the streak bonus, so a long clean run cannot mint currency. */
+  perfectStreakCap: 4,
+  /** Seconds a crumbling platform survives once stood on. */
+  crumbleTime: 0.9,
+  /** Share of platforms that crumble, at full difficulty. */
+  crumbleChance: 0.16,
+  /**
+   * Seconds before a fallen platform reforms.
+   *
+   * It has to reform: a platform that vanished for good would leave a
+   * permanent wall for any player who fell back below it, and the level
+   * generator's reachability guarantee is built on the chain staying intact.
+   */
+  crumbleRespawn: 2.6,
+  /** Seconds the coin magnet lasts. */
+  magnetTime: 9,
+  /** Radius the magnet pulls pickups from, in px. */
+  magnetRadius: 120,
+  /** Pull speed at the edge of the radius, in px/s. */
+  magnetPull: 420,
+} as const;
+
+/**
  * Meta / live-ops constants (login rewards, ranking, social).
  * Not part of CLAUDE.md §4 — safe to tune without a STATUS.md note.
  */

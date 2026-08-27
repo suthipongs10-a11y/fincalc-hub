@@ -34,7 +34,7 @@ export function panel(
   y: number,
   w: number,
   h: number,
-  color = UI.panel,
+  color: number = UI.panel,
   alpha = 0.92
 ): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();

@@ -1,4 +1,4 @@
-import { CHARGE, T } from '@/config/tuning';
+import { CHARGE, EXTRA, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import {
   BOX_FRUIT_COINS,
@@ -59,6 +59,9 @@ export class World {
   maxMetres = 0;
   coins = 0;
   stomps = 0;
+  /** Consecutive perfect landings; resets on any non-perfect landing. */
+  perfectStreak = 0;
+  perfects = 0;
   /** Power-ups picked up this run (coins/fruit excluded). */
   items = 0;
   combo = 0;
@@ -106,6 +109,7 @@ export class World {
       orb: 0,
       fireCooldown: 0,
       gliding: false,
+      magnet: 0,
     };
     // Exactly one rubber-band gap below the player, so the first tick has
     // nothing to correct and the lava speed is honest from frame one.
@@ -267,6 +271,10 @@ export class World {
 
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.orb > 0) p.orb = Math.max(0, p.orb - dt);
+    if (p.magnet > 0) {
+      p.magnet = Math.max(0, p.magnet - dt);
+      this.pullPickups(dt);
+    }
 
     if (p.power === 'chili') {
       p.fireCooldown -= dt;
@@ -308,7 +316,49 @@ export class World {
     }
   }
 
+  /** Draw loose pickups toward the player while the magnet is active. */
+  private pullPickups(dt: number): void {
+    const p = this.player;
+    for (const it of this.gen.pickups) {
+      if (it.taken) continue;
+      const dx = p.x - it.x;
+      const dy = p.y - it.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > EXTRA.magnetRadius || dist < 0.001) continue;
+      // Pull harder the closer it gets, so collection feels like a snap.
+      const speed = EXTRA.magnetPull * (1 - dist / EXTRA.magnetRadius) + 60;
+      it.x += (dx / dist) * speed * dt;
+      it.y += (dy / dist) * speed * dt;
+    }
+  }
+
   private updatePlatforms(dt: number): void {
+    // Crumbling platforms fall away and reform. They are never removed from the
+    // list: the generator placed everything above them relative to them, so a
+    // permanent hole would strand any player who fell back below it.
+    for (const pl of this.gen.platforms) {
+      if (pl.gone) {
+        pl.respawn -= dt;
+        if (pl.respawn <= 0) {
+          pl.gone = false;
+          pl.crumbling = false;
+          pl.crumble = EXTRA.crumbleTime;
+        }
+        continue;
+      }
+      if (!pl.crumbling) continue;
+      pl.crumble -= dt;
+      if (pl.crumble <= 0) {
+        pl.gone = true;
+        pl.respawn = EXTRA.crumbleRespawn;
+        if (this.player.standingOn === pl.id) {
+          this.player.onGround = false;
+          this.player.standingOn = -1;
+        }
+        this.events.push({ t: 'crumble' });
+      }
+    }
+
     for (const pl of this.gen.platforms) {
       if (pl.vx === 0) continue;
       pl.x += pl.vx * dt;
@@ -443,6 +493,7 @@ export class World {
     const prevFeet = feet - p.vy * FIXED_DT; // where the feet were last tick
 
     for (const pl of this.gen.platforms) {
+      if (pl.gone) continue;
       const top = pl.y + 4;
       // One-way: only catch the platform when crossing its top downwards.
       if (prevFeet < top || feet > top) continue;
@@ -455,6 +506,24 @@ export class World {
       p.standingOn = pl.id;
       p.gliding = false;
       this.combo = 0;
+
+      // Landing on the centre is the one skill expression available on every
+      // single jump, so it pays and it escalates.
+      const offset = Math.abs(p.x - (pl.x + pl.w / 2));
+      if (offset <= EXTRA.perfectWindow) {
+        this.perfectStreak++;
+        this.perfects++;
+        const bonus = EXTRA.perfectCoins + Math.min(EXTRA.perfectStreakCap, this.perfectStreak - 1);
+        this.coins += bonus;
+        this.events.push({ t: 'perfect', streak: this.perfectStreak });
+        this.events.push({ t: 'coin', amount: bonus });
+      } else {
+        this.perfectStreak = 0;
+      }
+
+      // Standing on a crumbling platform starts its countdown.
+      if (pl.crumble > 0) pl.crumbling = true;
+
       if (pl.hasSpring) {
         p.vy = T.VY_MAX * T.SPRING_MULT;
         p.onGround = false;
@@ -532,6 +601,9 @@ export class World {
       case 'orb':
         p.orb = T.STAR_TIME;
         break;
+      case 'magnet':
+        p.magnet = EXTRA.magnetTime;
+        break;
       case 'chili':
       case 'feather':
         // Powers imply the big form, matching the SMB1-style chain in §1.
@@ -582,6 +654,8 @@ export class World {
     if (p.invuln > 0) return;
     p.invuln = T.INV_TIME;
     this.combo = 0;
+    // A hit ends the perfect streak too: it is a skill run, not a damage sponge.
+    this.perfectStreak = 0;
     if (p.size === 'big' || p.power !== 'none') {
       p.size = 'small';
       p.power = 'none';

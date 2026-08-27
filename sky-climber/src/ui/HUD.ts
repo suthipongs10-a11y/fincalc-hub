@@ -20,19 +20,30 @@ export class HUD {
   constructor(scene: Phaser.Scene, goalM?: number, stageId?: number) {
     const d = 20;
     this.hearts = scene.add.graphics().setDepth(d);
+    // A dark outline, not just a colour: the HUD has to stay legible over a
+    // near-white cloud sky and a near-black abyss without changing per biome.
     this.metres = scene.add
-      .text(T.W / 2, 26, '0 m', { fontFamily: UI.font, fontSize: '26px', color: UI.ink })
+      .text(T.W / 2, 26, '0 m', {
+        fontFamily: UI.font, fontSize: '27px', color: UI.ink,
+        stroke: '#0b1020', strokeThickness: 4,
+      })
       .setOrigin(0.5)
-      .setAlpha(0.85)
+      .setAlpha(0.95)
       .setResolution(2)
       .setDepth(d);
+    this.metres.setShadow(0, 2, '#00000066', 4, false, true);
     this.coins = scene.add
-      .text(T.W - 12, 20, '0', { fontFamily: UI.font, ...FONT.body })
+      .text(T.W - 12, 20, '0', {
+        fontFamily: UI.font, ...FONT.body, stroke: '#0b1020', strokeThickness: 3,
+      })
       .setOrigin(1, 0.5)
       .setResolution(2)
       .setDepth(d);
     this.combo = scene.add
-      .text(T.W / 2, T.H * 0.34, '', { fontFamily: UI.font, fontSize: '30px', color: '#ffd166' })
+      .text(T.W / 2, T.H * 0.34, '', {
+        fontFamily: UI.font, fontSize: '32px', color: '#ffd166',
+        stroke: '#5a2d00', strokeThickness: 5,
+      })
       .setOrigin(0.5)
       .setResolution(2)
       .setAlpha(0)
@@ -42,7 +53,9 @@ export class HUD {
         ? `${t('hud.stage', { n: stageId })} · ${t('hud.goal', { n: Math.round(goalM) })}`
         : t('hud.goal', { n: Math.round(goalM) });
       this.goal = scene.add
-        .text(T.W / 2, 52, label, { fontFamily: UI.font, ...FONT.small })
+        .text(T.W / 2, 52, label, {
+          fontFamily: UI.font, ...FONT.small, stroke: '#0b1020', strokeThickness: 3,
+        })
         .setOrigin(0.5)
         .setResolution(2)
         .setDepth(d);
@@ -57,11 +70,21 @@ export class HUD {
     for (let i = 0; i < 3; i++) {
       const x = 22 + i * 20;
       const filled = i < world.player.hearts;
-      this.hearts.fillStyle(filled ? 0xff4d6d : 0x3a4155, filled ? 1 : 0.6);
+      // Dark backing first so hearts hold their shape over a bright sky.
+      this.hearts.fillStyle(0x0b1020, 0.35);
+      this.hearts.fillCircle(x - 4, 20, 6.5);
+      this.hearts.fillCircle(x + 4, 20, 6.5);
+      this.hearts.fillTriangle(x - 10.5, 22, x + 10.5, 22, x, 34);
+
+      this.hearts.fillStyle(filled ? 0xff4d6d : 0x3a4155, filled ? 1 : 0.55);
       // Two circles and a triangle read as a heart at 16px without an asset.
       this.hearts.fillCircle(x - 4, 20, 5);
       this.hearts.fillCircle(x + 4, 20, 5);
       this.hearts.fillTriangle(x - 9, 22, x + 9, 22, x, 32);
+      if (filled) {
+        this.hearts.fillStyle(0xffd6e0, 0.85);
+        this.hearts.fillCircle(x - 5, 18, 1.6);
+      }
     }
 
     if (world.combo > 1 && world.combo !== this.lastCombo) {
@@ -70,6 +93,45 @@ export class HUD {
       scene.tweens.add({ targets: this.combo, alpha: 0, delay: 500, duration: 400 });
     }
     this.lastCombo = world.combo;
+  }
+
+  /** Flash a perfect-landing call-out just above the character. */
+  perfect(scene: Phaser.Scene, streak: number): void {
+    const label = scene.add
+      .text(T.W / 2, T.H * 0.5, t('hud.perfect', { n: streak }), {
+        fontFamily: UI.font, fontSize: '20px', color: '#8ef0c8',
+        stroke: '#0b3a2e', strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setResolution(2)
+      .setDepth(22);
+    scene.tweens.add({ targets: label, y: T.H * 0.44, alpha: 0, duration: 700, ease: 'Quad.out',
+      onComplete: () => label.destroy() });
+  }
+
+  /** Slide a banner in when the biome changes, so the world reads as chaptered. */
+  announceBiome(scene: Phaser.Scene, name: string): void {
+    const y = T.H * 0.22;
+    const label = scene.add
+      .text(T.W / 2, y, name, {
+        fontFamily: UI.font, fontSize: '24px', color: UI.ink,
+        stroke: '#0b1020', strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setResolution(2)
+      .setDepth(21)
+      .setAlpha(0);
+    const rule = scene.add.graphics().setDepth(20).setAlpha(0);
+    rule.fillStyle(0x0b1020, 0.5);
+    rule.fillRect(T.W / 2 - 110, y - 20, 220, 40);
+    rule.fillStyle(0xffd166, 0.9);
+    rule.fillRect(T.W / 2 - 110, y + 20, 220, 2);
+
+    scene.tweens.add({ targets: [label, rule], alpha: 1, duration: 260 });
+    scene.tweens.add({
+      targets: [label, rule], alpha: 0, delay: 1500, duration: 500,
+      onComplete: () => { label.destroy(); rule.destroy(); },
+    });
   }
 
   destroy(): void {

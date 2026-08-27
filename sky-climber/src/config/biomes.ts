@@ -66,10 +66,10 @@ export const BIOMES: Biome[] = [
     fromM: 150,
     sky: [0x6ec6ff, 0xffd6e8],
     fog: 0xffffff,
-    platformTop: 0xf2f6ff,
-    platformSide: 0xa9c4e8,
+    platformTop: 0xb9cdea,
+    platformSide: 0x6f8fbe,
     accent: 0xff8fab,
-    enemyBody: 0x4a3f6b,
+    enemyBody: 0x3b3358,
     trajectory: 0x2a3a5a,
     fruit: 'mango',
     enemies: [

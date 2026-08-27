@@ -91,6 +91,15 @@ function drawItem(kind: ItemKind, color: number): Pix {
       p.tri(cx - 5.5, 6, cx + 5.5, 6, cx, 12, color);
       p.ellipse(cx - 3, 4, 1.1, 1.1, 0xffd6e0);
       break;
+    case 'magnet':
+      // A horseshoe: two prongs, a bridge, and bright tips.
+      p.rect(2, 2, 3.5, 8, color);
+      p.rect(8.5, 2, 3.5, 8, color);
+      p.ellipse(cx, 9, 5, 4.5, color);
+      p.rect(2, 9, 10, 4, color);
+      p.rect(2, 1, 3.5, 3, 0xe8eef7);
+      p.rect(8.5, 1, 3.5, 3, 0xe8eef7);
+      break;
     case 'fruit':
       p.ellipse(cx, 8, 4.5, 4.5, color);
       p.ellipse(cx - 1.5, 6.5, 1.4, 1.2, 0xfff3b0);

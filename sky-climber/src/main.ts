@@ -8,6 +8,7 @@ import { StagesScene } from '@/scenes/StagesScene';
 import { RewardsScene } from '@/scenes/RewardsScene';
 import { RankScene } from '@/scenes/RankScene';
 import { ShopScene } from '@/scenes/ShopScene';
+import { PassScene } from '@/scenes/PassScene';
 import { SettingsScene } from '@/scenes/SettingsScene';
 
 /**
@@ -39,6 +40,7 @@ const config: Phaser.Types.Core.GameConfig = {
     RewardsScene,
     RankScene,
     ShopScene,
+    PassScene,
     SettingsScene,
   ],
 };

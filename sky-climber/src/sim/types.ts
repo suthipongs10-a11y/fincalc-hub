@@ -7,7 +7,7 @@
  */
 
 export type EnemyKind = 'walker' | 'hopper' | 'flyer';
-export type ItemKind = 'mushroom' | 'chili' | 'feather' | 'orb' | 'heart' | 'fruit';
+export type ItemKind = 'mushroom' | 'chili' | 'feather' | 'orb' | 'heart' | 'fruit' | 'magnet';
 export type PlayerSize = 'small' | 'big';
 export type PlayerPower = 'none' | 'chili' | 'feather';
 export type GameMode = 'infinity' | 'stage' | 'daily';
@@ -27,6 +27,17 @@ export interface Platform {
   /** Half-width of the patrol range in px; 0 for a static platform. */
   range: number;
   hasSpring: boolean;
+  /**
+   * Seconds this platform survives once stood on, or -1 for a solid one.
+   * Counts down only while the player is on it, then the platform is removed.
+   */
+  crumble: number;
+  /** True once the countdown has started, so the renderer can shake it. */
+  crumbling: boolean;
+  /** True while the platform has fallen away and cannot be landed on. */
+  gone: boolean;
+  /** Seconds until a fallen platform reforms. */
+  respawn: number;
   /** Index into the biome table, so the renderer can colour it correctly. */
   biome: number;
 }
@@ -117,6 +128,8 @@ export interface Player {
   fireCooldown: number;
   /** True while the player holds the screen mid-air with the feather. */
   gliding: boolean;
+  /** Seconds of coin-magnet left. */
+  magnet: number;
 }
 
 export interface RunStats {
@@ -153,6 +166,8 @@ export type SimEvent =
   | { t: 'land' }
   | { t: 'wall' }
   | { t: 'stomp'; combo: number }
+  | { t: 'perfect'; streak: number }
+  | { t: 'crumble' }
   | { t: 'spring' }
   | { t: 'hurt' }
   | { t: 'heartLost' }

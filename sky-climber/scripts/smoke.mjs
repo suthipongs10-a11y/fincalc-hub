@@ -46,15 +46,38 @@ const at = (lx, ly) => ({ x: ox + lx * scale, y: oy + ly * scale });
 
 await expectScene('Title', 'on boot');
 
-// Title -> Infinity
-let p = at(180, 232);
-await page.mouse.click(p.x, p.y);
-await page.waitForTimeout(1200);
+/**
+ * Find a button by its label rather than by coordinates: the menu gets laid out
+ * again every time the design changes, and a smoke test that breaks on every
+ * layout tweak stops being run.
+ */
+const tapLabel = async (label) => {
+  const pos = await page.evaluate((want) => {
+    const scene = window.game.scene.getScenes(true)[0];
+    for (const obj of scene.children.list) {
+      if (!obj.list) continue;
+      const text = obj.list.find((c) => c.type === 'Text' && c.text === want);
+      if (text) return { x: obj.x, y: obj.y };
+    }
+    return null;
+  }, label);
+  if (!pos) {
+    errors.push(`button "${label}" not found on screen`);
+    return false;
+  }
+  const p = at(pos.x, pos.y);
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(1200);
+  return true;
+};
+
+// Title -> Infinity. The label comes from the Thai table, which is the default.
+await tapLabel('โหมดไม่สิ้นสุด');
 await expectScene('Game', 'after tapping Infinity');
 await page.screenshot({ path: `${SHOTS}/2-game.png` });
 
 // Hold to charge (shows the trajectory preview), then release to jump.
-p = at(260, 384);
+let p = at(260, 384);
 await page.mouse.move(p.x, p.y);
 await page.mouse.down();
 await page.waitForTimeout(420);

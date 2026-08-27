@@ -22,6 +22,8 @@ export interface SaveData {
     invitedBy: string | null;
   };
   coins: number;
+  /** Premium currency. Only ever granted by a purchase or a season reward. */
+  gems: number;
   /** Consumables bought outside a run. Hearts top a run up to the 3-heart cap. */
   inventory: { hearts: number };
   best: {
@@ -56,8 +58,19 @@ export interface SaveData {
     monthlyClaimed: boolean;
   };
   missions: MissionsBlock;
+  /** Season pass progress for the running season only. */
+  pass: {
+    season: string;
+    xp: number;
+    claimedFree: number[];
+    claimedPremium: number[];
+  };
   /** Purchases that outlive a run. `noAds` suppresses interstitials for good. */
-  entitlements: { noAds: boolean };
+  entitlements: { noAds: boolean; starterPack: boolean; seasonPremium: string };
+  /** Product ids already owned, so a restore can be reconciled. */
+  purchases: string[];
+  /** Invite codes of friends, for the friends-only ranking board. */
+  friends: string[];
   settings: {
     sfx: boolean;
     bgm: boolean;
@@ -97,6 +110,7 @@ export function defaultSave(): SaveData {
     version: SAVE_VERSION,
     profile: { id, name: '', country: 'TH', inviteCode: inviteCodeFrom(id), invitedBy: null },
     coins: 0,
+    gems: 0,
     inventory: { hearts: 0 },
     best: { infinity: 0, daily: { date: '', m: 0 } },
     stages: {},
@@ -110,7 +124,10 @@ export function defaultSave(): SaveData {
       monthKey: bangkokDayKey().slice(0, 6), monthDays: [], monthlyClaimed: false,
     },
     missions: { day: '', daily: [], week: '', weekly: null },
-    entitlements: { noAds: false },
+    pass: { season: '', xp: 0, claimedFree: [], claimedPremium: [] },
+    entitlements: { noAds: false, starterPack: false, seasonPremium: '' },
+    purchases: [],
+    friends: [],
     settings: { sfx: true, bgm: true, haptics: true, lang: 'th' },
     flags: { tutorialDone: false, interstitialCounter: 0, runsFinished: 0 },
   };
@@ -140,7 +157,10 @@ function migrate(raw: unknown): SaveData {
     stats: { ...base.stats, ...(r.stats ?? {}) },
     rewards: { ...base.rewards, ...(r.rewards ?? {}) },
     missions: { ...base.missions, ...(r.missions ?? {}) },
+    pass: { ...base.pass, ...(r.pass ?? {}) },
     entitlements: { ...base.entitlements, ...(r.entitlements ?? {}) },
+    purchases: Array.isArray(r.purchases) ? r.purchases : [],
+    friends: Array.isArray(r.friends) ? r.friends : [],
     settings: { ...base.settings, ...(r.settings ?? {}) },
     flags: { ...base.flags, ...(r.flags ?? {}) },
   };

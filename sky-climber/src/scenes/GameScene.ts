@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { T } from '@/config/tuning';
+import { BIOMES } from '@/config/biomes';
 import { t } from '@/i18n';
 import { World } from '@/sim/world';
 import type { RunConfig, SimEvent } from '@/sim/types';
@@ -78,7 +79,10 @@ export class GameScene extends Phaser.Scene {
       this.spark(e);
       if (e.t === 'gameover' || e.t === 'goal') this.finish();
       if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
-      if (e.t === 'biome') music.play(e.index);
+      if (e.t === 'biome') {
+        music.play(e.index);
+        this.hud.announceBiome(this, t(BIOMES[e.index].nameKey));
+      }
     }
 
     this.view.draw(this.world, this.time.now);
@@ -93,6 +97,13 @@ export class GameScene extends Phaser.Scene {
     switch (e.t) {
       case 'land':
         this.fx.emit('land', p.x, p.y - p.h / 2, accent);
+        break;
+      case 'perfect':
+        this.fx.emit('power', p.x, p.y - p.h / 2, 0x8ef0c8);
+        this.hud.perfect(this, e.streak);
+        break;
+      case 'crumble':
+        this.fx.emit('hurt', p.x, p.y - p.h / 2, 0x8a6a4a);
         break;
       case 'spring':
         this.fx.emit('power', p.x, p.y - p.h / 2, accent);

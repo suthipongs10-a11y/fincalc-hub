@@ -37,7 +37,7 @@
 
 ## สถานะปัจจุบัน
 
-**Phase 3 เสร็จ — เล่นได้จริง มีสไปรต์และเพลงแล้ว** ครอบ M0 + M1 + M3 และ M2/M4 ส่วนใหญ่
+**Phase 3.5 เสร็จ** — เล่นได้จริง มีสไปรต์/เพลง/ร้านค้า/ซีซั่นพาส ครอบ M0–M4 เกือบครบ
 รายละเอียดและคำถามถึงเจ้าของอยู่ใน `STATUS.md`
 
 ## เริ่มเล่น
@@ -55,7 +55,7 @@ npm run dev          # เปิด http://localhost:5173
 
 ```bash
 npm run dev          # เว็บ dev server
-npm test             # vitest (107 tests)
+npm test             # vitest (114 tests)
 npm run bot -- --runs 1000   # bot จำลองเล่น พิสูจน์ reachability + เส้นบาลานซ์
 npm run build        # Vite -> dist/
 npm run smoke        # ทดสอบบนเบราว์เซอร์จริง (ต้องรัน dev ค้างไว้)

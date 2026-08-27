@@ -10,6 +10,8 @@ import { getLeaderboard } from '@/systems/leaderboard';
 import { loadSave, updateSave } from '@/systems/save';
 import { shareScoreCard } from '@/systems/shareCard';
 import { recordRun } from '@/systems/missions';
+import { addXp, runXp } from '@/systems/pass';
+import { activeEvent } from '@/config/events';
 import { FONT, UI } from '@/ui/theme';
 import { button, panel, text, toast } from '@/ui/widgets';
 import type { GameScene } from '@/scenes/GameScene';
@@ -27,6 +29,8 @@ export class GameOverScene extends Phaser.Scene {
   /** Coins already banked for this run, so a double cannot be taken twice. */
   private doubled = false;
   private coinsText?: Phaser.GameObjects.Text;
+  /** Coins actually banked, after any event multiplier. */
+  private earned = 0;
   private doubleButton?: Phaser.GameObjects.Container;
 
   constructor() {
@@ -65,7 +69,11 @@ export class GameOverScene extends Phaser.Scene {
     } else {
       text(this, cx, 284, `${t('over.best')} ${Math.floor(prevBest)} m`, FONT.small);
     }
-    this.coinsText = text(this, cx, 312, `${t('over.coins')} ◎ ${world.coins}`, FONT.body);
+    const event = activeEvent();
+    const label = event.id === 'none' || cfg.mode !== 'infinity'
+      ? `${t('over.coins')} ◎ ${this.earned}`
+      : `${t('over.coins')} ◎ ${this.earned}  (${t(event.nameKey)})`;
+    this.coinsText = text(this, cx, 312, label, FONT.body);
 
     if (stageId !== undefined) this.drawStars(cx, 342, stageId, cleared, world);
 
@@ -125,8 +133,13 @@ export class GameOverScene extends Phaser.Scene {
     const metres = Math.floor(world.maxMetres);
     const day = bangkokDayKey();
 
+    // Events multiply what the run paid out, but only for Infinity runs.
+    const event = activeEvent();
+    const eventCoins = cfg.mode === 'infinity' ? Math.round(world.coins * event.coinMult) : world.coins;
+    this.earned = eventCoins;
+
     const save = updateSave((s) => {
-      s.coins += world.coins;
+      s.coins += eventCoins;
       s.stats.runs++;
       s.stats.totalM += metres;
       s.stats.stomps += world.stomps;
@@ -157,6 +170,10 @@ export class GameOverScene extends Phaser.Scene {
         };
       }
 
+      // Season XP, scaled by the event, before missions so both see one run.
+      const xpMult = cfg.mode === 'infinity' ? event.xpMult : 1;
+      addXp(s, Math.round(runXp(metres, world.stomps, world.coins) * xpMult));
+
       // Mission progress is folded in here, once, alongside the rest of the run.
       recordRun(s, {
         metres,
@@ -185,7 +202,7 @@ export class GameOverScene extends Phaser.Scene {
     const ok = await showRewarded();
     if (!ok) return;
     this.doubled = true;
-    const bonus = this.data_.world.coins;
+    const bonus = this.earned;
     updateSave((s) => {
       s.coins += bonus;
     });

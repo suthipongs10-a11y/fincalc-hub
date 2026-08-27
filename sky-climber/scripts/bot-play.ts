@@ -71,6 +71,15 @@ function playRun(seed: number, maxSeconds = 180): RunResult {
     const p = world.player;
     if (p.onGround && !plan) {
       const target = nextTarget(world);
+      // A crumbled platform reforms in a couple of seconds. Jumping past it
+      // would mean clearing two gaps at once, which nothing guarantees - so
+      // wait for it, exactly as a player would.
+      if (target?.gone) {
+        world.step(FIXED_DT, { dir: 0, held: false });
+        world.drainEvents();
+        t += FIXED_DT;
+        continue;
+      }
       if (target) {
         plan = solve(world, target);
         if (!plan) {

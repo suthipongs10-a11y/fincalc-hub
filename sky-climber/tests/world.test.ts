@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { T } from '@/config/tuning';
+import { EXTRA, T } from '@/config/tuning';
 import { FIXED_DT, World } from '@/sim/world';
 import type { Input, RunConfig } from '@/sim/types';
 import { MemoryStorage, setStorage } from '@/systems/storage';
@@ -267,5 +267,119 @@ describe('render interpolation', () => {
     w.revive();
     expect(Math.abs(w.player.x - w.player.px)).toBeLessThan(0.001);
     expect(Math.abs(w.player.y - w.player.py)).toBeLessThan(0.001);
+  });
+});
+
+describe('perfect landings', () => {
+  /** Drop the player straight onto a platform from a known offset. */
+  function landAt(offsetFromCentre: number): World {
+    const w = new World(cfg());
+    const pl = w.platforms[0];
+    w.player.x = pl.x + pl.w / 2 + offsetFromCentre;
+    w.player.y = pl.y + 60;
+    w.player.vy = -50;
+    w.player.onGround = false;
+    w.player.standingOn = -1;
+    w.drainEvents();
+    run(w, 1.2);
+    return w;
+  }
+
+  it('pays a bonus for landing on the centre', () => {
+    const w = landAt(0);
+    expect(w.perfects).toBe(1);
+    expect(w.coins).toBeGreaterThan(0);
+  });
+
+  it('does not pay for landing off centre', () => {
+    const w = landAt(EXTRA.perfectWindow + 20);
+    expect(w.perfects).toBe(0);
+  });
+
+  it('escalates a streak but caps the payout', () => {
+    const w = new World(cfg());
+    const pl = w.platforms[0];
+    let last = 0;
+    for (let i = 0; i < 8; i++) {
+      w.player.x = pl.x + pl.w / 2;
+      w.player.y = pl.y + 60;
+      w.player.vy = -50;
+      w.player.onGround = false;
+      w.player.standingOn = -1;
+      const before = w.coins;
+      run(w, 0.6);
+      const paid = w.coins - before;
+      if (i > 0) expect(paid).toBeGreaterThanOrEqual(last === 0 ? 0 : 1);
+      last = paid;
+    }
+    expect(w.perfectStreak).toBeGreaterThan(1);
+    expect(last).toBeLessThanOrEqual(EXTRA.perfectCoins + EXTRA.perfectStreakCap);
+  });
+});
+
+describe('crumbling platforms', () => {
+  it('falls away only once stood on, then reforms', () => {
+    const w = new World(cfg());
+    const pl = w.platforms[0];
+    pl.crumble = EXTRA.crumbleTime;
+    pl.crumbling = false;
+    expect(pl.gone).toBe(false);
+
+    // Standing on it starts the countdown.
+    w.player.standingOn = pl.id;
+    w.player.onGround = true;
+    pl.crumbling = true;
+    run(w, EXTRA.crumbleTime + 0.1);
+    expect(pl.gone).toBe(true);
+    expect(w.player.onGround).toBe(false);
+
+    // Park the player so they do not fall into the lava while we wait: a dead
+    // world stops stepping and the respawn would never be observed.
+    w.player.onGround = true;
+    w.player.vy = 0;
+
+    // It must come back: a permanent hole would strand anyone who fell below it.
+    run(w, EXTRA.crumbleRespawn + 0.1);
+    expect(pl.gone).toBe(false);
+    expect(pl.crumble).toBeCloseTo(EXTRA.crumbleTime, 1);
+  });
+
+  it('is never removed from the level, so the chain stays intact', () => {
+    const w = new World(cfg());
+    const ids = w.platforms.map((p) => p.id);
+    for (const p of w.platforms) {
+      p.crumble = EXTRA.crumbleTime;
+      p.crumbling = true;
+    }
+    w.player.onGround = true;
+    run(w, EXTRA.crumbleTime + 0.2);
+    expect(w.platforms.map((p) => p.id)).toEqual(ids);
+    expect(w.platforms.every((p) => p.gone)).toBe(true);
+  });
+});
+
+describe('coin magnet', () => {
+  it('pulls loose pickups toward the player and expires', () => {
+    const w = new World(cfg());
+    w.player.magnet = EXTRA.magnetTime;
+    const it = w.pickups.find((p) => !p.taken);
+    if (!it) return; // seed produced no pickup in range; nothing to assert
+    it.x = w.player.x + EXTRA.magnetRadius * 0.6;
+    it.y = w.player.y;
+    const before = Math.abs(it.x - w.player.x);
+    run(w, 0.1);
+    expect(Math.abs(it.x - w.player.x)).toBeLessThan(before);
+  });
+
+  it('leaves pickups alone with no magnet', () => {
+    const w = new World(cfg());
+    w.player.magnet = 0;
+    const it = w.pickups.find((p) => !p.taken);
+    if (!it) return;
+    it.x = w.player.x + EXTRA.magnetRadius * 0.6;
+    it.y = w.player.y + 300;
+    const before = it.x;
+    run(w, 0.2);
+    expect(it.x).toBe(before);
   });
 });

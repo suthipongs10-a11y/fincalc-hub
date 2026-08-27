@@ -1,4 +1,4 @@
-import { T } from '@/config/tuning';
+import { EXTRA, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import { ITEMS } from '@/config/items';
 import { difficulty, lerp, maxOffsetFor, minReachDX, clamp, maxRise } from '@/sim/physics';
@@ -83,6 +83,10 @@ export class LevelGen {
       homeX: T.W / 2,
       range: 0,
       hasSpring: false,
+      crumble: -1,
+      crumbling: false,
+      gone: false,
+      respawn: 0,
       biome: 0,
     });
   }
@@ -183,6 +187,15 @@ export class LevelGen {
       homeX: cx,
       range: moving ? range : 0,
       hasSpring: !isSafe && this.rng.chance(T.SPAWN.spring),
+      // A crumbling platform is a "keep moving" prompt, so it ramps in with
+      // difficulty and never carries a spring (which would strand the player).
+      crumble:
+        !isSafe && !moving && this.rng.chance(EXTRA.crumbleChance * diff)
+          ? EXTRA.crumbleTime
+          : -1,
+      crumbling: false,
+      gone: false,
+      respawn: 0,
       biome,
     };
     this.platforms.push(platform);

@@ -16,6 +16,7 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
   orb: { id: 'orb', nameKey: 'item.orb', color: 0xffd60a, weight: 10 },
   heart: { id: 'heart', nameKey: 'item.heart', color: 0xff4d6d, weight: 10 },
   fruit: { id: 'fruit', nameKey: 'item.fruit', color: 0xffb703, weight: 0 },
+  magnet: { id: 'magnet', nameKey: 'item.magnet', color: 0xef476f, weight: 15 },
 };
 
 /**
@@ -32,20 +33,23 @@ export function boxTable(
   if (size === 'small') return [{ item: 'mushroom', weight: 100 }];
   if (power === 'none') {
     return [
-      { item: 'chili', weight: 50 },
-      { item: 'feather', weight: 50 },
+      { item: 'chili', weight: 40 },
+      { item: 'feather', weight: 40 },
+      { item: 'magnet', weight: 20 },
     ];
   }
   if (hearts < maxHearts) {
     return [
-      { item: 'heart', weight: 40 },
+      { item: 'heart', weight: 35 },
       { item: 'orb', weight: 20 },
-      { item: 'fruit', weight: 40 },
+      { item: 'magnet', weight: 15 },
+      { item: 'fruit', weight: 30 },
     ];
   }
   return [
-    { item: 'orb', weight: 30 },
-    { item: 'fruit', weight: 70 },
+    { item: 'orb', weight: 25 },
+    { item: 'magnet', weight: 20 },
+    { item: 'fruit', weight: 55 },
   ];
 }
 

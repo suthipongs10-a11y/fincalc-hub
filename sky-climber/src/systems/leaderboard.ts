@@ -10,7 +10,7 @@ import { getStorage } from '@/systems/storage';
  * adds `SupabaseLeaderboard` implementing the same interface; no screen changes.
  */
 
-export type Board = 'allTime' | 'weekly' | 'daily' | 'country';
+export type Board = 'allTime' | 'weekly' | 'daily' | 'country' | 'friends';
 
 export interface RankEntry {
   playerId: string;
@@ -134,6 +134,15 @@ export class LocalLeaderboard implements LeaderboardProvider {
     });
     this.write(rows.sort((a, b) => b.metres - a.metres));
   }
+}
+
+/**
+ * Filter a page of rows down to the player and their friends. Done here rather
+ * than in each provider because friendship is local until Phase 5 gives it a
+ * server, and both providers should behave identically.
+ */
+export function friendsOnly(rows: RankEntry[], selfId: string, isFriend: (id: string) => boolean): RankEntry[] {
+  return rows.filter((r) => r.playerId === selfId || isFriend(r.playerId));
 }
 
 let provider: LeaderboardProvider = new LocalLeaderboard();

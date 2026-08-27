@@ -1,6 +1,7 @@
 import { T } from '@/config/tuning';
 import { stageById } from '@/config/stages';
 import { dailySeed } from '@/sim/rng';
+import { activeEvent } from '@/config/events';
 import type { RunConfig } from '@/sim/types';
 import { loadSave, updateSave } from '@/systems/save';
 
@@ -26,12 +27,14 @@ function withBankedHearts(cfg: RunConfig): RunConfig {
 }
 
 export function infinityRun(): RunConfig {
+  // Events only ever modify Infinity: stage times and the daily seed have to
+  // stay comparable between players and across days.
   return withBankedHearts({
     mode: 'infinity',
     seed: (Math.random() * 0x7fffffff) | 0,
     hearts: MAX_HEARTS,
     diffOffsetM: 0,
-    lavaMult: 1,
+    lavaMult: activeEvent().lavaMult,
   });
 }
 

@@ -41,8 +41,8 @@ export const CREATURES: Record<string, CreatureSpec> = {
   bee: { w: 16, h: 16, body: 0xe8b23a, shape: 'round', wings: 'bee', eyes: 'angry', stripes: 3 },
 
   // Above the clouds
-  snail: { w: 16, h: 16, body: 0x8a7fb5, shape: 'blob', shell: 0x5a4d8c, eyes: 'friendly', ears: 'antenna' },
-  cloudlet: { w: 16, h: 16, body: 0xc9d6f0, belly: 0xffffff, shape: 'blob', eyes: 'angry', legs: 2 },
+  snail: { w: 16, h: 16, body: 0x6f639e, shape: 'blob', shell: 0x453a75, eyes: 'friendly', ears: 'antenna' },
+  cloudlet: { w: 16, h: 16, body: 0x8d9bc4, belly: 0xd8e2f5, shape: 'blob', eyes: 'angry', legs: 2 },
   kite: { w: 16, h: 16, body: 0xd94f6a, shape: 'diamond', wings: 'kite', eyes: 'glow' },
 
   // Outer space

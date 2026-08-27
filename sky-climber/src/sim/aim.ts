@@ -143,6 +143,7 @@ export function traceJump(
     // plane is within that band can possibly be crossed this step.
     const band = Math.abs(vy) * dt + halfH + 12;
     for (const p of platforms) {
+      if (p.gone) continue;
       if (Math.abs(p.y - y) > band) continue;
       const live = movingById.get(p.id);
       const lx = live ? live.x : p.x;
