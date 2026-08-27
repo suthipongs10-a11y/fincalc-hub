@@ -42,6 +42,36 @@ const SKY_Z = -1400;
 /** Height of the repeating backdrop band, in world px. */
 const RIDGE_SPAN = 1500;
 
+/**
+ * The depth every gameplay-relevant thing is drawn at.
+ *
+ * Not a style choice — a correctness one. The camera is placed so that at z=0
+ * the projection is exactly 1:1: a point 300 world units above the camera's eye
+ * lands 300 logical pixels above the middle of the screen, measured. Move
+ * something toward the camera and perspective pushes it further from the screen
+ * centre, so a marker at z=26 is drawn up to 10px HIGHER than the player will
+ * ever be drawn at the same world height.
+ *
+ * That is what made the trajectory guide lie: the arc was drawn at z=26 while
+ * the player flew at z=0, so every jump appeared to fall short of its own
+ * guide, and appeared to fall further short the higher it went. Anything the
+ * player is meant to compare against their own position — the guide, the charge
+ * ring, the magnet reach — belongs on this plane and nowhere else.
+ */
+const PLAY_PLANE = 0;
+
+/**
+ * Where a slab's body sits relative to the play plane.
+ *
+ * Platforms are pushed BACK so their front face — the lit lip the player reads
+ * as "the thing I land on" — lands exactly on the play plane, with the body
+ * receding behind it. Centring the slab on the plane instead puts that lip
+ * `SLAB_D/2` nearer the camera, where perspective draws it up to 18px higher
+ * than the height the player will actually reach. Aiming at a lip drawn above
+ * its own landing height is indistinguishable from a jump that falls short.
+ */
+const SLAB_BACK = -SLAB_D / 2;
+
 interface Particle {
   x: number;
   y: number;
@@ -188,8 +218,11 @@ export class Renderer3D implements Renderer {
       m.scale.setScalar(11);
       return m;
     });
-    this.dots = new Pool(this.world3, () => new THREE.Mesh(SPHERE, mat(0xfff3b0, { emissive: 0x776600 })));
-    this.ringDots = new Pool(this.world3, () => new THREE.Mesh(SPHERE, mat(0x8ef0c8, { emissive: 0x2a6650 })));
+    // Guides sit ON the play plane and draw over whatever is in front of them.
+    // Depth is turned off rather than the mesh being nudged toward the camera:
+    // see PLAY_PLANE below for why a nudge is not a free way to win a z-fight.
+    this.dots = new Pool(this.world3, () => this.overlayDot(0xfff3b0, 0x776600, 10));
+    this.ringDots = new Pool(this.world3, () => this.overlayDot(0x8ef0c8, 0x2a6650, 11));
     this.motes = new Pool(this.world3, () => new THREE.Mesh(SPHERE, mat(0xe8fbff, { emissive: 0x64dfdf })));
     this.gusts = new Pool(this.world3, () => {
       const m = new THREE.Mesh(BOX, mat(0x9bb1ff));
@@ -267,6 +300,21 @@ export class Renderer3D implements Renderer {
 
     this.stage.camera.add(this.flashPlane, this.dangerPlane);
     s.add(this.stage.camera);
+  }
+
+  /**
+   * A marker that draws on the play plane, over anything in front of it.
+   *
+   * Guides have to be BOTH on the play plane and visible over the platforms
+   * they cross, and those two pull in opposite directions: the obvious way to
+   * win the z-fight is to move the marker toward the camera, which is exactly
+   * the bug this replaces. Turning depth testing off buys the same visibility
+   * for free and leaves the geometry where the maths says it belongs.
+   */
+  private overlayDot(color: number, emissive: number, order: number): THREE.Mesh {
+    const m = new THREE.Mesh(SPHERE, mat(color, { emissive }));
+    m.renderOrder = order;
+    return m;
   }
 
   private overlay(color: number, opacity: number): THREE.Mesh {
@@ -419,6 +467,8 @@ export class Renderer3D implements Renderer {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
     }
+    for (const m of this.guideMats.values()) m.dispose();
+    this.guideMats.clear();
     disposeMaterials();
     this.stage.destroy();
   }
@@ -488,7 +538,7 @@ export class Renderer3D implements Renderer {
         // platform that simply vanished would look like a hole in the level.
         const g = this.ghosts.claim();
         g.scale.set(p.w, SLAB_H, SLAB_D);
-        g.position.set(x - T.W / 2, p.y - SLAB_H / 2, 0);
+        g.position.set(x - T.W / 2, p.y - SLAB_H / 2, SLAB_BACK);
         (g.material as THREE.LineBasicMaterial).color.setHex(pal.top);
         continue;
       }
@@ -501,12 +551,12 @@ export class Renderer3D implements Renderer {
         // and standing on it is exactly what the lava punishes.
         paintPlatform(mesh, 0x2b1410, 0x54302a);
         mesh.scale.set(p.w, SLAB_H, SLAB_D);
-        mesh.position.set(x - T.W / 2 + this.wobble(t), p.y - SLAB_H / 2, 0);
+        mesh.position.set(x - T.W / 2 + this.wobble(t), p.y - SLAB_H / 2, SLAB_BACK);
         mesh.rotation.z = 0;
         for (let i = 0; i < 9; i++) {
           const e = this.embers.claim();
           e.scale.set(2.6, 9, 2.6);
-          e.position.set(-170 + i * 42 + Math.sin(t * 0.6 + i) * 8, p.y - 5, SLAB_D / 2 + 1);
+          e.position.set(-170 + i * 42 + Math.sin(t * 0.6 + i) * 8, p.y - 5, PLAY_PLANE + 2);
           (e.material as THREE.MeshLambertMaterial).opacity = 1;
         }
         continue;
@@ -533,14 +583,14 @@ export class Renderer3D implements Renderer {
 
       paintPlatform(mesh, topC, sideC);
       mesh.scale.set(p.w, SLAB_H, SLAB_D);
-      mesh.position.set(x - T.W / 2 + shift, p.y - SLAB_H / 2, 0);
+      mesh.position.set(x - T.W / 2 + shift, p.y - SLAB_H / 2, SLAB_BACK);
       mesh.rotation.z = p.crumbling ? Math.sin(t * 33) * 0.02 : 0;
 
       if (p.hasSpring) {
         const s = this.springs.claim();
         const squashed = p0.standingOn === p.id && p0.onGround;
         setSpring(s, squashed ? 1 : 0);
-        s.position.set(x - T.W / 2 + shift, p.y, 0);
+        s.position.set(x - T.W / 2 + shift, p.y, PLAY_PLANE);
       }
     }
 
@@ -703,7 +753,7 @@ export class Renderer3D implements Renderer {
         // A near-flat orbit in the plane the camera faces, so all of them stay
         // countable; a steeply tilted ring hides half the charges behind the
         // character and the shield's strength stops being readable.
-        m.position.set(px + Math.cos(a) * r, py + Math.sin(a) * r, 12 + Math.cos(a) * r * 0.3);
+        m.position.set(px + Math.cos(a) * r, py + Math.sin(a) * r, Math.cos(a) * r * 0.3);
       }
     }
     // Slow: a countdown arc built from the same motes, so time left is visible
@@ -716,14 +766,14 @@ export class Renderer3D implements Renderer {
         const m = this.motes.claim();
         m.material = mat(0x8ecae6, { emissive: 0x2a5a75 });
         m.scale.setScalar(5.5);
-        m.position.set(px + Math.cos(a) * 30, py + Math.sin(a) * 30, 18);
+        m.position.set(px + Math.cos(a) * 30, py + Math.sin(a) * 30, PLAY_PLANE);
       }
     }
     this.motes.end();
 
     this.magnetRing.visible = p.magnet > 0;
     if (p.magnet > 0) {
-      this.magnetRing.position.set(px, py, 6);
+      this.magnetRing.position.set(px, py, PLAY_PLANE);
       (this.magnetRing.material as THREE.MeshBasicMaterial).opacity = 0.22 + Math.sin(t * 5) * 0.1;
     }
 
@@ -734,10 +784,10 @@ export class Renderer3D implements Renderer {
     this.playerShadow.visible = !!standing;
     if (standing) {
       this.playerShadow.scale.set(p.w + 10, p.w + 6, 1);
-      this.playerShadow.position.set(px, standing.y + 0.6, 6);
+      this.playerShadow.position.set(px, standing.y + 0.6, PLAY_PLANE);
     }
 
-    this.drawChargeRing(world, px, py, t);
+    this.drawChargeRing(world, px, py);
   }
 
   /**
@@ -747,7 +797,7 @@ export class Renderer3D implements Renderer {
    * meter has to be there too — and it has to show DIRECTION, because the meter
    * runs back down and a player who misses that overshoots every jump.
    */
-  private drawChargeRing(world: World, px: number, py: number, t: number): void {
+  private drawChargeRing(world: World, px: number, py: number): void {
     this.ringDots.begin();
     const p = world.player;
     if (p.charging && p.charge > 0.02) {
@@ -763,11 +813,11 @@ export class Renderer3D implements Renderer {
         // so reusing the 2D angle put the meter's zero at the bottom.
         const a = Math.PI / 2 - (i / total) * Math.PI * 2;
         const d = this.ringDots.claim();
-        d.material = mat(colour, { emissive: shade(colour, 0.4) });
+        d.material = this.guideMat(colour);
         // The head of the arc is bigger, which is what makes the direction of
         // travel readable rather than just the amount.
         d.scale.setScalar(i === lit - 1 ? 8 : 4.4);
-        d.position.set(px + Math.cos(a) * r, py + Math.sin(a) * r, 24 + Math.sin(t) * 0);
+        d.position.set(px + Math.cos(a) * r, py + Math.sin(a) * r, PLAY_PLANE);
       }
     }
     this.ringDots.end();
@@ -777,7 +827,11 @@ export class Renderer3D implements Renderer {
     const y = world.lavaY + Math.sin(t * 2) * 2;
     // Top of the mass sits exactly on the lava line; the rest hangs below.
     this.lava.position.set(0, y - 700, -SLAB_D * 0.1);
-    this.lavaCrust.position.set(0, y + 2, SLAB_D * 3.5);
+    // On the play plane, not out in front: this line IS the height that ends
+    // the run, so it has to be drawn where that height actually projects. The
+    // body still reaches toward the camera, which is what fills the screen
+    // below the line rather than above it.
+    this.lavaCrust.position.set(0, y + 2, PLAY_PLANE);
     this.lavaGlow.position.set(0, y + 40, 140);
 
     // The glow only reaches when the lava is close, so it reads as a warning
@@ -795,7 +849,7 @@ export class Renderer3D implements Renderer {
       b.scale.setScalar(s * (0.4 + phase * 0.9));
       // Kept near the front edge so they break the surface where the camera can
       // actually see it, rather than far back where the grazing angle hides them.
-      b.position.set(-170 + ((i * 83) % 350), y - 8 + phase * 16, 120 + ((i * 29) % 190));
+      b.position.set(-170 + ((i * 83) % 350), y - 8 + phase * 16, 10 + ((i * 29) % 140));
     }
     this.bubbles.end();
 
@@ -861,6 +915,25 @@ export class Renderer3D implements Renderer {
         this.trace, 0, world.seed
       );
       const stop = tr.landedAt >= 0 ? tr.landedAt : tr.count - 1;
+      if (tr.landedAt >= 0) {
+        // Where the jump ends. The arc says the shape, this says the answer —
+        // and it breathes so the eye is pulled to it rather than tracing the
+        // whole line every time.
+        const end = tr.points[tr.landedAt];
+        const pulse = 9 + Math.sin(t * 6) * 1.6;
+        const ring = 14;
+        for (let i = 0; i < ring; i++) {
+          const a = (i / ring) * Math.PI * 2;
+          const d = this.dots.claim();
+          d.material = this.guideMat(locked ? 0xb388ff : pal.trajectory);
+          d.scale.setScalar(4);
+          d.position.set(
+            end.x - T.W / 2 + Math.cos(a) * pulse,
+            end.y + Math.sin(a) * pulse,
+            PLAY_PLANE
+          );
+        }
+      }
       if (stop > 0) {
         const dots = 22;
         const flow = (t * 0.55) % 1;
@@ -875,14 +948,14 @@ export class Renderer3D implements Renderer {
           const a = tr.points[i0];
           const b = tr.points[i1];
           const dot = this.dots.claim();
-          dot.material = mat(colour, { emissive: shade(colour, 0.4) });
+          dot.material = this.guideMat(colour);
           // Dots shrink along the arc so the near end reads as "here" and the
           // far end as "there", which is the depth cue the 2D guide never had.
           dot.scale.setScalar(6 * (1 - f * 0.55));
           dot.position.set(
             a.x + (b.x - a.x) * frac - T.W / 2,
             a.y + (b.y - a.y) * frac,
-            26
+            PLAY_PLANE
           );
         }
       }
@@ -937,6 +1010,30 @@ export class Renderer3D implements Renderer {
     // Bounce colour, not black: a platform seen from below is still lit by the
     // world, and pitch-black undersides made the level look like holes.
     this.ambient.groundColor.setHex(mix(pal.fog, 0xffffff, 0.25));
+  }
+
+  /**
+   * Guide colour, always depth-free so the arc reads over the level.
+   *
+   * Its own cache, not the shared one: `mat` hands out a single material per
+   * colour, so switching depth testing off there would silently do it for every
+   * other mesh that happens to want the same colour.
+   */
+  private guideMats = new Map<number, THREE.MeshLambertMaterial>();
+
+  private guideMat(colour: number): THREE.MeshLambertMaterial {
+    let m = this.guideMats.get(colour);
+    if (!m) {
+      m = new THREE.MeshLambertMaterial({
+        color: colour,
+        emissive: shade(colour, 0.4),
+        flatShading: true,
+        depthTest: false,
+        fog: false,
+      });
+      this.guideMats.set(colour, m);
+    }
+    return m;
   }
 
   /** Interpolate a value between the previous tick and this one. */
