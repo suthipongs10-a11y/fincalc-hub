@@ -19,7 +19,10 @@ export interface TracePoint {
 }
 
 export interface TraceResult {
+  /** May be longer than the traced path; only the first `count` are valid. */
   points: TracePoint[];
+  /** Number of valid entries in `points`. */
+  count: number;
   /** Platform id the jump lands on, or -1 if it lands on nothing in range. */
   landedOn: number;
   /** Index into `points` where the landing happens, or -1. */
@@ -27,6 +30,28 @@ export interface TraceResult {
   /** Number of wall bounces before landing. */
   bounces: number;
 }
+
+/** Create a result whose buffers can be handed back to `traceJump` each frame. */
+export function createTrace(): TraceResult {
+  return { points: [], count: 0, landedOn: -1, landedAt: -1, bounces: 0 };
+}
+
+/**
+ * Scratch for the drifting-platform copies. Reused across calls because the
+ * preview traces a fresh path every frame while the player is charging, and
+ * allocating a fresh list plus a Map sixty times a second is exactly the kind
+ * of garbage that shows up as a hitch mid-charge.
+ */
+interface MovingCopy {
+  id: number;
+  x: number;
+  w: number;
+  vx: number;
+  homeX: number;
+  range: number;
+}
+const movingScratch: MovingCopy[] = [];
+const movingById = new Map<number, MovingCopy>();
 
 /**
  * Trace a jump through the live platform set.
@@ -41,14 +66,41 @@ export function traceJump(
   halfH: number,
   platforms: readonly Platform[],
   steps: number,
-  dt: number
+  dt: number,
+  out: TraceResult = createTrace()
 ): TraceResult {
-  const points: TracePoint[] = [];
+  const points = out.points;
+  let count = 0;
+  const push = (x: number, y: number) => {
+    const p = points[count];
+    if (p) {
+      p.x = x;
+      p.y = y;
+    } else {
+      points[count] = { x, y };
+    }
+    count++;
+  };
+
   // Local copies so we can drift moving platforms without mutating the world.
-  const moving = platforms
-    .filter((p) => p.vx !== 0)
-    .map((p) => ({ id: p.id, x: p.x, w: p.w, y: p.y, vx: p.vx, homeX: p.homeX, range: p.range }));
-  const movingById = new Map(moving.map((m) => [m.id, m]));
+  let movingCount = 0;
+  movingById.clear();
+  for (const p of platforms) {
+    if (p.vx === 0) continue;
+    let m = movingScratch[movingCount];
+    if (!m) {
+      m = { id: 0, x: 0, w: 0, vx: 0, homeX: 0, range: 0 };
+      movingScratch[movingCount] = m;
+    }
+    m.id = p.id;
+    m.x = p.x;
+    m.w = p.w;
+    m.vx = p.vx;
+    m.homeX = p.homeX;
+    m.range = p.range;
+    movingById.set(m.id, m);
+    movingCount++;
+  }
 
   let x = px;
   let y = py;
@@ -57,7 +109,8 @@ export function traceJump(
   let bounces = 0;
 
   for (let i = 0; i < steps; i++) {
-    for (const m of moving) {
+    for (let mi = 0; mi < movingCount; mi++) {
+      const m = movingScratch[mi];
       m.x += m.vx * dt;
       const lo = Math.max(0, m.homeX - m.range) - m.w / 2;
       const hi = Math.min(T.W, m.homeX + m.range) - m.w / 2;
@@ -83,7 +136,7 @@ export function traceJump(
       vx = -vx * T.WALL_BOUNCE;
       bounces++;
     }
-    points.push({ x, y });
+    push(x, y);
 
     if (vy >= 0) continue; // only a descending crossing can land
     // A step moves at most |vy|*dt (~8px), so only platforms whose landing
@@ -98,8 +151,16 @@ export function traceJump(
       const plane = p.y + 4 + halfH;
       if (prevY < plane || y >= plane) continue;
       if (x < lx - 2 || x > lx + p.w + 2) continue;
-      return { points, landedOn: p.id, landedAt: points.length - 1, bounces };
+      out.count = count;
+      out.landedOn = p.id;
+      out.landedAt = count - 1;
+      out.bounces = bounces;
+      return out;
     }
   }
-  return { points, landedOn: -1, landedAt: -1, bounces };
+  out.count = count;
+  out.landedOn = -1;
+  out.landedAt = -1;
+  out.bounces = bounces;
+  return out;
 }

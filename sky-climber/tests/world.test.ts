@@ -56,10 +56,54 @@ describe('charging and jumping', () => {
     expect(w.player.vy).toBeGreaterThan(T.VY_MIN);
   });
 
-  it('caps the charge at CHARGE_TIME', () => {
+  it('reaches full charge after CHARGE_TIME, then turns around', () => {
     const w = new World(cfg());
-    run(w, 3, HOLD);
-    expect(w.player.charge).toBe(1);
+    run(w, T.CHARGE_TIME, HOLD);
+    expect(w.player.charge).toBeCloseTo(1, 1);
+    // Asserted just past the peak rather than exactly on it: the accumulator
+    // can land a tick either side of the boundary.
+    run(w, T.CHARGE_TIME * 0.1, HOLD);
+    expect(w.player.chargeDir).toBe(-1);
+  });
+
+  it('runs the meter back down instead of pinning at full', () => {
+    // Holding a beat too long must be recoverable: overshooting the power was
+    // the most common way to miss a platform in playtesting.
+    const w = new World(cfg());
+    run(w, T.CHARGE_TIME, HOLD);
+    const peak = w.player.charge;
+    run(w, T.CHARGE_TIME * 0.5, HOLD);
+    expect(w.player.charge).toBeLessThan(peak);
+    expect(w.player.charge).toBeGreaterThan(0.3);
+  });
+
+  it('sweeps back up again after reaching the floor', () => {
+    const w = new World(cfg());
+    run(w, T.CHARGE_TIME * 2, HOLD);
+    expect(w.player.charge).toBeCloseTo(0, 1);
+    run(w, T.CHARGE_TIME * 0.25, HOLD);
+    expect(w.player.chargeDir).toBe(1);
+    expect(w.player.charge).toBeGreaterThan(0.15);
+  });
+
+  it('never leaves the meter outside 0..1 however long it is held', () => {
+    const w = new World(cfg());
+    for (let i = 0; i < 2000; i++) {
+      w.step(FIXED_DT, HOLD);
+      expect(w.player.charge).toBeGreaterThanOrEqual(0);
+      expect(w.player.charge).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('jumps with the power showing when released mid-descent', () => {
+    const w = new World(cfg());
+    run(w, T.CHARGE_TIME * 1.5, HOLD); // past the peak, on the way down
+    const shown = w.player.charge;
+    expect(shown).toBeLessThan(0.7);
+    w.drainEvents();
+    w.step(FIXED_DT, IDLE);
+    const jump = w.drainEvents().find((e) => e.t === 'jump');
+    expect(jump && jump.t === 'jump' ? jump.power : -1).toBeCloseTo(shown, 2);
   });
 
   it('cannot charge in mid-air', () => {
@@ -163,5 +207,65 @@ describe('timestep', () => {
     w.step(30, IDLE); // 30 seconds in one frame
     // The accumulator caps at 0.25s, so at most a quarter second of lava rise.
     expect(w.lavaY - before).toBeLessThan(T.LAVA_BASE * 0.3);
+  });
+});
+
+describe('render interpolation', () => {
+  /**
+   * The simulation is a fixed 120Hz for determinism, but phones are not. A 90Hz
+   * display consumes 1.33 ticks per frame and a 144Hz one 0.83, so drawing the
+   * raw state makes the character travel a double step on some frames and stand
+   * still on others. These assert the interpolated position moves evenly.
+   */
+  const drawn = (w: World) => w.player.py + (w.player.y - w.player.py) * w.alpha;
+
+  function jitterAt(fps: number): number {
+    const w = new World(cfg());
+    const dt = 1 / fps;
+    for (let i = 0; i < Math.round(0.8 * fps); i++) w.step(dt, HOLD);
+    w.step(dt, IDLE);
+    const ys: number[] = [];
+    for (let i = 0; i < 26; i++) {
+      w.step(dt, IDLE);
+      ys.push(drawn(w));
+    }
+    const travel: number[] = [];
+    for (let i = 1; i < ys.length; i++) travel.push(ys[i] - ys[i - 1]);
+    // Under constant gravity every frame should shrink the travel by the same
+    // amount; any spread in that is visible stutter.
+    const slice = travel.slice(2, 16);
+    const accel: number[] = [];
+    for (let i = 1; i < slice.length; i++) accel.push(slice[i] - slice[i - 1]);
+    return Math.max(...accel) - Math.min(...accel);
+  }
+
+  it('keeps motion even at 60 and 120 Hz', () => {
+    expect(jitterAt(60)).toBeLessThan(0.05);
+    expect(jitterAt(120)).toBeLessThan(0.05);
+  });
+
+  it('keeps motion even at 90 and 144 Hz, where ticks do not divide evenly', () => {
+    // Before interpolation these measured over 13px of jitter - a doubled step
+    // on some frames and a frozen frame on others.
+    expect(jitterAt(90)).toBeLessThan(0.2);
+    expect(jitterAt(144)).toBeLessThan(0.2);
+  });
+
+  it('reports alpha inside [0, 1)', () => {
+    const w = new World(cfg());
+    for (let i = 0; i < 200; i++) {
+      w.step(1 / 90, IDLE);
+      expect(w.alpha).toBeGreaterThanOrEqual(0);
+      expect(w.alpha).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('does not smear the player across the screen after a revive', () => {
+    const w = new World(cfg());
+    run(w, 200);
+    expect(w.state).toBe('dead');
+    w.revive();
+    expect(Math.abs(w.player.x - w.player.px)).toBeLessThan(0.001);
+    expect(Math.abs(w.player.y - w.player.py)).toBeLessThan(0.001);
   });
 });

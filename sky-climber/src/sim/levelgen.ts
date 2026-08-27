@@ -76,6 +76,7 @@ export class LevelGen {
     this.platforms.push({
       id: this.nextId++,
       x: T.W / 2 - 90,
+      px: T.W / 2 - 90,
       y: 0,
       w: 180,
       vx: 0,
@@ -175,6 +176,7 @@ export class LevelGen {
     const platform: Platform = {
       id: this.nextId++,
       x: cx - w / 2,
+      px: cx - w / 2,
       y,
       w,
       vx: moving ? this.rng.range(30, 60) * (this.rng.chance(0.5) ? 1 : -1) : 0,
@@ -247,6 +249,8 @@ export class LevelGen {
       kind: def.kind,
       x: p.x + p.w / 2,
       y: p.y + h / 2,
+      px: p.x + p.w / 2,
+      py: p.y + h / 2,
       vx: def.kind === 'walker' ? def.speed * (this.rng.chance(0.5) ? 1 : -1) : 0,
       vy: 0,
       w: 16,
@@ -292,6 +296,8 @@ export class LevelGen {
       kind: 'flyer',
       x,
       y: midY,
+      px: x,
+      py: midY,
       vx: def.speed * side,
       vy: 0,
       w: 16,

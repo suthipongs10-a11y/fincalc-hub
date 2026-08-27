@@ -1,4 +1,4 @@
-import { T } from '@/config/tuning';
+import { CHARGE, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import {
   BOX_FRUIT_COINS,
@@ -10,7 +10,7 @@ import { LevelGen } from '@/sim/levelgen';
 import { Rng } from '@/sim/rng';
 import {
   clamp,
-  clamp01,
+
   lavaSpeed,
   launch,
   overlaps,
@@ -71,6 +71,10 @@ export class World {
   private rng: Rng;
   private events: SimEvent[] = [];
   private acc = 0;
+  /** Camera position at the previous tick, for render interpolation. */
+  prevCamY = -T.H * 0.25;
+  /** Ticks since the last prune; pruning every tick is pure waste. */
+  private sincePrune = 0;
   private nextFireId = 1;
   private prevBest: number;
   private reviveUsed = false;
@@ -83,6 +87,8 @@ export class World {
     this.player = {
       x: T.W / 2,
       y: 8,
+      px: T.W / 2,
+      py: 8,
       vx: 0,
       vy: 0,
       w: 14,
@@ -91,6 +97,7 @@ export class World {
       standingOn: this.gen.platforms[0].id,
       facing: 1,
       charge: 0,
+      chargeDir: 1,
       charging: false,
       size: 'small',
       power: 'none',
@@ -104,6 +111,21 @@ export class World {
     // nothing to correct and the lava speed is honest from frame one.
     this.lavaY = this.player.y - T.H * T.LAVA_RUBBERBAND_GAP;
     this.gen.ensureAbove(T.H * 2);
+  }
+
+  /**
+   * How far the renderer is between the last simulation tick and the next,
+   * in [0, 1).
+   *
+   * The simulation runs at a fixed 120Hz so that runs stay deterministic, but
+   * screens do not. On a 90Hz display a frame consumes 1.33 ticks, so without
+   * interpolation the player visibly travels one step on some frames and two
+   * on others; at 144Hz some frames advance nothing at all. Drawing at
+   * `prev + (cur - prev) * alpha` makes motion even on any refresh rate while
+   * leaving the simulation untouched.
+   */
+  get alpha(): number {
+    return Math.min(1, this.acc / FIXED_DT);
   }
 
   /** Drain the events produced since the last call. */
@@ -151,12 +173,18 @@ export class World {
     // exactly the same breathing room a fresh run does.
     this.lavaY = this.player.y - T.H * T.LAVA_RUBBERBAND_GAP;
     this.combo = 0;
+    // A revive teleports; without resyncing the snapshot the renderer would
+    // interpolate the player across the whole screen for one frame.
+    this.player.px = this.player.x;
+    this.player.py = this.player.y;
+    this.prevCamY = this.camY;
     return true;
   }
 
   // -- main tick ------------------------------------------------------------
 
   private tick(dt: number, input: Input): void {
+    this.snapshot();
     this.seconds += dt;
     this.updateInput(dt, input);
     this.updatePlayer(dt);
@@ -169,6 +197,22 @@ export class World {
     this.updateProgress();
   }
 
+  /** Record where everything was, so the renderer can draw between ticks. */
+  private snapshot(): void {
+    this.player.px = this.player.x;
+    this.player.py = this.player.y;
+    this.prevCamY = this.camY;
+    for (const pl of this.gen.platforms) pl.px = pl.x;
+    for (const e of this.gen.enemies) {
+      e.px = e.x;
+      e.py = e.y;
+    }
+    for (const f of this.fireballs) {
+      f.px = f.x;
+      f.py = f.y;
+    }
+  }
+
   private updateInput(dt: number, input: Input): void {
     const p = this.player;
     if (input.dir !== 0) p.facing = input.dir;
@@ -176,17 +220,33 @@ export class World {
     if (p.onGround) {
       p.gliding = false;
       if (input.held) {
-        p.charging = true;
-        p.charge = clamp01(p.charge + dt / T.CHARGE_TIME);
+        if (!p.charging) {
+          p.charging = true;
+          p.chargeDir = 1;
+        }
+        // The meter runs back down instead of pinning at full, so holding a
+        // beat too long can be corrected rather than committing to a maximum
+        // jump. Without this, overshooting the power is unrecoverable.
+        const rate = p.chargeDir > 0 ? 1 : CHARGE.downRate;
+        p.charge += (p.chargeDir * rate * dt) / T.CHARGE_TIME;
+        if (p.charge >= 1) {
+          p.charge = 1;
+          p.chargeDir = CHARGE.bounce ? -1 : 1;
+        } else if (p.charge <= CHARGE.floor) {
+          p.charge = CHARGE.floor;
+          p.chargeDir = 1;
+        }
       } else if (p.charging) {
         this.doJump(p.charge);
         p.charging = false;
         p.charge = 0;
+        p.chargeDir = 1;
       }
     } else {
       // Mid-air the hold means glide, and only with the feather.
       p.charging = false;
       p.charge = 0;
+      p.chargeDir = 1;
       p.gliding = input.held && p.power === 'feather' && p.vy < 0;
     }
   }
@@ -217,6 +277,8 @@ export class World {
             id: this.nextFireId++,
             x: p.x + p.facing * 10,
             y: p.y,
+            px: p.x + p.facing * 10,
+            py: p.y,
             vx: FIRE_SPEED * p.facing,
             vy: 0,
             bounces: 0,
@@ -560,7 +622,12 @@ export class World {
     if (this.camY < floor) this.camY = floor;
 
     this.gen.ensureAbove(this.camY + T.H * 2);
-    this.gen.prune(this.camY - T.H * 0.6);
+    // Pruning walks four arrays; at 120Hz that is 120 sweeps a second to drop a
+    // handful of entities. A few times a second is plenty.
+    if (++this.sincePrune >= 30) {
+      this.sincePrune = 0;
+      this.gen.prune(this.camY - T.H * 0.6);
+    }
   }
 
   private updateProgress(): void {

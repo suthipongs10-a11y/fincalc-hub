@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { T, T25D } from '@/config/tuning';
 import { BIOMES, biomeIndexAt, type DecorKind } from '@/config/biomes';
-import { traceJump } from '@/sim/aim';
+import { createTrace, traceJump } from '@/sim/aim';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
 import type { Renderer } from '@/render/Renderer';
@@ -42,6 +42,12 @@ export class Renderer25D implements Renderer {
   /** Full-screen flash, used sparingly for power-ups and personal bests. */
   private flash = 0;
   private flashColor = 0xffffff;
+  /** Interpolation factor for the frame being drawn, in [0, 1). */
+  private a = 0;
+  /** Interpolated camera position for the frame being drawn. */
+  private camY = 0;
+  /** Reused across frames: the preview re-traces every frame while charging. */
+  private trace = createTrace();
 
   constructor(
     private scene: Phaser.Scene,
@@ -162,13 +168,24 @@ export class Renderer25D implements Renderer {
     this.flashColor = color;
   }
 
+  /**
+   * Blend a value between its previous and current simulation state. Everything
+   * that moves is drawn through this, which is what keeps motion even on a
+   * display whose refresh rate is not a multiple of the simulation rate.
+   */
+  private ip(prev: number, cur: number): number {
+    return prev + (cur - prev) * this.a;
+  }
+
   draw(world: World, timeMs: number): void {
     const t = timeMs / 1000;
+    this.a = world.alpha;
+    this.camY = this.ip(world.prevCamY, world.camY);
     // Clamped so a dropped frame cannot teleport every particle off screen.
     const dt = Math.min(0.05, this.lastTime ? (timeMs - this.lastTime) / 1000 : 1 / 60);
     this.lastTime = timeMs;
     const pal = this.palette(world.maxMetres);
-    this.drawSky(pal, world.camY, t, BIOMES[biomeIndexAt(world.maxMetres)].decor);
+    this.drawSky(pal, this.camY, t, BIOMES[biomeIndexAt(world.maxMetres)].decor);
     this.drawLava(world, pal, t);
     this.g.clear();
     this.spriteCursor = 0;
@@ -181,8 +198,8 @@ export class Renderer25D implements Renderer {
     for (let i = this.spriteCursor; i < this.sprites.length; i++) this.sprites[i].setVisible(false);
 
     this.fx.clear();
-    this.particles.draw(this.fx, world.camY, dt);
-    this.drawTrajectory(world);
+    this.particles.draw(this.fx, this.camY, dt);
+    this.drawTrajectory(world, t);
     this.drawVignette(world, pal);
     if (this.flash > 0) {
       this.fx.fillStyle(this.flashColor, this.flash);
@@ -243,7 +260,7 @@ export class Renderer25D implements Renderer {
   }
 
   private drawLava(world: World, pal: ReturnType<typeof this.palette>, t: number): void {
-    const s = toScreen(0, world.lavaY, world.camY);
+    const s = toScreen(0, world.lavaY, this.camY);
     if (s.y < -40) return;
     const top = Math.max(-40, s.y);
 
@@ -308,7 +325,7 @@ export class Renderer25D implements Renderer {
 
   private drawPlatforms(world: World, pal: ReturnType<typeof this.palette>): void {
     for (const p of world.platforms) {
-      const s = toScreen(p.x, p.y, world.camY);
+      const s = toScreen(this.ip(p.px, p.x), p.y, this.camY);
       if (s.y < -60 || s.y > T.H + 60) continue;
       const h = 10;
       // Moving platforms read as a different material so they are never a surprise.
@@ -327,7 +344,7 @@ export class Renderer25D implements Renderer {
 
   private drawBoxes(world: World, t: number): void {
     for (const b of world.boxes) {
-      const s = toScreen(b.x, b.y, world.camY);
+      const s = toScreen(b.x, b.y, this.camY);
       if (s.y < -40 || s.y > T.H + 40) continue;
       const bob = b.used ? 0 : Math.sin(t * 2 + b.id) * 2;
       const n = extrude({ x: s.x, y: s.y + bob }, T25D.platformDepth * 0.8);
@@ -338,7 +355,7 @@ export class Renderer25D implements Renderer {
   private drawPickups(world: World, t: number): void {
     for (const it of world.pickups) {
       if (it.taken) continue;
-      const s = toScreen(it.x, it.y, world.camY);
+      const s = toScreen(it.x, it.y, this.camY);
       if (s.y < -30 || s.y > T.H + 30) continue;
       const bob = Math.sin(t * 3 + it.phase) * 4;
       const n = extrude({ x: s.x, y: s.y + bob }, T25D.platformDepth * 0.9);
@@ -354,7 +371,7 @@ export class Renderer25D implements Renderer {
   private drawEnemies(world: World, pal: ReturnType<typeof this.palette>, t: number): void {
     for (const e of world.enemies) {
       if (!e.alive) continue;
-      const s = toScreen(e.x, e.y, world.camY);
+      const s = toScreen(this.ip(e.px, e.x), this.ip(e.py, e.y), this.camY);
       if (s.y < -40 || s.y > T.H + 40) continue;
       const n = extrude({ x: s.x, y: s.y }, T25D.platformDepth * 0.95);
 
@@ -378,7 +395,7 @@ export class Renderer25D implements Renderer {
 
     for (const f of world.fireballs) {
       if (!f.alive) continue;
-      const s = toScreen(f.x, f.y, world.camY);
+      const s = toScreen(this.ip(f.px, f.x), this.ip(f.py, f.y), this.camY);
       this.g.fillStyle(0xffd166, 0.9);
       this.g.fillCircle(s.x, s.y, 6);
       this.g.fillStyle(0xff5714, 1);
@@ -388,7 +405,7 @@ export class Renderer25D implements Renderer {
 
   private drawPlayer(world: World, t: number): void {
     const p = world.player;
-    const s = toScreen(p.x, p.y, world.camY);
+    const s = toScreen(this.ip(p.px, p.x), this.ip(p.py, p.y), this.camY);
     const n = extrude({ x: s.x, y: s.y }, T25D.platformDepth);
 
     // Invincibility flicker; never hide the player entirely or aiming breaks.
@@ -426,39 +443,69 @@ export class Renderer25D implements Renderer {
       const r = 15 + p.charge * 9;
       this.g.lineStyle(3, 0xffffff, 0.25);
       this.g.strokeCircle(n.x, n.y, r);
-      this.g.lineStyle(3, p.charge > 0.95 ? 0xffd60a : 0x8ef0c8, 0.95);
+      // Filling reads green, running back down reads amber, so the player can
+      // see the meter reverse without looking away from the character.
+      const ringColor = p.chargeDir < 0 ? 0xffb703 : p.charge > 0.95 ? 0xffd60a : 0x8ef0c8;
+      this.g.lineStyle(3, ringColor, 0.95);
       this.g.beginPath();
       this.g.arc(n.x, n.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.charge);
       this.g.strokePath();
+      // A tick at the head of the arc marks which way the meter is travelling.
+      const head = -Math.PI / 2 + Math.PI * 2 * p.charge;
+      this.g.fillStyle(ringColor, 1);
+      this.g.fillCircle(n.x + Math.cos(head) * r, n.y + Math.sin(head) * r, 3.4);
     }
   }
 
-  private drawTrajectory(world: World): void {
+  private drawTrajectory(world: World, t: number): void {
     const p = world.player;
     if (!p.charging || p.charge <= 0.02) return;
     const pal = this.palette(world.maxMetres);
     const { vx, vy } = launch(p.charge);
+    // Traced from the interpolated position so the guide sits on the character
+    // rather than a tick behind it, and into a reused buffer so charging does
+    // not allocate every frame.
     const tr = traceJump(
-      p.x, p.y, vx * p.facing, vy, p.w / 2, p.h / 2,
-      world.platforms, 260, 1 / 60
+      this.ip(p.px, p.x), this.ip(p.py, p.y),
+      vx * p.facing, vy, p.w / 2, p.h / 2,
+      world.platforms, 260, 1 / 60,
+      this.trace
     );
-    const stop = tr.landedAt >= 0 ? tr.landedAt : tr.points.length - 1;
-    // 12 evenly spaced dots, fading out along the arc (CLAUDE.md §1: signature).
-    const dots = 12;
-    for (let i = 1; i <= dots; i++) {
-      const idx = Math.floor((stop * i) / dots);
-      const pt = tr.points[idx];
-      if (!pt) break;
-      const s = toScreen(pt.x, pt.y, world.camY);
-      const a = 0.85 - (i / dots) * 0.6;
-      this.fx.fillStyle(pal.trajectory, a);
-      this.fx.fillCircle(s.x, s.y, 3.2 - (i / dots) * 1.2);
+    const stop = tr.landedAt >= 0 ? tr.landedAt : tr.count - 1;
+    if (stop <= 0) return;
+
+    // Dots travel along the arc toward the landing point, which reads as
+    // direction rather than a static dotted line (CLAUDE.md §1: signature).
+    // Dense enough to read as a line rather than scattered specks, and slow
+    // enough that the drift reads as direction instead of flicker.
+    const dots = 22;
+    const flow = (t * 0.55) % 1;
+    for (let i = 0; i < dots; i++) {
+      const f = (i + flow) / dots;
+      if (f <= 0 || f > 1) continue;
+      // Sample between samples so the dots slide smoothly instead of snapping.
+      const pos = stop * f;
+      const i0 = Math.min(stop, Math.floor(pos));
+      const i1 = Math.min(stop, i0 + 1);
+      const frac = pos - i0;
+      const a0 = tr.points[i0];
+      const b0 = tr.points[i1];
+      if (!a0 || !b0) continue;
+      const s = toScreen(a0.x + (b0.x - a0.x) * frac, a0.y + (b0.y - a0.y) * frac, this.camY);
+      const fade = 0.95 - f * 0.35;
+      this.fx.fillStyle(pal.trajectory, fade);
+      this.fx.fillCircle(s.x, s.y, 3.8 - f * 1.5);
     }
+
     if (tr.landedAt >= 0) {
       const pt = tr.points[tr.landedAt];
-      const s = toScreen(pt.x, pt.y, world.camY);
-      this.fx.lineStyle(2, pal.trajectory, 0.9);
-      this.fx.strokeCircle(s.x, s.y, 7);
+      const s = toScreen(pt.x, pt.y, this.camY);
+      // The marker breathes so the eye is drawn to where the jump ends.
+      const pulse = 8 + Math.sin(t * 6) * 1.5;
+      this.fx.lineStyle(2.5, pal.trajectory, 1);
+      this.fx.strokeCircle(s.x, s.y, pulse);
+      this.fx.fillStyle(pal.trajectory, 0.35);
+      this.fx.fillCircle(s.x, s.y, pulse * 0.5);
     }
   }
 

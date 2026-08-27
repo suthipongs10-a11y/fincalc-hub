@@ -16,6 +16,8 @@ export type GameMode = 'infinity' | 'stage' | 'daily';
 export interface Platform {
   id: number;
   x: number;
+  /** Position at the previous simulation tick, for render interpolation. */
+  px: number;
   y: number;
   w: number;
   /** Horizontal speed in px/s; 0 for a static platform. */
@@ -35,6 +37,9 @@ export interface Enemy {
   kind: EnemyKind;
   x: number;
   y: number;
+  /** Position at the previous simulation tick, for render interpolation. */
+  px: number;
+  py: number;
   vx: number;
   vy: number;
   w: number;
@@ -73,6 +78,9 @@ export interface Fireball {
   id: number;
   x: number;
   y: number;
+  /** Position at the previous simulation tick, for render interpolation. */
+  px: number;
+  py: number;
   vx: number;
   vy: number;
   bounces: number;
@@ -82,6 +90,9 @@ export interface Fireball {
 export interface Player {
   x: number;
   y: number;
+  /** Position at the previous simulation tick, for render interpolation. */
+  px: number;
+  py: number;
   vx: number;
   vy: number;
   w: number;
@@ -92,6 +103,8 @@ export interface Player {
   facing: 1 | -1;
   /** 0..1 charge level; -1 when not charging. */
   charge: number;
+  /** +1 while the meter is filling, -1 while it is running back down. */
+  chargeDir: 1 | -1;
   charging: boolean;
   size: PlayerSize;
   power: PlayerPower;

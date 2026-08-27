@@ -71,6 +71,24 @@ export const T25D = {
 } as const;
 
 /**
+ * Charge meter behaviour. `CHARGE_TIME` itself is locked in `T`; this only
+ * describes what happens once the meter is full.
+ */
+export const CHARGE = {
+  /**
+   * When true the meter runs back down instead of pinning at full, so holding
+   * a moment too long can be walked back rather than committing to a maximum
+   * jump. Requested after playtesting - overshooting the power was the most
+   * common way to miss a platform.
+   */
+  bounce: true,
+  /** Lowest level the meter falls back to before filling again. */
+  floor: 0,
+  /** Rate of the downward sweep relative to the upward one. */
+  downRate: 1,
+} as const;
+
+/**
  * Meta / live-ops constants (login rewards, ranking, social).
  * Not part of CLAUDE.md §4 — safe to tune without a STATUS.md note.
  */
