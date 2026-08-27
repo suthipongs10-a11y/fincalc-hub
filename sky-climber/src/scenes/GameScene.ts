@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { fitCamera } from '@/render/resolution';
+import { clearBackground, fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { BIOMES } from '@/config/biomes';
 import { DEMO_SEEDS } from '@/config/demo';
@@ -7,6 +7,7 @@ import { t } from '@/i18n';
 import { World } from '@/sim/world';
 import type { Input as SimInput, RunConfig, SimEvent } from '@/sim/types';
 import { Renderer25D } from '@/render/r25d/Renderer25D';
+import { get3d, load3d } from '@/render/lazy3d';
 import type { Renderer } from '@/render/Renderer';
 import { InputSystem } from '@/systems/input';
 import { Bot, EXPERT } from '@/sim/bot';
@@ -38,7 +39,7 @@ export interface GameSceneData {
 export class GameScene extends Phaser.Scene {
   private world!: World;
   private view!: Renderer;
-  private fx!: Renderer25D;
+  private fx!: Renderer;
   private input_!: InputSystem;
   private hud!: HUD;
   private data_!: GameSceneData;
@@ -82,8 +83,21 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave();
     const best = this.data_.cfg.mode === 'infinity' ? save.best.infinity : 0;
     this.world = new World(this.data_.cfg, best);
-    this.fx = new Renderer25D(this, skinById(save.skins.equipped).color);
+    // The one line the whole renderer-swap architecture exists for. Everything
+    // above and below this point — the simulation, the input, the HUD, the
+    // scoring — is identical whichever branch runs.
+    const skin = skinById(save.skins.equipped).color;
+    // `get3d` is non-null whenever the 3D chunk has already been fetched, which
+    // Boot and Title both arrange before a run can start. If it somehow has not
+    // arrived — a cold load on a bad connection — the run happens in 2.5D
+    // rather than stalling, and the fetch is kicked off for next time.
+    const Renderer3D = save.flags.render3d ? get3d() : null;
+    if (save.flags.render3d && !Renderer3D) void load3d().catch(() => {});
+    this.fx = Renderer3D ? new Renderer3D(this, skin) : new Renderer25D(this, skin);
     this.view = this.fx;
+    // The 3D renderer draws on its own canvas behind Phaser's, so this scene
+    // has to stop painting over it.
+    if (Renderer3D) clearBackground(this);
     this.input_ = new InputSystem(this);
     this.hud = new HUD(this, this.data_.cfg.goalM, this.data_.stageId);
 

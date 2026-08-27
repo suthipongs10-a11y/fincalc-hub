@@ -48,6 +48,8 @@ export interface SkyClimberSave {
   };
   flags: {
     tutorialDone: boolean;
+    /** Draw the run with the 3D renderer instead of the 2.5D one. */
+    render3d: boolean;
   };
 }
 
@@ -67,7 +69,7 @@ export const saveStore = createSaveStore<SkyClimberSave>({
       runs: 0, totalM: 0, stomps: 0, deathsByLava: 0, deathsByEnemy: 0,
       invitesSent: 0, sharesSent: 0,
     },
-    flags: { tutorialDone: false },
+    flags: { tutorialDone: false, render3d: false },
   }),
   repair: (s) => {
     // The kit repairs what it owns; these are this game's own invariants.
@@ -83,6 +85,9 @@ export const saveStore = createSaveStore<SkyClimberSave>({
     // A skin can be equipped and then removed from the catalogue; never leave
     // the player wearing something the shop no longer knows how to draw.
     if (!s.skins.owned.includes(s.skins.equipped)) s.skins.equipped = DEFAULT_SKIN;
+
+    // A save from before the 3D renderer existed has no flag for it.
+    s.flags.render3d = s.flags?.render3d === true;
 
     carryLegacyAdCounters(s);
   },

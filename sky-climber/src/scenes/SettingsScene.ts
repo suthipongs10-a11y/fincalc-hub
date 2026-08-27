@@ -33,28 +33,34 @@ export class SettingsScene extends Phaser.Scene {
            textColor: value ? UI.accentInk : UI.ink });
     };
 
-    toggle(92, t('settings.sfx'), save.settings.sfx, (v) => {
+    toggle(88, t('settings.sfx'), save.settings.sfx, (v) => {
       save.settings.sfx = v;
     });
-    toggle(144, t('settings.bgm'), save.settings.bgm, (v) => {
+    toggle(136, t('settings.bgm'), save.settings.bgm, (v) => {
       save.settings.bgm = v;
       music.applyVolume();
     });
-    toggle(196, t('settings.haptics'), save.settings.haptics, (v) => {
+    toggle(184, t('settings.haptics'), save.settings.haptics, (v) => {
       save.settings.haptics = v;
     });
+    // Graphics mode. The renderer is picked when a run starts, so this takes
+    // effect on the next run with no reload — which is the point of having kept
+    // the simulation free of any drawing code.
+    toggle(232, t('settings.render3d'), save.flags.render3d, (v) => {
+      save.flags.render3d = v;
+    });
 
-    panel(this, cx, 248, 316, 44);
-    text(this, 34, 248, t('settings.lang'), FONT.body).setOrigin(0, 0.5);
-    button(this, T.W - 62, 248, getLang() === 'th' ? 'ไทย' : 'EN', () => {
+    panel(this, cx, 280, 316, 44);
+    text(this, 34, 280, t('settings.lang'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 280, getLang() === 'th' ? 'ไทย' : 'EN', () => {
       setLang(getLang() === 'th' ? 'en' : 'th');
       this.scene.restart();
     }, { width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink });
 
     // Country drives the flag on the ranking board.
-    panel(this, cx, 300, 316, 44);
-    text(this, 34, 300, t('settings.country'), FONT.body).setOrigin(0, 0.5);
-    button(this, T.W - 62, 300, `${flagOf(save.profile.country)} ${save.profile.country}`, () => {
+    panel(this, cx, 328, 316, 44);
+    text(this, 34, 328, t('settings.country'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 328, `${flagOf(save.profile.country)} ${save.profile.country}`, () => {
       const i = COUNTRIES.findIndex((c) => c.code === save.profile.country);
       const next = COUNTRIES[(i + 1) % COUNTRIES.length];
       updateSave((s) => {
@@ -63,18 +69,18 @@ export class SettingsScene extends Phaser.Scene {
       this.scene.restart();
     }, { width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink });
 
-    panel(this, cx, 352, 316, 44);
-    text(this, 34, 352, t('settings.name'), FONT.body).setOrigin(0, 0.5);
-    button(this, T.W - 62, 352, save.profile.name || '···', () => this.editName(), {
+    panel(this, cx, 376, 316, 44);
+    text(this, 34, 376, t('settings.name'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 376, save.profile.name || '···', () => this.editName(), {
       width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink,
     });
 
-    text(this, cx, 404, `${t('social.inviteCode')}: ${save.profile.inviteCode}`, FONT.small);
+    text(this, cx, 416, `${t('social.inviteCode')}: ${save.profile.inviteCode}`, FONT.small);
 
-    button(this, cx, 450, t('settings.reset'), () => this.reset(), {
+    button(this, cx, 452, t('settings.reset'), () => this.reset(), {
       width: 280, height: 44, color: UI.warn, textColor: '#ffffff',
     });
-    if (this.confirming) text(this, cx, 484, t('settings.resetConfirm'), FONT.small);
+    if (this.confirming) text(this, cx, 486, t('settings.resetConfirm'), FONT.small);
 
     button(this, cx, T.H - 34, t('common.back'), () => this.scene.start('Title'), {
       width: 160, height: 40, color: 0x2c3860, textColor: UI.ink,

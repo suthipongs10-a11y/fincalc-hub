@@ -10,6 +10,7 @@ import { DEMO_SEEDS } from '@/config/demo';
 import { getStatus } from '@kit/core/rewards';
 import { loadSave, updateSave } from '@/systems/save';
 import { synth } from '@kit/core/audio';
+import { load3d } from '@/render/lazy3d';
 import { dailyRun, infinityRun } from '@/systems/run';
 import { Backdrop } from '@/render/r25d/backdrop';
 import { TEX, buildTextures } from '@/render/r25d/textures';
@@ -39,6 +40,9 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     fitCamera(this);
+    // Top up the 3D chunk if the setting was turned on after boot, so the
+    // first run after switching is already in 3D rather than one run behind.
+    if (loadSave().flags.render3d) void load3d().catch(() => {});
     const save = loadSave();
     const cx = T.W / 2;
     const skin = skinById(save.skins.equipped);

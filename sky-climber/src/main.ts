@@ -28,7 +28,10 @@ const config: Phaser.Types.Core.GameConfig = {
   parent: 'game',
   width: CANVAS_W,
   height: CANVAS_H,
-  backgroundColor: '#0b1020',
+  // Transparent at the game level so the 3D renderer can put its own WebGL
+  // canvas behind this one. Each scene paints its own background through
+  // `fitCamera`, so 2D scenes look exactly as they did.
+  transparent: true,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

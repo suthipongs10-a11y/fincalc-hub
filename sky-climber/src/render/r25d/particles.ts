@@ -1,3 +1,4 @@
+import type { BurstKind } from '@/render/Renderer';
 import { T25D } from '@/config/tuning';
 import { extrude, toScreen } from '@/render/r25d/projection';
 import type Phaser from 'phaser';
@@ -11,7 +12,7 @@ import type Phaser from 'phaser';
  * range phone.
  */
 
-export type BurstKind = 'land' | 'stomp' | 'coin' | 'wall' | 'power' | 'hurt';
+export type { BurstKind };
 
 interface Particle {
   active: boolean;

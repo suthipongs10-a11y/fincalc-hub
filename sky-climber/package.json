@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "\u0e1b\u0e35\u0e19\u0e1f\u0e49\u0e32 (Sky Climber) \u2014 endless vertical platformer",
+  "description": "ปีนฟ้า (Sky Climber) — endless vertical platformer",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -17,10 +17,12 @@
     "artifact": "vite build --config vite.artifact.config.ts && node scripts/build-artifact.mjs"
   },
   "dependencies": {
-    "phaser": "^4.2.1"
+    "phaser": "^4.2.1",
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",
+    "@types/three": "^0.185.0",
     "playwright": "^1.62.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",

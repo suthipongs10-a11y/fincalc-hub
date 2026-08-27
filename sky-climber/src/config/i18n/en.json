@@ -63,6 +63,7 @@
   "settings.title": "Settings",
   "settings.sfx": "Sound effects",
   "settings.bgm": "Music",
+  "settings.render3d": "3D graphics",
   "settings.haptics": "Vibration",
   "settings.lang": "Language",
   "settings.reset": "Erase all data",

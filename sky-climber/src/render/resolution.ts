@@ -32,14 +32,31 @@ export const RENDER_SCALE: number = (() => {
 export const CANVAS_W = T.W * RENDER_SCALE;
 export const CANVAS_H = T.H * RENDER_SCALE;
 
+/** The app's background, painted by each scene's camera. */
+export const BACKDROP = '#0b1020';
+
 /**
  * Map a scene's camera so world (0,0)-(360,640) fills the canvas.
  *
  * Must be called from every scene that draws. Without it a scene renders its
  * 360x640 layout into the top-left ninth of the canvas.
+ *
+ * It also paints the background. The Phaser canvas is transparent at the game
+ * level so the 3D renderer's canvas can show through beneath it, which means
+ * the app background is now every scene's own responsibility — and this is the
+ * one function every scene already calls, so it is the one place it can live.
  */
 export function fitCamera(scene: Phaser.Scene): void {
   const cam = scene.cameras.main;
   cam.setZoom(RENDER_SCALE);
   cam.centerOn(T.W / 2, T.H / 2);
+  cam.setBackgroundColor(BACKDROP);
+}
+
+/**
+ * Make a scene's camera see-through, for the frames where something behind the
+ * Phaser canvas is doing the drawing.
+ */
+export function clearBackground(scene: Phaser.Scene): void {
+  scene.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
 }

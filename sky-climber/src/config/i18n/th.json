@@ -63,6 +63,7 @@
   "settings.title": "ตั้งค่า",
   "settings.sfx": "เสียงเอฟเฟกต์",
   "settings.bgm": "เพลงประกอบ",
+  "settings.render3d": "กราฟิก 3 มิติ",
   "settings.haptics": "สั่น",
   "settings.lang": "ภาษา",
   "settings.reset": "ลบข้อมูลทั้งหมด",

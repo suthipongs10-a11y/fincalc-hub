@@ -7,9 +7,9 @@ import { windBandKind, windBandStrength } from '@/sim/wind';
 import { FLIGHT } from '@/config/tuning';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
-import type { Renderer } from '@/render/Renderer';
+import type { BurstKind, Renderer } from '@/render/Renderer';
 import { FOCAL, extrude, mix, shade, toScreen, type P2 } from '@/render/r25d/projection';
-import { Particles, type BurstKind } from '@/render/r25d/particles';
+import { Particles } from '@/render/r25d/particles';
 import { Backdrop } from '@/render/r25d/backdrop';
 import { Lava } from '@/render/r25d/lava';
 import {

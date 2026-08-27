@@ -47,6 +47,7 @@
 | Local save | Capacitor Preferences (fallback localStorage บนเว็บ) | |
 | Art | Pixel art 16×16 / 32×32, Aseprite → spritesheet PNG+JSON | |
 | Audio | Web Audio synth สำหรับ SFX (เหมือน prototype) + BGM ogg/m4a สั้นวนลูป | ไม่ซื้อ asset ก่อนพิสูจน์ตลาด |
+| 3D (ทดลอง) | `three@0.185` — โหมดกราฟิก 3 มิติ เปิด/ปิดในตั้งค่า | Phase 4.4 · **เพิ่มทีหลัง รออนุมัติย้อนหลัง** · โหลดแบบ dynamic import เฉพาะตอนเปิด (main bundle ไม่โต) · ถ้าเจ้าของไม่เอา ลบ `src/render/r3d/` + dep ออกได้ทั้งก้อน |
 
 ห้ามเพิ่ม dependency ที่ไม่อยู่ในตารางโดยไม่ถาม
 
