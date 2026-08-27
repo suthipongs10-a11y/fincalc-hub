@@ -1,7 +1,7 @@
 import { KIT } from '@kit/core/config';
 import { dayKey, weekKey } from '@kit/core/time';
 import { getStorage } from '@kit/core/storage';
-import type { Board, LeaderboardProvider, RankEntry } from '@kit/core/leaderboard';
+import { sanitiseRows, type Board, type LeaderboardProvider, type RankEntry } from '@kit/core/leaderboard';
 
 /**
  * Supabase-backed ranking.
@@ -152,8 +152,7 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
   private readQueue(): RankEntry[] {
     try {
       const raw = getStorage().get(queueKey());
-      const parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed) ? (parsed as RankEntry[]) : [];
+      return sanitiseRows(raw ? JSON.parse(raw) : null);
     } catch {
       return [];
     }

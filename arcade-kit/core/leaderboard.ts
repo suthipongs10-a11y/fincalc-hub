@@ -40,14 +40,29 @@ const lbKey = (): string => `${KIT.gameId}.leaderboard.v1`;
 
 export { weekKey };
 
+/**
+ * Drop rows that cannot be ranked.
+ *
+ * Stored board data outlives the code that wrote it — an older build, a renamed
+ * field, a half-written entry — and a row whose score is not a number poisons
+ * every sort and prints `NaN` on the ranking screen. Losing one row is always
+ * better than that, so anything unusable is dropped here rather than defended
+ * against at each of the six places that read a score.
+ */
+export function sanitiseRows(parsed: unknown): RankEntry[] {
+  if (!Array.isArray(parsed)) return [];
+  return (parsed as RankEntry[]).filter(
+    (r) => !!r && typeof r.playerId === 'string' && Number.isFinite(r.score)
+  );
+}
+
 export class LocalLeaderboard implements LeaderboardProvider {
   readonly online = false;
 
   private read(): RankEntry[] {
     try {
       const raw = getStorage().get(lbKey());
-      const parsed = raw ? JSON.parse(raw) : null;
-      return Array.isArray(parsed) ? (parsed as RankEntry[]) : [];
+      return sanitiseRows(raw ? JSON.parse(raw) : null);
     } catch {
       return [];
     }

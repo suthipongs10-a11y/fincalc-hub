@@ -13,6 +13,7 @@
     "bot": "tsx scripts/bot-play.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:artifact": "node scripts/smoke-artifact.mjs",
     "artifact": "vite build --config vite.artifact.config.ts && node scripts/build-artifact.mjs"
   },
   "dependencies": {

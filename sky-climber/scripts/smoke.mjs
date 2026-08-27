@@ -126,6 +126,38 @@ while (Date.now() < deadline) {
 await page.screenshot({ path: `${SHOTS}/6-gameover.png` });
 await expectScene('GameOver', 'after the lava ends the run');
 
+/**
+ * Every menu screen, opened for real.
+ *
+ * These screens are where the shared arcade-kit systems actually get called —
+ * reward tables, mission pools, the season table, the product catalogue, the
+ * ranking board. A unit test proves those systems compute the right answer; it
+ * cannot prove a screen renders one without throwing, and after the kit split
+ * that is exactly the risk. So each scene is started and then inspected: it has
+ * to be the active scene and it has to have drawn something.
+ */
+const MENUS = ['Stages', 'Rewards', 'Rank', 'Shop', 'Pass', 'Settings'];
+for (const key of MENUS) {
+  const before = errors.length;
+  await page.evaluate((k) => {
+    for (const s of window.game.scene.getScenes(true)) window.game.scene.stop(s.scene.key);
+    window.game.scene.start(k);
+  }, key);
+  await page.waitForTimeout(900);
+  await expectScene(key, 'after opening it from the menu');
+
+  // An empty display list means the scene threw part-way through `create()`,
+  // which Phaser swallows into a console error rather than a failed navigation.
+  const drawn = await page.evaluate((k) => {
+    const scene = window.game.scene.getScene(k);
+    return scene ? scene.children.list.length : 0;
+  }, key);
+  if (drawn < 3) errors.push(`scene ${key} rendered only ${drawn} objects - it probably threw in create()`);
+
+  await page.screenshot({ path: `${SHOTS}/7-menu-${key.toLowerCase()}.png` });
+  if (errors.length > before) console.error(`  menu ${key}: FAILED`);
+}
+
 // The favicon 404 is expected until an icon ships in Phase 3.
 const real = errors.filter((e) => !e.includes('404'));
 await browser.close();

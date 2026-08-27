@@ -6,6 +6,7 @@ import { SupabaseLeaderboard, supabaseConfigFromEnv } from '@kit/core/leaderboar
 import { captureReferral } from '@kit/core/social';
 import { clearSaveCache, loadSave } from '@/systems/save';
 import { initNativeStorage } from '@kit/core/storage';
+import { runMigrations } from '@/systems/migrate';
 
 /** One-time startup: language, referral capture, ranking seed. */
 export class BootScene extends Phaser.Scene {
@@ -17,6 +18,9 @@ export class BootScene extends Phaser.Scene {
     fitCamera(this);
     // Native storage has to win before anything reads the save.
     if (await initNativeStorage()) clearSaveCache();
+    // Convert data written by older builds before anything reads it — the
+    // leaderboard provider below is constructed with whatever is on disk.
+    runMigrations();
     loadSave();
     initI18n();
     captureReferral();

@@ -83,8 +83,44 @@ export const saveStore = createSaveStore<SkyClimberSave>({
     // A skin can be equipped and then removed from the catalogue; never leave
     // the player wearing something the shop no longer knows how to draw.
     if (!s.skins.owned.includes(s.skins.equipped)) s.skins.equipped = DEFAULT_SKIN;
+
+    carryLegacyAdCounters(s);
   },
 });
+
+/**
+ * Ad counters used to live in this game's `stats` and `flags`; the kit owns
+ * them now, because the cadence rules that read them do.
+ *
+ * A player mid-way to an ad-unlocked skin, or two runs into the three-run
+ * interstitial cycle, must not have that reset by installing an update — so
+ * the old values are carried across once and then removed, which makes this
+ * safe to run on every load.
+ */
+function carryLegacyAdCounters(s: SaveData): void {
+  const legacy = s as unknown as {
+    stats?: { adsWatched?: number };
+    flags?: { interstitialCounter?: number; runsFinished?: number };
+  };
+  const take = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+  const watched = take(legacy.stats?.adsWatched);
+  if (watched !== null) {
+    s.ads.watched = Math.max(s.ads.watched, watched);
+    delete legacy.stats?.adsWatched;
+  }
+  const runs = take(legacy.flags?.runsFinished);
+  if (runs !== null) {
+    s.ads.runsFinished = Math.max(s.ads.runsFinished, runs);
+    delete legacy.flags?.runsFinished;
+  }
+  const counter = take(legacy.flags?.interstitialCounter);
+  if (counter !== null) {
+    s.ads.interstitialCounter = Math.max(s.ads.interstitialCounter, counter);
+    delete legacy.flags?.interstitialCounter;
+  }
+}
 
 // The kit's own systems — rewards, missions, pass, IAP — read through this.
 useSaveStore(saveStore);
