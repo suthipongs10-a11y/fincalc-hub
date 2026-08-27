@@ -4,6 +4,7 @@ import { ITEMS } from '@/config/items';
 import { GROWTH } from '@/config/tuning';
 import { CREATURES, drawCreature, drawPlayer, type PlayerState } from '@/render/r25d/creatures';
 import { Pix, scale } from '@/render/r25d/pixel';
+import { RENDER_SCALE } from '@/render/resolution';
 
 /**
  * Registers every sprite as a Phaser texture at boot.
@@ -14,7 +15,21 @@ import { Pix, scale } from '@/render/r25d/pixel';
  * body of this function - every key the renderer asks for stays the same.
  */
 
-export const ART_SCALE = 3;
+/** Logical px per art px on screen. The sprite's on-screen size. */
+export const SPRITE_ZOOM = 1.3;
+
+/**
+ * Texture px per art px.
+ *
+ * Derived from the render scale rather than fixed, because the only value that
+ * looks right is the one that matches how big the sprite actually lands on the
+ * panel. A sprite occupies `SPRITE_ZOOM * RENDER_SCALE` device px per art px —
+ * 3.9 on a DPR-3 phone. Baking at a flat 3 meant every sprite was upscaled 1.3x
+ * with bilinear filtering, so once the canvas got sharp the sprites were the
+ * only soft thing left on screen. Rounding up gives a slight DOWNscale instead,
+ * which stays crisp.
+ */
+export const ART_SCALE = Math.ceil(SPRITE_ZOOM * RENDER_SCALE);
 
 export const TEX = {
   player: (level: number, state: PlayerState, frame: 0 | 1) => `pl_${level}_${state}_${frame}`,

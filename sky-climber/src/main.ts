@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { T } from '@/config/tuning';
+import { CANVAS_H, CANVAS_W } from '@/render/resolution';
 import { BootScene } from '@/scenes/BootScene';
 import { TitleScene } from '@/scenes/TitleScene';
 import { GameScene } from '@/scenes/GameScene';
@@ -12,20 +12,22 @@ import { PassScene } from '@/scenes/PassScene';
 import { SettingsScene } from '@/scenes/SettingsScene';
 
 /**
- * Portrait, fixed logical resolution, FIT scaling. Everything in the game is
- * authored against 360x640 so layout maths never has to care about the device.
+ * Portrait, FIT scaling. Everything in the game is authored against a logical
+ * 360x640 so layout maths never has to care about the device; the CANVAS is
+ * that times RENDER_SCALE so the panel gets real pixels rather than an upscale.
+ * See `@/render/resolution` — every scene zooms its camera to match.
  */
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: T.W,
-  height: T.H,
+  width: CANVAS_W,
+  height: CANVAS_H,
   backgroundColor: '#0b1020',
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: T.W,
-    height: T.H,
+    width: CANVAS_W,
+    height: CANVAS_H,
   },
   render: {
     antialias: true,

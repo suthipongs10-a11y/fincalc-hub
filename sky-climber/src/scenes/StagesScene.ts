@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { STAGES } from '@/config/stages';
 import { t } from '@/i18n';
@@ -14,6 +15,7 @@ export class StagesScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const save = loadSave();
     const cx = T.W / 2;
     this.cameras.main.setBackgroundColor('#0b1020');

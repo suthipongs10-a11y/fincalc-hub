@@ -26,6 +26,32 @@ interface Track {
   gain: number;
 }
 
+/**
+ * Non-biome cues.
+ *
+ * A run ending under the same bright chiptune it was played to is the single
+ * thing that most undercut the moment: the music kept going as if nothing had
+ * happened. These are written to be unmistakably a DIFFERENT tonality, not the
+ * same track slowed down — minor against the run's major, a falling line
+ * against its climbing one, and a sine against its square wave.
+ */
+const CUES: Record<'gameover' | 'clear', Track> = {
+  // A lament. Descending tetrachord in the bass (G-F-Eb-D), half the pace of
+  // any biome track, and the softest waveform the synth has.
+  gameover: {
+    bpm: 66, root: 98, wave: 'sine', gain: 0.5,
+    bass: [12, -1, 10, -1, 8, -1, 7, -1],
+    arp: [24, 22, 19, 15, 12, 15, 19, 22, 20, 19, 15, 12, 10, 12, 15, 19],
+  },
+  // Clearing a stage is the opposite feeling and gets the opposite shape:
+  // major, rising, and quick.
+  clear: {
+    bpm: 126, root: 131, wave: 'triangle', gain: 0.5,
+    bass: [0, -1, 7, -1, 12, -1, 7, -1],
+    arp: [12, 16, 19, 24, 19, 24, 28, 31, 24, 28, 31, 36, 31, 28, 24, 19],
+  },
+};
+
 /** One track per biome, in the same order as BIOMES. */
 const TRACKS: Track[] = [
   // Monsoon forest: bright, walking pace, major pentatonic.
@@ -65,7 +91,8 @@ export class Music {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private track = 0;
+  private track: Track = TRACKS[0];
+  private trackId = 'biome0';
   private step = 0;
   private nextNoteTime = 0;
   private running = false;
@@ -90,7 +117,23 @@ export class Music {
   /** Start (or switch to) a biome's track. Safe to call every frame. */
   play(biome: number): void {
     const index = Math.min(Math.max(0, biome), TRACKS.length - 1);
-    if (this.running && index === this.track) {
+    // Cross-fade: a hard swap at a biome edge is jarring.
+    this.start(`biome${index}`, TRACKS[index], 1.5);
+  }
+
+  /**
+   * Play an end-of-run cue.
+   *
+   * Restarts the sequencer from the top rather than cross-fading, because the
+   * point is a clean break: a run ending mid-phrase of its own climbing track
+   * reads as the music not having noticed.
+   */
+  playCue(which: 'gameover' | 'clear'): void {
+    this.start(which, CUES[which], 0.25, true);
+  }
+
+  private start(id: string, track: Track, fade: number, restart = false): void {
+    if (this.running && id === this.trackId) {
       this.applyVolume();
       return;
     }
@@ -99,22 +142,22 @@ export class Music {
     if (ctx.state === 'suspended') void ctx.resume();
 
     const switching = this.running;
-    this.track = index;
-    if (!switching) {
+    this.track = track;
+    this.trackId = id;
+    if (!switching || restart) {
       this.step = 0;
       this.nextNoteTime = ctx.currentTime + 0.06;
       this.running = true;
-      this.timer = setInterval(() => this.schedule(), LOOKAHEAD_MS);
+      if (!this.timer) this.timer = setInterval(() => this.schedule(), LOOKAHEAD_MS);
     }
-    // Cross-fade rather than cut: a hard swap at a biome edge is jarring.
-    this.applyVolume(switching ? 1.5 : 0.8);
+    this.applyVolume(switching && !restart ? fade : 0.5);
   }
 
   /** Re-read the settings toggle; call after Settings changes. */
   applyVolume(rampSeconds = 0.4): void {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
-    const target = loadSave().settings.bgm ? TRACKS[this.track].gain * 0.16 : 0;
+    const target = loadSave().settings.bgm ? this.track.gain * 0.16 : 0;
     this.master.gain.cancelScheduledValues(ctx.currentTime);
     this.master.gain.setValueAtTime(this.master.gain.value, ctx.currentTime);
     this.master.gain.linearRampToValueAtTime(target, ctx.currentTime + rampSeconds);
@@ -124,6 +167,7 @@ export class Music {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.running = false;
+    this.trackId = '';
     if (this.ctx && this.master) {
       this.master.gain.cancelScheduledValues(this.ctx.currentTime);
       this.master.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.25);
@@ -134,7 +178,7 @@ export class Music {
   private schedule(): void {
     const ctx = this.ctx;
     if (!ctx || !this.running) return;
-    const t = TRACKS[this.track];
+    const t = this.track;
     const stepDur = 60 / t.bpm / 2; // two arp steps per beat
 
     while (this.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {

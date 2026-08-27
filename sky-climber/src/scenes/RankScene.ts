@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { flagOf } from '@/config/countries';
 import { skinById } from '@/config/skins';
@@ -24,6 +25,7 @@ export class RankScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     this.cameras.main.setBackgroundColor('#0b1020');
     const cx = T.W / 2;
     text(this, cx, 36, t('rank.title'), FONT.h2);

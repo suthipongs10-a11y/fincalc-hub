@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { starsFor, stageById } from '@/config/stages';
 import { t } from '@/i18n';
@@ -43,6 +44,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const { world, cfg, stageId } = this.data_;
     const cleared = world.state === 'cleared';
     const metres = Math.floor(world.maxMetres);

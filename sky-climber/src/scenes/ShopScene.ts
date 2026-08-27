@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { SKINS } from '@/config/skins';
 import { PRODUCTS, SKIN_GEM_PRICE, type Product } from '@/config/products';
@@ -30,6 +31,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const save = loadSave();
     const cx = T.W / 2;
     this.cameras.main.setBackgroundColor('#0b1020');

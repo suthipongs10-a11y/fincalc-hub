@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { META, T } from '@/config/tuning';
 import { skinById } from '@/config/skins';
 import { t } from '@/i18n';
@@ -37,6 +38,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const save = loadSave();
     const cx = T.W / 2;
     const skin = skinById(save.skins.equipped);

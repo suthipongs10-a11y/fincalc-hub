@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { META, T } from '@/config/tuning';
 import { t } from '@/i18n';
 import { DAILY_TABLE, MONTHLY_CHEST, WEEKLY_CHEST, claimDaily, getStatus } from '@/systems/rewards';
@@ -32,6 +33,7 @@ export class RewardsScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const cx = this.scale.width / 2;
     this.cameras.main.setBackgroundColor('#0b1020');
 

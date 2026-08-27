@@ -12,7 +12,13 @@ import { FOCAL, extrude, mix, shade, toScreen, type P2 } from '@/render/r25d/pro
 import { Particles, type BurstKind } from '@/render/r25d/particles';
 import { Backdrop } from '@/render/r25d/backdrop';
 import { Lava } from '@/render/r25d/lava';
-import { ART_SCALE, TEX, buildPlayerTextures, buildTextures } from '@/render/r25d/textures';
+import {
+  ART_SCALE,
+  SPRITE_ZOOM,
+  TEX,
+  buildPlayerTextures,
+  buildTextures,
+} from '@/render/r25d/textures';
 
 /**
  * Phaser types fillPoints as Vector2[], but it only reads `.x`/`.y` at runtime.
@@ -41,8 +47,8 @@ export class Renderer25D implements Renderer {
   /** Reused sprite pool; entities are positioned each frame, never recreated. */
   private sprites: Phaser.GameObjects.Image[] = [];
   private spriteCursor = 0;
-  /** Art is rendered at ART_SCALE device px per art px, so undo that here. */
-  private static readonly SPRITE_SCALE = 1.3 / ART_SCALE;
+  /** Art is baked at ART_SCALE texture px per art px, so undo that here. */
+  private static readonly SPRITE_SCALE = SPRITE_ZOOM / ART_SCALE;
   private lastTime = 0;
   /** Full-screen flash, used sparingly for power-ups and personal bests. */
   private flash = 0;

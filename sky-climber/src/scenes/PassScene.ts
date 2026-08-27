@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { t } from '@/i18n';
 import {
@@ -26,6 +27,7 @@ export class PassScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const save = loadSave();
     const cx = T.W / 2;
     const premium = hasPremium(save);

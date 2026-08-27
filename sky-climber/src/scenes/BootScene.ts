@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { initI18n } from '@/i18n';
 import { LocalLeaderboard, getLeaderboard, setLeaderboard } from '@/systems/leaderboard';
 import { SupabaseLeaderboard, supabaseConfigFromEnv } from '@/systems/leaderboardSupabase';
@@ -13,6 +14,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   async create(): Promise<void> {
+    fitCamera(this);
     // Native storage has to win before anything reads the save.
     if (await initNativeStorage()) clearSaveCache();
     loadSave();

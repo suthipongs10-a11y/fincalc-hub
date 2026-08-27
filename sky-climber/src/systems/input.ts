@@ -53,11 +53,18 @@ export class InputSystem {
     return x < T.W / 2 ? -1 : 1;
   }
 
-  private toLogicalX(screenX: number): number {
-    const scale = this.scene.scale;
-    const rect = scale.canvasBounds;
-    const w = rect.width || scale.gameSize.width;
-    return (screenX / w) * T.W;
+  /**
+   * Pointer x to logical x.
+   *
+   * Phaser has already mapped the pointer into GAME coordinates, so the divisor
+   * is the game size, not the canvas's CSS width. Dividing by CSS width happened
+   * to be close enough while the two were both ~360 and the only question was
+   * "which half"; once the canvas became `logical x RENDER_SCALE` it put the
+   * halfway line a third of the way across the screen.
+   */
+  private toLogicalX(pointerX: number): number {
+    const w = this.scene.scale.gameSize.width || T.W;
+    return (pointerX / w) * T.W;
   }
 
   read(): SimInput {

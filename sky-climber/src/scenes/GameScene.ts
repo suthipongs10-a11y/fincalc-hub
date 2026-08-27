@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { BIOMES } from '@/config/biomes';
 import { DEMO_SEEDS } from '@/config/demo';
@@ -64,6 +65,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     const save = loadSave();
     const best = this.data_.cfg.mode === 'infinity' ? save.best.infinity : 0;
     this.world = new World(this.data_.cfg, best);
@@ -102,7 +104,13 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.world.drainEvents()) {
       playEvent(e);
       this.spark(e);
-      if (e.t === 'gameover' || e.t === 'goal') this.finish();
+      if (e.t === 'gameover' || e.t === 'goal') {
+        // Switch the music the instant the run ends, not when the results
+        // screen appears 450ms later — the gap is exactly long enough for the
+        // climbing track to keep playing over the death and undercut it.
+        music.playCue(e.t === 'goal' ? 'clear' : 'gameover');
+        this.finish();
+      }
       if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
       if (e.t === 'biome') {
         music.play(e.index);
@@ -322,6 +330,8 @@ export class GameScene extends Phaser.Scene {
   /** Called by GameOverScene when a rewarded revive is granted. */
   resumeAfterRevive(): void {
     if (!this.world.revive()) return;
+    // Back into the run, so back to the run's music.
+    music.play(this.world.biome);
     this.ending = false;
     this.input_.release();
     this.scene.resume();
