@@ -7,7 +7,9 @@ import { Renderer25D } from '@/render/r25d/Renderer25D';
 import type { Renderer } from '@/render/Renderer';
 import { InputSystem } from '@/systems/input';
 import { playEvent, synth } from '@/systems/audio';
+import { music } from '@/systems/music';
 import { loadSave, updateSave } from '@/systems/save';
+import { skinById } from '@/config/skins';
 import { FONT, UI } from '@/ui/theme';
 import { HUD } from '@/ui/HUD';
 
@@ -50,13 +52,16 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave();
     const best = this.data_.cfg.mode === 'infinity' ? save.best.infinity : 0;
     this.world = new World(this.data_.cfg, best);
-    this.fx = new Renderer25D(this);
+    this.fx = new Renderer25D(this, skinById(save.skins.equipped).color);
     this.view = this.fx;
     this.input_ = new InputSystem(this);
     this.hud = new HUD(this, this.data_.cfg.goalM, this.data_.stageId);
 
     // Audio needs a user gesture; the first touch of the run is that gesture.
-    this.input.once('pointerdown', () => synth.unlock());
+    this.input.once('pointerdown', () => {
+      synth.unlock();
+      music.play(this.world.biome);
+    });
 
     if (!save.flags.tutorialDone && this.data_.cfg.mode === 'infinity') this.showTutorial(1);
 
@@ -73,6 +78,7 @@ export class GameScene extends Phaser.Scene {
       this.spark(e);
       if (e.t === 'gameover' || e.t === 'goal') this.finish();
       if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
+      if (e.t === 'biome') music.play(e.index);
     }
 
     this.view.draw(this.world, this.time.now);
@@ -198,6 +204,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private teardown(): void {
+    music.stop();
     this.view?.destroy();
     this.input_?.destroy();
     this.hud?.destroy();

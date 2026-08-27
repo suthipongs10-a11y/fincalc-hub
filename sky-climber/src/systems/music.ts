@@ -1,0 +1,178 @@
+import { loadSave } from '@/systems/save';
+
+/**
+ * Procedural chiptune BGM, one track per biome.
+ *
+ * CLAUDE.md §2 asks for short looping BGM files, but buying or commissioning
+ * audio before the market is proven is exactly what §2 also says not to do. So
+ * the tracks are generated from note data with the same Web Audio synth the SFX
+ * use: four distinct pieces, zero bytes downloaded, and each one is a few lines
+ * of data to re-tune. Swapping in real ogg/m4a later means replacing this
+ * class - the callers only ever say "play biome 2".
+ */
+
+interface Track {
+  /** Beats per minute. */
+  bpm: number;
+  /** Root note in Hz. */
+  root: number;
+  /** Bass line as semitone offsets; -1 is a rest. */
+  bass: number[];
+  /** Arpeggio as semitone offsets, played at double the bass rate. */
+  arp: number[];
+  /** Waveform for the lead voice. */
+  wave: OscillatorType;
+  /** Overall level, so a busy track does not shout over a sparse one. */
+  gain: number;
+}
+
+/** One track per biome, in the same order as BIOMES. */
+const TRACKS: Track[] = [
+  // Monsoon forest: bright, walking pace, major pentatonic.
+  {
+    bpm: 104, root: 220, wave: 'square', gain: 0.5,
+    bass: [0, -1, 7, -1, 5, -1, 7, -1],
+    arp: [12, 16, 19, 16, 14, 17, 21, 17, 12, 16, 19, 24, 19, 16, 14, 12],
+  },
+  // Above the clouds: airy, slower, wide intervals.
+  {
+    bpm: 88, root: 262, wave: 'triangle', gain: 0.45,
+    bass: [0, -1, -1, 5, -1, -1, 7, -1],
+    arp: [12, 19, 24, 19, 14, 21, 26, 21, 16, 23, 28, 23, 14, 21, 19, 16],
+  },
+  // Outer space: cool and modal, minor sixth colour.
+  {
+    bpm: 96, root: 196, wave: 'sawtooth', gain: 0.36,
+    bass: [0, -1, 3, -1, 7, -1, 10, -1],
+    arp: [12, 15, 19, 22, 19, 15, 12, 15, 10, 14, 17, 22, 17, 14, 10, 7],
+  },
+  // Fire abyss: fast, tense, tritone leaning.
+  {
+    bpm: 132, root: 165, wave: 'square', gain: 0.5,
+    bass: [0, 0, 6, 6, 5, 5, 6, 8],
+    arp: [12, 13, 18, 13, 12, 15, 18, 20, 12, 13, 18, 20, 23, 20, 18, 15],
+  },
+];
+
+const LOOKAHEAD_MS = 25;
+const SCHEDULE_AHEAD = 0.12;
+
+function hz(root: number, semitones: number): number {
+  return root * Math.pow(2, semitones / 12);
+}
+
+export class Music {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private track = 0;
+  private step = 0;
+  private nextNoteTime = 0;
+  private running = false;
+
+  private ensure(): AudioContext | null {
+    if (this.ctx) return this.ctx;
+    const Ctor =
+      (globalThis as unknown as { AudioContext?: typeof AudioContext }).AudioContext ??
+      (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+      this.ctx = new Ctor();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0;
+      this.master.connect(this.ctx.destination);
+    } catch {
+      return null;
+    }
+    return this.ctx;
+  }
+
+  /** Start (or switch to) a biome's track. Safe to call every frame. */
+  play(biome: number): void {
+    const index = Math.min(Math.max(0, biome), TRACKS.length - 1);
+    if (this.running && index === this.track) {
+      this.applyVolume();
+      return;
+    }
+    const ctx = this.ensure();
+    if (!ctx || !this.master) return;
+    if (ctx.state === 'suspended') void ctx.resume();
+
+    const switching = this.running;
+    this.track = index;
+    if (!switching) {
+      this.step = 0;
+      this.nextNoteTime = ctx.currentTime + 0.06;
+      this.running = true;
+      this.timer = setInterval(() => this.schedule(), LOOKAHEAD_MS);
+    }
+    // Cross-fade rather than cut: a hard swap at a biome edge is jarring.
+    this.applyVolume(switching ? 1.5 : 0.8);
+  }
+
+  /** Re-read the settings toggle; call after Settings changes. */
+  applyVolume(rampSeconds = 0.4): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const target = loadSave().settings.bgm ? TRACKS[this.track].gain * 0.16 : 0;
+    this.master.gain.cancelScheduledValues(ctx.currentTime);
+    this.master.gain.setValueAtTime(this.master.gain.value, ctx.currentTime);
+    this.master.gain.linearRampToValueAtTime(target, ctx.currentTime + rampSeconds);
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.running = false;
+    if (this.ctx && this.master) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.25);
+    }
+  }
+
+  /** Lookahead scheduler: queue every note that falls inside the next window. */
+  private schedule(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.running) return;
+    const t = TRACKS[this.track];
+    const stepDur = 60 / t.bpm / 2; // two arp steps per beat
+
+    while (this.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
+      const arpNote = t.arp[this.step % t.arp.length];
+      this.note(hz(t.root, arpNote), this.nextNoteTime, stepDur * 0.9, t.wave, 0.22);
+
+      // The bass moves at half the arpeggio's rate.
+      if (this.step % 2 === 0) {
+        const bassNote = t.bass[(this.step / 2) % t.bass.length];
+        if (bassNote >= 0) {
+          this.note(hz(t.root / 2, bassNote), this.nextNoteTime, stepDur * 1.7, 'triangle', 0.5);
+        }
+      }
+      this.nextNoteTime += stepDur;
+      this.step++;
+    }
+  }
+
+  private note(
+    freq: number,
+    at: number,
+    duration: number,
+    wave: OscillatorType,
+    level: number
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, at);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    osc.connect(gain).connect(this.master);
+    osc.start(at);
+    osc.stop(at + duration + 0.02);
+  }
+}
+
+export const music = new Music();

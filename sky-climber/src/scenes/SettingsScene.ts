@@ -3,6 +3,7 @@ import { T } from '@/config/tuning';
 import { COUNTRIES, flagOf } from '@/config/countries';
 import { getLang, setLang, t } from '@/i18n';
 import { loadSave, resetSave, updateSave } from '@/systems/save';
+import { music } from '@/systems/music';
 import { FONT, UI } from '@/ui/theme';
 import { button, panel, text } from '@/ui/widgets';
 
@@ -35,6 +36,7 @@ export class SettingsScene extends Phaser.Scene {
     });
     toggle(144, t('settings.bgm'), save.settings.bgm, (v) => {
       save.settings.bgm = v;
+      music.applyVolume();
     });
     toggle(196, t('settings.haptics'), save.settings.haptics, (v) => {
       save.settings.haptics = v;

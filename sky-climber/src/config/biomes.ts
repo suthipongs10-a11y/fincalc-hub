@@ -13,8 +13,12 @@ export interface BiomeEnemy {
   tall?: number;
 }
 
+export type DecorKind = 'hills' | 'clouds' | 'stars' | 'rocks';
+
 export interface Biome {
   id: string;
+  /** Shape family the parallax background draws for this biome. */
+  decor: DecorKind;
   nameKey: string;
   /** Height in metres where this biome starts. */
   fromM: number;
@@ -38,6 +42,7 @@ export interface Biome {
 export const BIOMES: Biome[] = [
   {
     id: 'forest',
+    decor: 'hills',
     nameKey: 'biome.forest',
     fromM: 0,
     sky: [0x1d3b2a, 0x4a7c59],
@@ -56,6 +61,7 @@ export const BIOMES: Biome[] = [
   },
   {
     id: 'clouds',
+    decor: 'clouds',
     nameKey: 'biome.clouds',
     fromM: 150,
     sky: [0x6ec6ff, 0xffd6e8],
@@ -74,6 +80,7 @@ export const BIOMES: Biome[] = [
   },
   {
     id: 'space',
+    decor: 'stars',
     nameKey: 'biome.space',
     fromM: 350,
     sky: [0x0b0b2b, 0x2b1a5e],
@@ -92,6 +99,7 @@ export const BIOMES: Biome[] = [
   },
   {
     id: 'inferno',
+    decor: 'rocks',
     nameKey: 'biome.inferno',
     fromM: 600,
     sky: [0x1a0505, 0x5c1010],

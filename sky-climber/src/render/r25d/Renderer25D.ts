@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import { T, T25D } from '@/config/tuning';
-import { BIOMES } from '@/config/biomes';
-import { ITEMS } from '@/config/items';
+import { BIOMES, biomeIndexAt, type DecorKind } from '@/config/biomes';
 import { traceJump } from '@/sim/aim';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
 import type { Renderer } from '@/render/Renderer';
 import { FOCAL, extrude, mix, shade, toScreen, type P2 } from '@/render/r25d/projection';
 import { Particles, type BurstKind } from '@/render/r25d/particles';
+import { ART_SCALE, TEX, buildPlayerTextures, buildTextures } from '@/render/r25d/textures';
 
 /**
  * Phaser types fillPoints as Vector2[], but it only reads `.x`/`.y` at runtime.
@@ -33,17 +33,51 @@ export class Renderer25D implements Renderer {
   /** Deterministic decor, generated once and scrolled with parallax. */
   private decor: Array<Array<{ x: number; y: number; r: number }>> = [];
   private particles = new Particles();
+  /** Reused sprite pool; entities are positioned each frame, never recreated. */
+  private sprites: Phaser.GameObjects.Image[] = [];
+  private spriteCursor = 0;
+  /** Art is rendered at ART_SCALE device px per art px, so undo that here. */
+  private static readonly SPRITE_SCALE = 1.3 / ART_SCALE;
   private lastTime = 0;
   /** Full-screen flash, used sparingly for power-ups and personal bests. */
   private flash = 0;
   private flashColor = 0xffffff;
 
-  constructor(private scene: Phaser.Scene) {
+  constructor(
+    private scene: Phaser.Scene,
+    playerColor = 0xf2b880
+  ) {
     this.bg = scene.add.graphics().setDepth(0);
     this.mid = scene.add.graphics().setDepth(1);
     this.g = scene.add.graphics().setDepth(2);
     this.fx = scene.add.graphics().setDepth(3);
+    buildTextures(scene, playerColor);
     this.buildDecor();
+  }
+
+  /** Re-render the player sprites after a skin change. */
+  setPlayerColor(color: number): void {
+    buildPlayerTextures(this.scene, color);
+  }
+
+  /**
+   * Take the next sprite from the pool. Everything not claimed during a frame
+   * is hidden at the end, which keeps the object count flat regardless of how
+   * many entities are on screen.
+   */
+  private sprite(key: string, x: number, y: number, scaleMul = 1): Phaser.GameObjects.Image {
+    let img = this.sprites[this.spriteCursor];
+    if (!img) {
+      img = this.scene.add.image(0, 0, key).setDepth(2.5);
+      this.sprites.push(img);
+    }
+    this.spriteCursor++;
+    if (img.texture.key !== key) img.setTexture(key);
+    img.setPosition(x, y);
+    img.setScale(Renderer25D.SPRITE_SCALE * scaleMul);
+    img.setVisible(true).setAlpha(1).setFlipX(false).setAngle(0).setTint(0xffffff);
+    img.setDepth(2.5);
+    return img;
   }
 
   private buildDecor(): void {
@@ -55,17 +89,65 @@ export class Renderer25D implements Renderer {
     };
     for (let layer = 0; layer < T25D.parallax.length; layer++) {
       const items = [];
-      // Far layers are few and huge (distant masses), near layers many and
-      // small (drifting motes). That contrast is most of the depth illusion.
-      const count = layer < 2 ? 6 + layer * 3 : 18 + layer * 8;
+      // Far layers are few and large, near layers many and small. That contrast
+      // is most of the depth illusion.
+      const count = layer < 2 ? 7 + layer * 4 : 16 + layer * 7;
       for (let i = 0; i < count; i++) {
         items.push({
           x: rnd() * T.W,
           y: rnd() * T.H * 2,
-          r: layer < 2 ? 40 + rnd() * 70 : 2 + rnd() * 7,
+          r: layer < 2 ? 26 + rnd() * 46 : 2 + rnd() * 7,
         });
       }
       this.decor.push(items);
+    }
+  }
+
+  /**
+   * One decor shape. The silhouette carries the biome far more than colour
+   * does - a hill and a cloud at the same tint still read as different places.
+   */
+  private decorShape(
+    kind: DecorKind,
+    x: number,
+    y: number,
+    r: number,
+    layer: number,
+    t: number
+  ): void {
+    const g = this.mid;
+    switch (kind) {
+      case 'hills':
+        if (layer < 2) {
+          g.fillEllipse(x, y + r * 0.55, r * 2.4, r * 1.5);
+        } else {
+          // Distant treetops: a crown and a trunk is enough at this size.
+          g.fillEllipse(x, y, r * 1.4, r * 1.7);
+          g.fillRect(x - r * 0.18, y, r * 0.36, r * 1.2);
+        }
+        break;
+      case 'clouds':
+        g.fillEllipse(x, y, r * 2.2, r * 1.1);
+        g.fillEllipse(x - r * 0.6, y + r * 0.2, r * 1.3, r * 0.9);
+        g.fillEllipse(x + r * 0.7, y + r * 0.15, r * 1.1, r * 0.8);
+        break;
+      case 'stars':
+        if (layer < 2) {
+          // A distant planet, with a ring on the larger ones.
+          g.fillCircle(x, y, r * 0.7);
+          if (r > 50) g.fillEllipse(x, y, r * 2.2, r * 0.28);
+        } else {
+          const twinkle = 0.6 + Math.abs(Math.sin(t * 1.5 + x)) * 0.6;
+          g.fillCircle(x, y, r * 0.5 * twinkle);
+        }
+        break;
+      case 'rocks':
+        if (layer < 2) {
+          g.fillTriangle(x - r, y + r, x + r, y + r, x + r * 0.2, y - r * 1.1);
+        } else {
+          g.fillTriangle(x - r, y + r, x + r, y + r, x, y - r);
+        }
+        break;
     }
   }
 
@@ -86,14 +168,18 @@ export class Renderer25D implements Renderer {
     const dt = Math.min(0.05, this.lastTime ? (timeMs - this.lastTime) / 1000 : 1 / 60);
     this.lastTime = timeMs;
     const pal = this.palette(world.maxMetres);
-    this.drawSky(pal, world.camY, t);
+    this.drawSky(pal, world.camY, t, BIOMES[biomeIndexAt(world.maxMetres)].decor);
     this.drawLava(world, pal, t);
     this.g.clear();
+    this.spriteCursor = 0;
     this.drawPlatforms(world, pal);
     this.drawBoxes(world, t);
     this.drawPickups(world, t);
     this.drawEnemies(world, pal, t);
     this.drawPlayer(world, t);
+    // Hide whatever the frame did not claim.
+    for (let i = this.spriteCursor; i < this.sprites.length; i++) this.sprites[i].setVisible(false);
+
     this.fx.clear();
     this.particles.draw(this.fx, world.camY, dt);
     this.drawTrajectory(world);
@@ -126,7 +212,12 @@ export class Renderer25D implements Renderer {
     };
   }
 
-  private drawSky(pal: ReturnType<typeof this.palette>, camY: number, t: number): void {
+  private drawSky(
+    pal: ReturnType<typeof this.palette>,
+    camY: number,
+    t: number,
+    kind: DecorKind
+  ): void {
     this.bg.clear();
     this.bg.fillGradientStyle(pal.sky0, pal.sky0, pal.sky1, pal.sky1, 1);
     this.bg.fillRect(0, 0, T.W, T.H);
@@ -135,17 +226,17 @@ export class Renderer25D implements Renderer {
     // Parallax decor: far layers barely move, near layers slide past quickly.
     for (let layer = 0; layer < this.decor.length; layer++) {
       const p = T25D.parallax[layer];
-      const alpha = layer < 2 ? 0.05 + layer * 0.03 : 0.08 + layer * 0.04;
+      const alpha = layer < 2 ? 0.06 + layer * 0.04 : 0.1 + layer * 0.05;
       this.mid.fillStyle(pal.fog, alpha);
       const tile = T.H * 2;
       const shift = ((camY * p) % tile + tile) % tile;
       for (const d of this.decor[layer]) {
-        let y = ((d.y + shift) % tile + tile) % tile;
+        const y = ((d.y + shift) % tile + tile) % tile;
         // Draw the tile above as well so shapes never pop in at the edges.
         for (const oy of [y - tile, y]) {
-          if (oy < -20 || oy > T.H + 20) continue;
+          if (oy < -120 || oy > T.H + 120) continue;
           const wobble = Math.sin(t * 0.25 + d.x) * (layer + 1) * 0.6;
-          this.mid.fillCircle(d.x + wobble, oy, d.r);
+          this.decorShape(kind, d.x + wobble, oy, d.r, layer, t);
         }
       }
     }
@@ -226,12 +317,10 @@ export class Renderer25D implements Renderer {
       this.slab(this.g, s.x, s.y - h, p.w, h, T25D.platformDepth, top, side);
 
       if (p.hasSpring) {
-        const cx = s.x + p.w / 2;
-        const base = extrude({ x: cx, y: s.y - h }, T25D.platformDepth);
-        this.g.fillStyle(0x9bd44b, 1);
-        this.g.fillRoundedRect(base.x - 9, base.y - 12, 18, 12, 4);
-        this.g.fillStyle(0x5d8a2a, 1);
-        this.g.fillRect(base.x - 9, base.y - 4, 18, 4);
+        const base = extrude({ x: s.x + p.w / 2, y: s.y - h }, T25D.platformDepth);
+        // Compressed frame while the player is standing on it.
+        const squashed = world.player.standingOn === p.id && world.player.onGround;
+        this.sprite(TEX.spring(squashed), base.x, base.y - 7);
       }
     }
   }
@@ -242,16 +331,7 @@ export class Renderer25D implements Renderer {
       if (s.y < -40 || s.y > T.H + 40) continue;
       const bob = b.used ? 0 : Math.sin(t * 2 + b.id) * 2;
       const n = extrude({ x: s.x, y: s.y + bob }, T25D.platformDepth * 0.8);
-      const body = b.used ? 0x6b5a4a : 0xd9873f;
-      this.slab(this.g, n.x - 11, n.y - 11, 22, 22, 14, body, shade(body, 0.6));
-      if (!b.used) {
-        this.g.fillStyle(0xfff3b0, 1);
-        // A simple "?" glyph built from two blocks and a dot.
-        this.g.fillRect(n.x - 4, n.y - 7, 8, 3);
-        this.g.fillRect(n.x + 1, n.y - 5, 3, 5);
-        this.g.fillRect(n.x - 2, n.y - 1, 6, 3);
-        this.g.fillRect(n.x - 2, n.y + 4, 3, 3);
-      }
+      this.sprite(TEX.box(b.used), n.x, n.y, 1.15);
     }
   }
 
@@ -262,15 +342,12 @@ export class Renderer25D implements Renderer {
       if (s.y < -30 || s.y > T.H + 30) continue;
       const bob = Math.sin(t * 3 + it.phase) * 4;
       const n = extrude({ x: s.x, y: s.y + bob }, T25D.platformDepth * 0.9);
-      const color = ITEMS[it.kind].color;
       this.g.fillStyle(0x000000, 0.18);
       this.g.fillEllipse(n.x, n.y + 12, 16, 5);
-      this.g.fillStyle(shade(color, 0.7), 1);
-      this.g.fillCircle(n.x, n.y + 1, it.kind === 'fruit' ? 6 : 8);
-      this.g.fillStyle(color, 1);
-      this.g.fillCircle(n.x - 1, n.y - 1, it.kind === 'fruit' ? 5 : 7);
-      this.g.fillStyle(0xffffff, 0.65);
-      this.g.fillCircle(n.x - 3, n.y - 3, 2);
+      // A slow horizontal squeeze reads as a spin without extra frames.
+      const spin = 0.75 + Math.abs(Math.cos(t * 2 + it.phase)) * 0.35;
+      const img = this.sprite(TEX.item(it.kind), n.x, n.y);
+      img.scaleX *= spin;
     }
   }
 
@@ -280,7 +357,6 @@ export class Renderer25D implements Renderer {
       const s = toScreen(e.x, e.y, world.camY);
       if (s.y < -40 || s.y > T.H + 40) continue;
       const n = extrude({ x: s.x, y: s.y }, T25D.platformDepth * 0.95);
-      const base = e.unstompable ? 0xd7263d : pal.enemy;
 
       // Telegraph ring: an unstompable enemy must announce itself.
       if (e.telegraph > 0) {
@@ -289,32 +365,15 @@ export class Renderer25D implements Renderer {
       }
       this.g.fillStyle(0x000000, 0.2);
       this.g.fillEllipse(n.x, n.y + e.h / 2 + 3, e.w + 4, 5);
-      this.slab(this.g, n.x - e.w / 2, n.y - e.h / 2, e.w, e.h, 12, base, shade(base, 0.55));
 
-      const top = n.y - e.h / 2;
-      if (e.unstompable) {
-        // Spikes say "do not land on me" before the player has to learn it.
-        this.g.fillStyle(shade(base, 1.5), 1);
-        for (let i = -1; i <= 1; i++) {
-          this.g.fillTriangle(n.x + i * 6 - 3, top, n.x + i * 6 + 3, top, n.x + i * 6, top - 7);
-        }
-      } else if (e.kind === 'flyer') {
-        // Beating wings, so an airborne threat reads differently from a walker.
-        const flap = Math.sin(t * 14 + e.id) * 4;
-        this.g.fillStyle(shade(base, 1.4), 0.9);
-        this.g.fillTriangle(n.x - e.w / 2, n.y, n.x - e.w / 2 - 9, n.y - 3 + flap, n.x - e.w / 2, n.y + 5);
-        this.g.fillTriangle(n.x + e.w / 2, n.y, n.x + e.w / 2 + 9, n.y - 3 + flap, n.x + e.w / 2, n.y + 5);
-      }
-
-      // Angry eyes: glowing pupils under a heavy brow, never the player's look.
-      const look = e.vx >= 0 ? 2 : -2;
-      const eyeY = n.y - e.h / 4;
-      this.g.fillStyle(0xffe066, 1);
-      this.g.fillCircle(n.x - 3.5 + look, eyeY, 2.4);
-      this.g.fillCircle(n.x + 3.5 + look, eyeY, 2.4);
-      this.g.fillStyle(shade(base, 0.4), 1);
-      this.g.fillTriangle(n.x - 7, eyeY - 5, n.x - 0.5, eyeY - 5, n.x - 7, eyeY - 1);
-      this.g.fillTriangle(n.x + 7, eyeY - 5, n.x + 0.5, eyeY - 5, n.x + 7, eyeY - 1);
+      // Flyers flap fast, walkers step to their own pace, hoppers hold a frame
+      // while airborne so the anticipation before a jump is readable.
+      const rate = e.kind === 'flyer' ? 9 : e.kind === 'walker' ? 5 : 3;
+      const frame: 0 | 1 = Math.floor(t * rate + e.id) % 2 === 0 ? 0 : 1;
+      const img = this.sprite(TEX.enemy(e.defId, frame), n.x, n.y);
+      if (e.vx < 0) img.setFlipX(true);
+      if (e.telegraph > 0) img.setTint(0xffaaaa);
+      void pal;
     }
 
     for (const f of world.fireballs) {
@@ -336,45 +395,31 @@ export class Renderer25D implements Renderer {
     const flick = p.invuln > 0 && Math.floor(t * 12) % 2 === 0;
     const alpha = flick ? 0.45 : 1;
 
-    // Squash and stretch driven by vertical speed, the cheapest juice there is.
-    const stretch = Math.max(0.75, Math.min(1.3, 1 + p.vy / 2600));
-    const w = p.w * (2 - stretch);
-    const h = p.h * stretch;
-
     this.g.fillStyle(0x000000, 0.22 * alpha);
     this.g.fillEllipse(n.x, n.y + p.h / 2 + T25D.shadowLift, p.w + 6, 5);
 
     if (p.orb > 0) {
       this.g.fillStyle(0xffd60a, 0.25 + Math.sin(t * 14) * 0.12);
-      this.g.fillCircle(n.x, n.y, 20);
+      this.g.fillCircle(n.x, n.y, 22);
     }
 
-    const body =
-      p.power === 'chili' ? 0xff5714 : p.power === 'feather' ? 0x4ecdc4 : 0xf2b880;
-    this.g.setAlpha(alpha);
-    this.slab(this.g, n.x - w / 2, n.y - h / 2, w, h, 16, body, shade(body, 0.55));
+    const state = p.onGround ? 'idle' : 'air';
+    const frame: 0 | 1 = Math.floor(t * 4) % 2 === 0 ? 0 : 1;
+    const img = this.sprite(TEX.player(p.size === 'big', state, frame), n.x, n.y);
+    img.setDepth(2.6);
+    img.setFlipX(p.facing < 0);
+    img.setAlpha(alpha);
 
-    // Ears and tail: enough silhouette to read as a creature rather than a box,
-    // and the tail leans against travel so motion is legible mid-air.
-    const ear = shade(body, 0.8);
-    this.g.fillStyle(ear, 1);
-    this.g.fillTriangle(n.x - w / 2, n.y - h / 2 + 2, n.x - w / 2 + 6, n.y - h / 2 - 7, n.x - w / 2 + 8, n.y - h / 2 + 2);
-    this.g.fillTriangle(n.x + w / 2, n.y - h / 2 + 2, n.x + w / 2 - 6, n.y - h / 2 - 7, n.x + w / 2 - 8, n.y - h / 2 + 2);
-    const tailDir = -Math.sign(p.vx || p.facing);
-    this.g.fillStyle(shade(body, 1.15), 1);
-    this.g.fillEllipse(n.x + tailDir * (w / 2 + 4), n.y + h / 6, 12, 7);
-    this.g.fillStyle(shade(body, 1.3), 1);
-    this.g.fillEllipse(n.x, n.y + h / 5, w * 0.55, h * 0.35);
+    // Squash and stretch driven by vertical speed, the cheapest juice there is.
+    const stretch = Math.max(0.78, Math.min(1.28, 1 + p.vy / 2600));
+    img.scaleY *= stretch;
+    img.scaleX *= 2 - stretch;
 
-    // Face, always pointing where the next jump will go.
-    const look = p.facing * 3;
-    this.g.fillStyle(0xffffff, 1);
-    this.g.fillCircle(n.x - 3 + look, n.y - h / 5, 3);
-    this.g.fillCircle(n.x + 3 + look, n.y - h / 5, 3);
-    this.g.fillStyle(0x241a12, 1);
-    this.g.fillCircle(n.x - 3 + look * 1.5, n.y - h / 5, 1.5);
-    this.g.fillCircle(n.x + 3 + look * 1.5, n.y - h / 5, 1.5);
-    this.g.setAlpha(1);
+    // The power tints the sprite instead of replacing it, so the character stays
+    // recognisable as the skin the player chose.
+    if (p.power === 'chili') img.setTint(0xff9060);
+    else if (p.power === 'feather') img.setTint(0x9fe8e0);
+    if (p.orb > 0) img.setTint(0xfff0a0);
 
     // Charge ring around the player, so the eye never leaves the character.
     if (p.charging && p.charge > 0.02) {
@@ -441,6 +486,8 @@ export class Renderer25D implements Renderer {
   }
 
   destroy(): void {
+    for (const s of this.sprites) s.destroy();
+    this.sprites = [];
     this.particles.clear();
     this.bg.destroy();
     this.mid.destroy();

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "bot": "tsx scripts/bot-play.ts",
     "typecheck": "tsc --noEmit",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "artifact": "vite build --config vite.artifact.config.ts && node scripts/build-artifact.mjs"
   },
   "dependencies": {
     "phaser": "^4.2.1"

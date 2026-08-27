@@ -37,7 +37,7 @@
 
 ## สถานะปัจจุบัน
 
-**Phase 1.5 เสร็จ — เล่นได้จริงแล้ว** ครอบ M0 + M1 และ M2/M4 ส่วนใหญ่
+**Phase 3 เสร็จ — เล่นได้จริง มีสไปรต์และเพลงแล้ว** ครอบ M0 + M1 + M3 และ M2/M4 ส่วนใหญ่
 รายละเอียดและคำถามถึงเจ้าของอยู่ใน `STATUS.md`
 
 ## เริ่มเล่น
@@ -59,6 +59,7 @@ npm test             # vitest (99 tests)
 npm run bot -- --runs 1000   # bot จำลองเล่น พิสูจน์ reachability + เส้นบาลานซ์
 npm run build        # Vite -> dist/
 npm run smoke        # ทดสอบบนเบราว์เซอร์จริง (ต้องรัน dev ค้างไว้)
+npm run artifact     # บิลด์เป็นไฟล์ HTML เดียวจบ เปิดเล่นบนมือถือได้เลย
 npx cap sync         # (Phase 6) copy dist -> android/ios
 ```
 
