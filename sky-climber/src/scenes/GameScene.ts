@@ -256,7 +256,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private shake(intensity: number): void {
+    // Phaser's camera carries the HUD. The renderer is told separately because
+    // it may be drawing the world on a different canvas entirely.
     this.cameras.main.shake(120, intensity / 1000);
+    this.fx.shake(intensity);
   }
 
   // -- tutorial -------------------------------------------------------------

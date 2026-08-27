@@ -120,6 +120,12 @@ export class Renderer25D implements Renderer {
    * eye is actually waiting for — has no deformation at all. This holds a
    * squash across the frames after touchdown and decays it out.
    */
+  /**
+   * No-op: this renderer draws into the Phaser scene, so the camera shake
+   * GameScene already applies moves the world and the HUD together.
+   */
+  shake(): void {}
+
   land(impact: number): void {
     this.squash = Math.min(1, Math.max(this.squash, impact / T.VY_MAX));
   }

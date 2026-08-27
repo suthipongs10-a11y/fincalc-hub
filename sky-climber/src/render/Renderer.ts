@@ -32,6 +32,12 @@ export interface Renderer {
   land(impact: number): void;
   /** Flash the whole screen, used sparingly for power-ups and personal bests. */
   screenFlash(color: number, strength?: number): void;
+  /**
+   * Kick the view. Called alongside Phaser's own camera shake, which moves the
+   * HUD; a renderer that draws the world somewhere other than the Phaser canvas
+   * has to move the world itself or the two come apart.
+   */
+  shake(intensity: number): void;
   /** Accent colour of the biome at this height, so bursts match the palette. */
   accentAt(metres: number): number;
   /** Re-colour the player after a skin change. */
