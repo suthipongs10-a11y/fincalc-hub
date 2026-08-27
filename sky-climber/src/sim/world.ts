@@ -156,13 +156,24 @@ export class World {
   }
 
   /** Advance the simulation. `dt` is wall-clock seconds; stepping is fixed. */
-  step(dt: number, input: Input): void {
+  /**
+   * Advance the world by `dt` of real time in fixed steps.
+   *
+   * `input` may be a value or a function. A human's input is a value — a finger
+   * is either down or not, and sampling it once per frame is exactly right. A
+   * bot's is not: it decides per tick, and handing it one sample per RENDERED
+   * frame halves its decisions on a 60Hz display. Measured on the demo seed
+   * that is the difference between a 1147 m run and a 547 m one, which would
+   * have made the showcase depend on the viewer's refresh rate.
+   */
+  step(dt: number, input: Input | (() => Input)): void {
     if (this.state !== 'playing') return;
     // Cap the accumulator so a backgrounded tab cannot fast-forward the run.
     this.acc = Math.min(this.acc + dt, 0.25);
+    const poll = typeof input === 'function';
     while (this.acc >= FIXED_DT) {
       this.acc -= FIXED_DT;
-      this.tick(FIXED_DT, input);
+      this.tick(FIXED_DT, poll ? input() : input);
       if (this.state !== 'playing') break;
     }
   }

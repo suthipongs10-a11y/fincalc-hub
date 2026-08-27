@@ -159,5 +159,14 @@
   "item.scope": "ตาเหยี่ยว",
   "item.slow": "นาฬิกาถ่วงเวลา",
   "item.rocket": "บั้งไฟ",
-  "hud.level": "ระดับ {n}"
+  "hud.level": "ระดับ {n}",
+  "title.watch": "▶  ดูบอทเล่นให้ดู",
+  "demo.badge": "บอทกำลังเล่น",
+  "demo.exit": "แตะเพื่อออก",
+  "demo.intent.climb": "ไต่ขึ้น",
+  "demo.intent.stomp": "เหยียบหัว",
+  "demo.intent.item": "เก็บไอเทม",
+  "demo.intent.spring": "ขึ้นสปริง",
+  "demo.intent.escape": "หนีลาวา",
+  "demo.intent.wait": "รอพื้นก่อตัว"
 }

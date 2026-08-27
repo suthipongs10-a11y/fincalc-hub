@@ -1,50 +1,20 @@
 /**
- * Headless bot player — reachability + balance harness.
+ * Headless bot harness — reachability gate + balance measurement.
  *
- * The bot only uses inputs a human has: pick a direction, hold to charge,
- * release. If the bot cannot find ANY (direction, charge) pair that lands on
- * the next platform, that platform is unreachable and the run is flagged —
- * which is exactly the M1 gate from CLAUDE.md §6.
+ * Two policies, on purpose (see `src/sim/bot.ts`):
  *
- *   npm run bot -- --runs 1000 --seed 1
+ *   --skill naive  (default) the nearest-platform-above bot. It does NOT dodge,
+ *                  so if the generator emits an unreachable platform the bot
+ *                  walks straight into it and the M1 gate from CLAUDE.md §6
+ *                  fires. A clever bot would route around the bug and hide it.
+ *   --skill expert the scored-search bot that also plays the demo. Use it to
+ *                  measure the ceiling: what the game looks like played well.
+ *
+ *   npm run bot -- --runs 1000
+ *   npm run bot -- --runs 200 --skill expert
  */
-import { T } from '../src/config/tuning';
 import { FIXED_DT, World } from '../src/sim/world';
-import { launch } from '../src/sim/physics';
-import { traceJump } from '../src/sim/aim';
-import type { Input, Platform } from '../src/sim/types';
-
-interface Plan {
-  dir: -1 | 1;
-  holdFor: number;
-  held: number;
-}
-
-/** Search the charge/direction space for a jump that lands on `target`. */
-function solve(world: World, target: Platform): Plan | null {
-  const p = world.player;
-  let best: Plan | null = null;
-  let bestErr = Infinity;
-
-  for (const dir of [1, -1] as const) {
-    for (let charge = 0; charge <= 1.0001; charge += 0.02) {
-      const { vx, vy } = launch(charge);
-      const trace = traceJump(
-        p.x, p.y, vx * dir, vy, p.w / 2, p.h / 2,
-        world.platforms, 300, FIXED_DT
-      );
-      if (trace.landedOn !== target.id) continue;
-      // Prefer landing near the middle of the target: most margin for error.
-      const landX = trace.points[trace.landedAt].x;
-      const err = Math.abs(landX - (target.x + target.w / 2));
-      if (err < bestErr) {
-        bestErr = err;
-        best = { dir, holdFor: charge * T.CHARGE_TIME, held: 0 };
-      }
-    }
-  }
-  return best;
-}
+import { Bot, EXPERT, NAIVE } from '../src/sim/bot';
 
 interface RunResult {
   metres: number;
@@ -53,9 +23,11 @@ interface RunResult {
   stuck: number;
   coins: number;
   stomps: number;
+  maxCombo: number;
+  perfects: number;
 }
 
-function playRun(seed: number, maxSeconds = 180): RunResult {
+function playRun(seed: number, expert: boolean, maxSeconds = 300): RunResult {
   const world = new World({
     mode: 'infinity',
     seed,
@@ -63,70 +35,25 @@ function playRun(seed: number, maxSeconds = 180): RunResult {
     diffOffsetM: 0,
     lavaMult: 1,
   });
-  let plan: Plan | null = null;
-  let stuck = 0;
+  const bot = new Bot(expert ? EXPERT : NAIVE);
   let t = 0;
 
   while (world.state === 'playing' && t < maxSeconds) {
-    const p = world.player;
-    if (p.onGround && !plan) {
-      const target = nextTarget(world);
-      // A crumbled platform reforms in a couple of seconds. Jumping past it
-      // would mean clearing two gaps at once, which nothing guarantees - so
-      // wait for it, exactly as a player would.
-      if (target?.gone) {
-        world.step(FIXED_DT, { dir: 0, held: false });
-        world.drainEvents();
-        t += FIXED_DT;
-        continue;
-      }
-      if (target) {
-        plan = solve(world, target);
-        if (!plan) {
-          stuck++;
-          // Fall back to a full-charge hop so the run can continue and we still
-          // record how often the generator produced something unsolvable.
-          plan = { dir: p.x < T.W / 2 ? 1 : -1, holdFor: T.CHARGE_TIME, held: 0 };
-        }
-      } else {
-        plan = { dir: 1, holdFor: T.CHARGE_TIME, held: 0 };
-      }
-    }
-
-    let input: Input = { dir: 0, held: false };
-    if (plan) {
-      const done = plan.held >= plan.holdFor;
-      input = { dir: plan.dir, held: !done };
-      plan.held += FIXED_DT;
-      if (done) plan = null;
-    }
-
-    world.step(FIXED_DT, input);
+    world.step(FIXED_DT, bot.step(world));
     world.drainEvents();
     t += FIXED_DT;
-    if (!world.player.onGround && plan === null) {
-      // airborne: keep holding nothing, wait for landing
-    }
   }
 
   return {
     metres: world.maxMetres,
     seconds: world.seconds,
     cause: world.state === 'playing' ? 'timeout' : (world.cause ?? 'cleared'),
-    stuck,
+    stuck: bot.stuck,
     coins: world.coins,
     stomps: world.stomps,
+    maxCombo: world.maxCombo,
+    perfects: world.perfects,
   };
-}
-
-function nextTarget(world: World): Platform | null {
-  const p = world.player;
-  let best: Platform | null = null;
-  for (const pl of world.platforms) {
-    if (pl.y <= p.y + 12) continue;
-    if (!best || pl.y < best.y) best = pl as Platform;
-  }
-  return best;
 }
 
 function main(): void {
@@ -137,32 +64,39 @@ function main(): void {
   };
   const runs = num('--runs', 200);
   const seed0 = num('--seed', 1);
+  const si = args.indexOf('--skill');
+  const expert = si >= 0 && args[si + 1] === 'expert';
 
   const results: RunResult[] = [];
-  for (let i = 0; i < runs; i++) results.push(playRun(seed0 + i));
+  for (let i = 0; i < runs; i++) results.push(playRun(seed0 + i, expert));
 
   const metres = results.map((r) => r.metres).sort((a, b) => a - b);
   const totalStuck = results.reduce((s, r) => s + r.stuck, 0);
   const runsWithStuck = results.filter((r) => r.stuck > 0).length;
   const pct = (q: number) => metres[Math.floor((metres.length - 1) * q)].toFixed(1);
+  const avg = (f: (r: RunResult) => number) =>
+    (results.reduce((s, r) => s + f(r), 0) / runs).toFixed(1);
   const causes = results.reduce<Record<string, number>>((m, r) => {
     m[r.cause] = (m[r.cause] ?? 0) + 1;
     return m;
   }, {});
 
-  console.log(`\n=== bot-play: ${runs} runs (seeds ${seed0}..${seed0 + runs - 1}) ===`);
+  const label = expert ? 'expert' : 'naive';
+  console.log(`\n=== bot-play (${label}): ${runs} runs (seeds ${seed0}..${seed0 + runs - 1}) ===`);
   console.log(`unreachable platforms : ${totalStuck} (in ${runsWithStuck} runs)`);
   console.log(`metres  p10/p50/p90    : ${pct(0.1)} / ${pct(0.5)} / ${pct(0.9)}`);
   console.log(`metres  min/max        : ${metres[0].toFixed(1)} / ${metres[metres.length - 1].toFixed(1)}`);
-  console.log(`avg seconds            : ${(results.reduce((s, r) => s + r.seconds, 0) / runs).toFixed(1)}`);
-  console.log(`avg coins / stomps     : ${(results.reduce((s, r) => s + r.coins, 0) / runs).toFixed(1)} / ${(results.reduce((s, r) => s + r.stomps, 0) / runs).toFixed(1)}`);
+  console.log(`avg seconds            : ${avg((r) => r.seconds)}`);
+  console.log(`avg coins / stomps     : ${avg((r) => r.coins)} / ${avg((r) => r.stomps)}`);
+  console.log(`avg combo / perfects   : ${avg((r) => r.maxCombo)} / ${avg((r) => r.perfects)}`);
   console.log(`end causes             : ${JSON.stringify(causes)}`);
 
-  if (totalStuck > 0) {
+  if (!expert && totalStuck > 0) {
     console.error(`\nFAIL: generator produced ${totalStuck} unreachable platform(s).`);
     process.exit(1);
   }
-  console.log('\nOK: every generated platform was reachable by a legal jump.\n');
+  if (!expert) console.log('\nOK: every generated platform was reachable by a legal jump.\n');
+  else console.log('');
 }
 
 main();

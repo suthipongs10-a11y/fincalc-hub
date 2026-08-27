@@ -67,7 +67,16 @@ export function traceJump(
   platforms: readonly Platform[],
   steps: number,
   dt: number,
-  out: TraceResult = createTrace()
+  out: TraceResult = createTrace(),
+  /**
+   * Seconds to advance the moving platforms BEFORE the jump starts.
+   *
+   * The live preview leaves this at 0: it answers "where do I land if I release
+   * now". A planner cannot — it decides on touchdown and then holds the charge
+   * for up to CHARGE_TIME, by which point a 47 px/s platform has drifted 35 px
+   * and the landing it planned is not there any more.
+   */
+  preRoll = 0
 ): TraceResult {
   const points = out.points;
   let count = 0;
@@ -100,6 +109,22 @@ export function traceJump(
     m.range = p.range;
     movingById.set(m.id, m);
     movingCount++;
+  }
+
+  for (let r = 0; r < Math.round(preRoll / dt); r++) {
+    for (let mi = 0; mi < movingCount; mi++) {
+      const m = movingScratch[mi];
+      m.x += m.vx * dt;
+      const lo = Math.max(0, m.homeX - m.range) - m.w / 2;
+      const hi = Math.min(T.W, m.homeX + m.range) - m.w / 2;
+      if (m.x < lo) {
+        m.x = lo;
+        m.vx = -m.vx;
+      } else if (m.x > hi) {
+        m.x = hi;
+        m.vx = -m.vx;
+      }
+    }
   }
 
   let x = px;

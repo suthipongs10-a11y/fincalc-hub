@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { claimableCount } from '@/systems/missions';
 import { claimablePass } from '@/systems/pass';
 import { activeEvent } from '@/config/events';
+import { DEMO_SEEDS } from '@/config/demo';
 import { getStatus } from '@/systems/rewards';
 import { loadSave, updateSave } from '@/systems/save';
 import { synth } from '@/systems/audio';
@@ -135,6 +136,16 @@ export class TitleScene extends Phaser.Scene {
     }));
     const passReady = claimablePass(save);
     if (passReady > 0) this.badge(cx + 132, 528, passReady);
+
+    // Watch the bot. Seeded from a shortlist of runs the expert policy is
+    // measured to play deep, so the showcase reliably reaches the upper biomes
+    // instead of showing a median run that dies in the forest.
+    this.at(
+      button(this, cx, 582, t('title.watch'), () => this.scene.start('Game', {
+        cfg: { ...infinityRun(), seed: DEMO_SEEDS[(Math.random() * DEMO_SEEDS.length) | 0] },
+        demo: true,
+      }), { width: 288, height: 36, color: 0x1f3350, textColor: UI.ink, fontSize: '14px' })
+    );
 
     // A live event is the reason to play right now, so it sits above the fold.
     const event = activeEvent();

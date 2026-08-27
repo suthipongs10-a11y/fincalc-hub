@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { T } from '@/config/tuning';
 import { BIOMES } from '@/config/biomes';
+import { DEMO_SEEDS } from '@/config/demo';
 import { t } from '@/i18n';
 import { World } from '@/sim/world';
-import type { RunConfig, SimEvent } from '@/sim/types';
+import type { Input as SimInput, RunConfig, SimEvent } from '@/sim/types';
 import { Renderer25D } from '@/render/r25d/Renderer25D';
 import type { Renderer } from '@/render/Renderer';
 import { InputSystem } from '@/systems/input';
+import { Bot, EXPERT } from '@/sim/bot';
 import { playEvent, synth } from '@/systems/audio';
 import { music } from '@/systems/music';
 import { loadSave, updateSave } from '@/systems/save';
@@ -17,6 +19,11 @@ import { HUD } from '@/ui/HUD';
 export interface GameSceneData {
   cfg: RunConfig;
   stageId?: number;
+  /**
+   * Hand the run to the bot and watch. Nothing is saved, no score is submitted
+   * and no ad is shown — a demo run is not a run.
+   */
+  demo?: boolean;
 }
 
 /**
@@ -37,6 +44,13 @@ export class GameScene extends Phaser.Scene {
   private tutorialStep = 0;
   private tutorialTime = 0;
   private ending = false;
+  private bot?: Bot;
+  /** Bound once: `step` is called up to 120 times a second. */
+  private botPoll = (): SimInput => this.bot!.step(this.world);
+  private demoUi?: Phaser.GameObjects.Container;
+  private demoIntent?: Phaser.GameObjects.Text;
+  /** Runs the demo has played, so it can roll on to a fresh seed on death. */
+  private demoRun = 0;
 
   constructor() {
     super('Game');
@@ -64,7 +78,12 @@ export class GameScene extends Phaser.Scene {
       music.play(this.world.biome);
     });
 
-    if (!save.flags.tutorialDone && this.data_.cfg.mode === 'infinity') this.showTutorial(1);
+    if (this.data_.demo) {
+      this.bot = new Bot(EXPERT);
+      this.showDemoUi();
+    } else if (!save.flags.tutorialDone && this.data_.cfg.mode === 'infinity') {
+      this.showTutorial(1);
+    }
 
     this.events.once('shutdown', () => this.teardown());
   }
@@ -72,7 +91,13 @@ export class GameScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     if (this.ending) return;
     const dt = Math.min(delta, 100) / 1000;
-    this.world.step(dt, this.input_.read());
+    // The bot reads the same World and returns the same two-field Input a
+    // finger produces, so a demo run is played under exactly the rules a human
+    // plays under — no extra reach, no extra speed. It is passed as a callback
+    // so the world polls it once per simulation tick rather than once per
+    // rendered frame; a finger is sampled per frame, which is correct for it.
+    if (this.bot) this.world.step(dt, this.botPoll);
+    else this.world.step(dt, this.input_.read());
 
     for (const e of this.world.drainEvents()) {
       playEvent(e);
@@ -87,6 +112,9 @@ export class GameScene extends Phaser.Scene {
 
     this.view.draw(this.world, this.time.now);
     this.hud.update(this.world, this);
+    if (this.bot && this.demoIntent) {
+      this.demoIntent.setText(t(`demo.intent.${this.bot.status.intent}`));
+    }
     if (this.tutorial) this.updateTutorial(dt);
   }
 
@@ -213,10 +241,58 @@ export class GameScene extends Phaser.Scene {
    * it, so a rewarded revive can drop the player straight back into the same
    * world with its lava, level and score intact.
    */
+  /**
+   * The demo banner: what the bot is doing, and how to leave.
+   *
+   * The intent line is the point of it. Watching a bot climb tells you nothing
+   * about WHY it took the platform it took — naming the decision turns the demo
+   * into an explanation of the game's options rather than a screensaver.
+   */
+  private showDemoUi(): void {
+    const c = this.add.container(0, 0).setDepth(60).setScrollFactor(0);
+    const g = this.add.graphics();
+    g.fillStyle(0x0b1020, 0.72);
+    g.fillRoundedRect(T.W / 2 - 92, T.H - 62, 184, 44, 10);
+    g.lineStyle(1.5, 0x4ecdc4, 0.5);
+    g.strokeRoundedRect(T.W / 2 - 92, T.H - 62, 184, 44, 10);
+    const badge = this.add
+      .text(T.W / 2, T.H - 50, t('demo.badge'), { ...FONT.small, color: '#4ecdc4' })
+      .setOrigin(0.5);
+    this.demoIntent = this.add
+      .text(T.W / 2, T.H - 34, '', { ...FONT.small, color: '#e8eef7' })
+      .setOrigin(0.5)
+      .setAlpha(0.85);
+    const hint = this.add
+      .text(T.W / 2, T.H - 78, t('demo.exit'), { ...FONT.small, color: '#8fa3c8' })
+      .setOrigin(0.5)
+      .setAlpha(0.7);
+    c.add([g, badge, this.demoIntent, hint]);
+    this.demoUi = c;
+
+    // Any touch leaves. A demo the viewer cannot escape is a trap, and this
+    // scene otherwise reads every touch as a charge.
+    this.input.once('pointerdown', () => {
+      if (this.data_.demo) this.scene.start('Title');
+    });
+  }
+
   private finish(): void {
     if (this.ending) return;
     this.ending = true;
     this.input_.release();
+    if (this.data_.demo) {
+      // A demo run is not a run: no score, no save, no ad, no game-over screen.
+      // Roll on to the next showcase seed so the reel keeps playing.
+      this.demoRun++;
+      this.time.delayedCall(1400, () => {
+        if (!this.scene.isActive()) return;
+        this.scene.restart({
+          cfg: { ...this.data_.cfg, seed: DEMO_SEEDS[this.demoRun % DEMO_SEEDS.length] },
+          demo: true,
+        });
+      });
+      return;
+    }
     this.time.delayedCall(450, () => {
       this.scene.pause();
       this.scene.launch('GameOver', {
@@ -241,5 +317,6 @@ export class GameScene extends Phaser.Scene {
     this.input_?.destroy();
     this.hud?.destroy();
     this.tutorial?.destroy();
+    this.demoUi?.destroy();
   }
 }

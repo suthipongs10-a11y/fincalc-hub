@@ -159,5 +159,14 @@
   "item.scope": "Hawk Eye",
   "item.slow": "Time Glass",
   "item.rocket": "Sky Rocket",
-  "hud.level": "Level {n}"
+  "hud.level": "Level {n}",
+  "title.watch": "▶  Watch the bot play",
+  "demo.badge": "BOT PLAYING",
+  "demo.exit": "tap to exit",
+  "demo.intent.climb": "climbing",
+  "demo.intent.stomp": "stomping",
+  "demo.intent.item": "grabbing item",
+  "demo.intent.spring": "taking spring",
+  "demo.intent.escape": "outrunning lava",
+  "demo.intent.wait": "waiting for reform"
 }
