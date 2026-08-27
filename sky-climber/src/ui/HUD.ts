@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { T } from '@/config/tuning';
+import { GROWTH, T } from '@/config/tuning';
 import { t } from '@/i18n';
 import { FONT, UI } from '@/ui/theme';
 import type { World } from '@/sim/world';
@@ -11,6 +11,7 @@ import type { World } from '@/sim/world';
  */
 export class HUD {
   private hearts: Phaser.GameObjects.Graphics;
+  private buffs: Phaser.GameObjects.Graphics;
   private metres: Phaser.GameObjects.Text;
   private coins: Phaser.GameObjects.Text;
   private combo: Phaser.GameObjects.Text;
@@ -20,6 +21,7 @@ export class HUD {
   constructor(scene: Phaser.Scene, goalM?: number, stageId?: number) {
     const d = 20;
     this.hearts = scene.add.graphics().setDepth(d);
+    this.buffs = scene.add.graphics().setDepth(d);
     // A dark outline, not just a colour: the HUD has to stay legible over a
     // near-white cloud sky and a near-black abyss without changing per biome.
     this.metres = scene.add
@@ -87,12 +89,55 @@ export class HUD {
       }
     }
 
+    this.drawStatus(world);
+
     if (world.combo > 1 && world.combo !== this.lastCombo) {
       this.combo.setText(t('hud.combo', { n: world.combo })).setAlpha(1).setScale(1.4);
       scene.tweens.add({ targets: this.combo, scale: 1, duration: 180, ease: 'Back.out' });
       scene.tweens.add({ targets: this.combo, alpha: 0, delay: 500, duration: 400 });
     }
     this.lastCombo = world.combo;
+  }
+
+  /**
+   * Growth pips and active buffs, under the hearts.
+   *
+   * The player's own sprite already grows with the level, so the pips are a
+   * confirmation rather than the primary read — kept small and quiet.
+   */
+  private drawStatus(world: World): void {
+    const p = world.player;
+    this.buffs.clear();
+
+    for (let i = 0; i < GROWTH.levels; i++) {
+      const x = 16 + i * 9;
+      const filled = i < p.level;
+      this.buffs.fillStyle(0x0b1020, 0.4);
+      this.buffs.fillRoundedRect(x - 3.5, 38, 7, 5, 2);
+      this.buffs.fillStyle(filled ? 0x9bd44b : 0x3a4155, filled ? 1 : 0.5);
+      this.buffs.fillRoundedRect(x - 3, 38.5, 6, 4, 2);
+    }
+
+    // One chip per running buff, in a fixed order so their positions are stable.
+    const active: Array<[number, number]> = [];
+    if (p.aura > 0) active.push([0x64dfdf, p.aura]);
+    if (p.scope > 0) active.push([0xb388ff, p.scope / 10]);
+    if (p.slow > 0) active.push([0x8ecae6, p.slow / 7]);
+    if (p.magnet > 0) active.push([0xef476f, p.magnet / 9]);
+    if (p.orb > 0) active.push([0xffd60a, p.orb / 8]);
+    active.forEach(([color, k], i) => {
+      const x = 18 + i * 20;
+      const y = 56;
+      this.buffs.fillStyle(0x0b1020, 0.5);
+      this.buffs.fillCircle(x, y, 9);
+      this.buffs.fillStyle(color, 0.9);
+      this.buffs.fillCircle(x, y, 7);
+      // A shrinking arc doubles as the timer.
+      this.buffs.lineStyle(2, 0xffffff, 0.85);
+      this.buffs.beginPath();
+      this.buffs.arc(x, y, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, k));
+      this.buffs.strokePath();
+    });
   }
 
   /** Flash a perfect-landing call-out just above the character. */
@@ -136,6 +181,7 @@ export class HUD {
 
   destroy(): void {
     this.hearts.destroy();
+    this.buffs.destroy();
     this.metres.destroy();
     this.coins.destroy();
     this.combo.destroy();

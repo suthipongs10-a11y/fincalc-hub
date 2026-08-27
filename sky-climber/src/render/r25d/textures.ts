@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { ItemKind } from '@/sim/types';
 import { ITEMS } from '@/config/items';
+import { GROWTH } from '@/config/tuning';
 import { CREATURES, drawCreature, drawPlayer, type PlayerState } from '@/render/r25d/creatures';
 import { Pix, scale } from '@/render/r25d/pixel';
 
@@ -16,8 +17,7 @@ import { Pix, scale } from '@/render/r25d/pixel';
 export const ART_SCALE = 3;
 
 export const TEX = {
-  player: (big: boolean, state: PlayerState, frame: 0 | 1) =>
-    `pl_${big ? 'b' : 's'}_${state}_${frame}`,
+  player: (level: number, state: PlayerState, frame: 0 | 1) => `pl_${level}_${state}_${frame}`,
   enemy: (defId: string, frame: 0 | 1) => `en_${defId}_${frame}`,
   item: (kind: ItemKind) => `it_${kind}`,
   box: (used: boolean) => `box_${used ? 1 : 0}`,
@@ -31,10 +31,10 @@ function register(scene: Phaser.Scene, key: string, pix: Pix): void {
 
 /** Player sprites depend on the equipped skin, so they rebuild when it changes. */
 export function buildPlayerTextures(scene: Phaser.Scene, color: number): void {
-  for (const big of [false, true]) {
+  for (let level = 1; level <= GROWTH.levels; level++) {
     for (const state of ['idle', 'air'] as PlayerState[]) {
       for (const frame of [0, 1] as const) {
-        register(scene, TEX.player(big, state, frame), drawPlayer(color, big, state, frame));
+        register(scene, TEX.player(level, state, frame), drawPlayer(color, level, state, frame));
       }
     }
   }
@@ -90,6 +90,39 @@ function drawItem(kind: ItemKind, color: number): Pix {
       p.ellipse(cx + 2.5, 5, 3, 3, color);
       p.tri(cx - 5.5, 6, cx + 5.5, 6, cx, 12, color);
       p.ellipse(cx - 3, 4, 1.1, 1.1, 0xffd6e0);
+      break;
+    case 'aura':
+      // A ring with a gap, orbited by a mote: a shield you can see turning.
+      for (let a = 0; a < Math.PI * 2; a += 0.22) {
+        if (a > 1.1 && a < 1.9) continue;
+        p.set(Math.round(cx + Math.cos(a) * 5.6), Math.round(7 + Math.sin(a) * 5.6), color);
+      }
+      p.ellipse(cx, 7, 3, 3, 0xe8fbff);
+      p.ellipse(cx + 5.5, 3, 1.6, 1.6, 0xffffff);
+      break;
+    case 'scope':
+      // Crosshair over a lens.
+      p.ellipse(cx, 7, 5.5, 5.5, color);
+      p.ellipse(cx, 7, 3.4, 3.4, 0x1a1430);
+      p.rect(Math.round(cx), 0, 1, 14, color);
+      p.rect(0, 7, 14, 1, color);
+      p.ellipse(cx, 7, 1.2, 1.2, 0xffffff);
+      break;
+    case 'slow':
+      // An hourglass: two triangles pinched at the waist.
+      p.tri(2, 1, 11, 1, cx, 7, color);
+      p.tri(2, 13, 11, 13, cx, 7, color);
+      p.rect(2, 0, 10, 2, 0xe8eef7);
+      p.rect(2, 12, 10, 2, 0xe8eef7);
+      p.ellipse(cx, 10, 2, 1.4, 0xfff3b0);
+      break;
+    case 'rocket':
+      // Thai sky rocket: a slim body, fins and a flame.
+      p.ellipse(cx, 6, 2.6, 5.5, 0xe8eef7);
+      p.tri(cx - 3, 4, cx, -2, cx + 3, 4, color);
+      p.tri(2, 12, 5, 6, 5, 12, color);
+      p.tri(12, 12, 9, 6, 9, 12, color);
+      p.ellipse(cx, 12, 2, 2.4, 0xffd166);
       break;
     case 'magnet':
       // A horseshoe: two prongs, a bridge, and bright tips.

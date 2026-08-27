@@ -22,6 +22,10 @@ import { button, panel, text, toast } from '@/ui/widgets';
  * a gradient. The character stands on a plinth in whichever skin is equipped,
  * which is also the only preview the shop needs.
  */
+/** Mid-ladder body for the menu portrait: tall enough to read, short enough
+ *  to sit clear of the title above it. */
+const PREVIEW_LEVEL = 3;
+
 export class TitleScene extends Phaser.Scene {
   private bg!: Phaser.GameObjects.Graphics;
   private backdrop = new Backdrop();
@@ -42,7 +46,7 @@ export class TitleScene extends Phaser.Scene {
     buildTextures(this, skin.color);
 
     // --- title ------------------------------------------------------------
-    const logo = text(this, cx, 74, t('app.title'), {
+    const logo = text(this, cx, 70, t('app.title'), {
       ...FONT.h1,
       fontSize: '52px',
       color: '#ffffff',
@@ -51,9 +55,9 @@ export class TitleScene extends Phaser.Scene {
     }).setDepth(3);
     logo.setShadow(0, 5, '#00000070', 10, false, true);
     this.tweens.add({
-      targets: logo, y: 70, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+      targets: logo, y: 66, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut',
     });
-    text(this, cx, 106, t('app.subtitle'), {
+    text(this, cx, 100, t('app.subtitle'), {
       ...FONT.small, fontSize: '13px', color: '#cfe3ff',
     })
       .setDepth(3)
@@ -62,16 +66,16 @@ export class TitleScene extends Phaser.Scene {
     // --- character plinth ---------------------------------------------------
     const plinth = this.add.graphics().setDepth(2);
     plinth.fillStyle(0x0b1020, 0.35);
-    plinth.fillEllipse(cx, 186, 76, 13);
+    plinth.fillEllipse(cx, 192, 76, 13);
     plinth.fillStyle(skin.color, 0.14);
-    plinth.fillCircle(cx, 158, 34);
+    plinth.fillCircle(cx, 156, 32);
     // The texture is already ART_SCALE (3x), so this is the on-screen multiple.
     const hero = this.add
-      .image(cx, 158, TEX.player(false, 'idle', 0))
-      .setScale(1.7)
+      .image(cx, 154, TEX.player(PREVIEW_LEVEL, 'idle', 0))
+      .setScale(1.2)
       .setDepth(3);
     this.tweens.add({
-      targets: hero, y: 152, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+      targets: hero, y: 148, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut',
     });
     // Two-frame idle, driven by the same cadence the game uses.
     this.time.addEvent({
@@ -79,7 +83,7 @@ export class TitleScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         const f = hero.texture.key.endsWith('_0') ? 1 : 0;
-        hero.setTexture(TEX.player(false, 'idle', f as 0 | 1));
+        hero.setTexture(TEX.player(PREVIEW_LEVEL, 'idle', f as 0 | 1));
       },
     });
 

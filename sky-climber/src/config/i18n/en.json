@@ -154,5 +154,10 @@
   "event.rush": "Lava Rush",
   "event.active": "Live now: {n}",
   "item.magnet": "Coin Magnet",
-  "hud.perfect": "Perfect! x{n}"
+  "hud.perfect": "Perfect! x{n}",
+  "item.aura": "Guardian Aura",
+  "item.scope": "Hawk Eye",
+  "item.slow": "Time Glass",
+  "item.rocket": "Sky Rocket",
+  "hud.level": "Level {n}"
 }

@@ -17,6 +17,10 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
   heart: { id: 'heart', nameKey: 'item.heart', color: 0xff4d6d, weight: 10 },
   fruit: { id: 'fruit', nameKey: 'item.fruit', color: 0xffb703, weight: 0 },
   magnet: { id: 'magnet', nameKey: 'item.magnet', color: 0xef476f, weight: 15 },
+  aura: { id: 'aura', nameKey: 'item.aura', color: 0x64dfdf, weight: 18 },
+  scope: { id: 'scope', nameKey: 'item.scope', color: 0xb388ff, weight: 14 },
+  slow: { id: 'slow', nameKey: 'item.slow', color: 0x8ecae6, weight: 12 },
+  rocket: { id: 'rocket', nameKey: 'item.rocket', color: 0xff6b35, weight: 12 },
 };
 
 /**
@@ -25,31 +29,50 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
  * daily-challenge runs stay identical for everyone.
  */
 export function boxTable(
-  size: 'small' | 'big',
+  level: number,
+  maxLevel: number,
   power: 'none' | 'chili' | 'feather',
   hearts: number,
   maxHearts: number
 ): Array<{ item: ItemKind; weight: number }> {
-  if (size === 'small') return [{ item: 'mushroom', weight: 100 }];
+  // Below halfway the box almost always grows you: falling behind on size is
+  // what makes a run spiral, so the box is the way back up.
+  if (level <= Math.ceil(maxLevel / 2)) {
+    return [
+      { item: 'mushroom', weight: 70 },
+      { item: 'aura', weight: 20 },
+      { item: 'rocket', weight: 10 },
+    ];
+  }
   if (power === 'none') {
     return [
-      { item: 'chili', weight: 40 },
-      { item: 'feather', weight: 40 },
-      { item: 'magnet', weight: 20 },
+      { item: 'chili', weight: 26 },
+      { item: 'feather', weight: 26 },
+      { item: 'magnet', weight: 14 },
+      { item: 'aura', weight: 14 },
+      { item: 'scope', weight: 12 },
+      { item: 'mushroom', weight: 8 },
     ];
   }
   if (hearts < maxHearts) {
     return [
-      { item: 'heart', weight: 35 },
-      { item: 'orb', weight: 20 },
-      { item: 'magnet', weight: 15 },
-      { item: 'fruit', weight: 30 },
+      { item: 'heart', weight: 24 },
+      { item: 'orb', weight: 14 },
+      { item: 'aura', weight: 14 },
+      { item: 'scope', weight: 12 },
+      { item: 'slow', weight: 10 },
+      { item: 'magnet', weight: 10 },
+      { item: 'fruit', weight: 16 },
     ];
   }
   return [
-    { item: 'orb', weight: 25 },
-    { item: 'magnet', weight: 20 },
-    { item: 'fruit', weight: 55 },
+    { item: 'orb', weight: 16 },
+    { item: 'aura', weight: 16 },
+    { item: 'scope', weight: 14 },
+    { item: 'slow', weight: 12 },
+    { item: 'rocket', weight: 10 },
+    { item: 'magnet', weight: 12 },
+    { item: 'fruit', weight: 20 },
   ];
 }
 

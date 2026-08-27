@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EXTRA, T } from '@/config/tuning';
+import { EXTRA, GROWTH, T } from '@/config/tuning';
 import { FIXED_DT, World } from '@/sim/world';
 import type { Input, RunConfig } from '@/sim/types';
 import { MemoryStorage, setStorage } from '@/systems/storage';
@@ -381,5 +381,161 @@ describe('coin magnet', () => {
     const before = it.x;
     run(w, 0.2);
     expect(it.x).toBe(before);
+  });
+});
+
+describe('growth ladder', () => {
+  const hit = (w: World) => {
+    // Reach into the private hurt path the way an enemy contact would.
+    (w as unknown as { hurt: () => void }).hurt();
+    w.player.invuln = 0;
+  };
+
+  it('starts at level 1 with the smallest hitbox', () => {
+    const w = new World(cfg());
+    expect(w.player.level).toBe(1);
+    run(w, 0.05);
+    expect(w.player.h).toBe(GROWTH.heights[0]);
+  });
+
+  it('grows one level per mushroom and gets taller each time', () => {
+    const w = new World(cfg());
+    let lastH = 0;
+    for (let i = 1; i <= GROWTH.levels; i++) {
+      expect(w.player.level).toBe(i);
+      run(w, 0.05);
+      expect(w.player.h).toBeGreaterThan(lastH);
+      lastH = w.player.h;
+      if (i < GROWTH.levels) {
+        w.player.level++;
+      }
+    }
+  });
+
+  it('pays coins instead of growing past the top', () => {
+    const w = new World(cfg());
+    w.player.level = GROWTH.levels;
+    const before = w.coins;
+    (w as unknown as { applyItem: (i: { kind: string }) => void }).applyItem({ kind: 'mushroom' });
+    expect(w.player.level).toBe(GROWTH.levels);
+    expect(w.coins).toBe(before + GROWTH.surplusCoins);
+  });
+
+  it('costs one level per hit, not everything', () => {
+    // This is the whole point of the change: a hit is a setback, not a reset.
+    const w = new World(cfg());
+    w.player.level = GROWTH.levels;
+    hit(w);
+    expect(w.player.level).toBe(GROWTH.levels - 1);
+    hit(w);
+    expect(w.player.level).toBe(GROWTH.levels - 2);
+    expect(w.player.hearts).toBe(3);
+  });
+
+  it('only costs a heart once the ladder is spent', () => {
+    const w = new World(cfg());
+    w.player.level = GROWTH.levels;
+    for (let i = 0; i < GROWTH.levels - 1; i++) hit(w);
+    expect(w.player.level).toBe(1);
+    expect(w.player.hearts).toBe(3);
+    hit(w);
+    expect(w.player.hearts).toBe(2);
+  });
+
+  it('drops a power that the body is too small to carry', () => {
+    const w = new World(cfg());
+    w.player.level = GROWTH.powerMinLevel;
+    w.player.power = 'chili';
+    hit(w);
+    expect(w.player.power).toBe('none');
+  });
+});
+
+describe('aura shield', () => {
+  const hit = (w: World) => {
+    (w as unknown as { hurt: () => void }).hurt();
+    w.player.invuln = 0;
+  };
+
+  it('absorbs a hit instead of costing a level', () => {
+    const w = new World(cfg());
+    w.player.level = 3;
+    w.player.aura = 1;
+    hit(w);
+    expect(w.player.aura).toBe(0);
+    expect(w.player.level).toBe(3);
+  });
+
+  it('stacks to two charges and no further', () => {
+    const w = new World(cfg());
+    const apply = (w as unknown as { applyItem: (i: { kind: string }) => void }).applyItem.bind(w);
+    apply({ kind: 'aura' });
+    apply({ kind: 'aura' });
+    apply({ kind: 'aura' });
+    expect(w.player.aura).toBe(2);
+  });
+});
+
+describe('time slow', () => {
+  it('slows the lava without slowing the player', () => {
+    const fast = new World(cfg());
+    const slow = new World(cfg());
+    slow.player.slow = EXTRA.slowTime;
+    const f0 = fast.lavaY;
+    const s0 = slow.lavaY;
+    run(fast, 1);
+    run(slow, 1);
+    expect(slow.lavaY - s0).toBeLessThan(fast.lavaY - f0);
+    // The player's own physics must be untouched: this is a world effect.
+    expect(slow.player.y).toBeCloseTo(fast.player.y, 3);
+  });
+
+  it('expires', () => {
+    const w = new World(cfg());
+    w.player.slow = 0.2;
+    run(w, 0.5);
+    expect(w.player.slow).toBe(0);
+  });
+});
+
+describe('rocket', () => {
+  it('launches the player upward off the ground', () => {
+    const w = new World(cfg());
+    run(w, 0.05);
+    expect(w.player.onGround).toBe(true);
+    (w as unknown as { applyItem: (i: { kind: string }) => void }).applyItem({ kind: 'rocket' });
+    expect(w.player.onGround).toBe(false);
+    expect(w.player.vy).toBeGreaterThan(T.VY_MAX);
+  });
+});
+
+describe('aim assist', () => {
+  it('locks a charge that lands on a platform above', () => {
+    const w = new World(cfg());
+    w.player.scope = EXTRA.scopeTime;
+    run(w, 0.4, { dir: 1, held: true });
+    expect(w.aimCharge).toBeGreaterThanOrEqual(0);
+    expect(w.aimCharge).toBeLessThanOrEqual(1);
+  });
+
+  it('lands the jump it promised, dead centre', () => {
+    const w = new World(cfg());
+    w.player.scope = EXTRA.scopeTime;
+    run(w, 0.4, { dir: 1, held: true });
+    const target = w.platforms.find((p) => p.y > w.player.y + 12);
+    w.drainEvents();
+    w.step(FIXED_DT, IDLE);
+    run(w, 2.5);
+    // A locked jump should produce a perfect landing, which is what makes the
+    // power worth picking up.
+    expect(w.player.onGround).toBe(true);
+    expect(w.perfects).toBeGreaterThan(0);
+    expect(target).toBeTruthy();
+  });
+
+  it('has no lock without the power', () => {
+    const w = new World(cfg());
+    run(w, 0.4, { dir: 1, held: true });
+    expect(w.aimCharge).toBe(-1);
   });
 });

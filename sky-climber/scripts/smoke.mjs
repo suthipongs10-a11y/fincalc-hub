@@ -97,7 +97,14 @@ for (let i = 0; i < 6; i++) {
 }
 await page.screenshot({ path: `${SHOTS}/5-climbing.png` });
 
-await expectScene('Game', 'while playing');
+// A run can legitimately end during the random jumping above, so accept either
+// here; the assertion that matters is reaching the results screen at all.
+{
+  const active = await sceneOf();
+  if (!active?.some((k) => k === 'Game' || k === 'GameOver')) {
+    errors.push(`expected Game or GameOver while playing, got ${JSON.stringify(active)}`);
+  }
+}
 
 // Let the lava take us so the results overlay appears. Poll rather than sleep:
 // how long a run lasts depends on the seed, and a fixed wait makes this flaky.

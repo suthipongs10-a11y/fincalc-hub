@@ -24,8 +24,13 @@ export class Pix {
   }
 
   set(x: number, y: number, color: number): void {
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    this.px[y][x] = color;
+    // Floor rather than trust the caller: a fractional coordinate indexes a row
+    // that does not exist, and the shape helpers derive coordinates from real
+    // numbers all over the place.
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return;
+    this.px[iy][ix] = color;
   }
 
   rect(x: number, y: number, w: number, h: number, color: number): void {

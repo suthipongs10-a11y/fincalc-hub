@@ -89,6 +89,25 @@ export const CHARGE = {
 } as const;
 
 /**
+ * Growth ladder.
+ *
+ * CLAUDE.md §1 originally locked a two-step SMB1 chain where any hit dropped
+ * the player straight back to small. The owner replaced it after playtesting:
+ * the game is hard enough on the jump alone, so a hit now costs one level out
+ * of five rather than everything. Recorded in STATUS.md per §7.
+ */
+export const GROWTH = {
+  levels: 5,
+  /** Hitbox height in px at each level. Width stays constant on purpose: the
+   *  horizontal aim should never get harder as a reward for playing well. */
+  heights: [14, 17, 20, 23, 26],
+  /** Fire and glide need a body big enough to carry them. */
+  powerMinLevel: 2,
+  /** Coins paid when a mushroom is collected at maximum size. */
+  surplusCoins: 12,
+} as const;
+
+/**
  * Mechanics added after the original spec. Kept out of `T` so the locked
  * physics set stays auditable; each is recorded in STATUS.md.
  */
@@ -117,6 +136,14 @@ export const EXTRA = {
   magnetRadius: 120,
   /** Pull speed at the edge of the radius, in px/s. */
   magnetPull: 420,
+  /** Seconds the aim assist lasts. */
+  scopeTime: 10,
+  /** Seconds of time-slow. */
+  slowTime: 7,
+  /** How much the world slows: lava and enemies only, never the player. */
+  slowFactor: 0.45,
+  /** Upward speed a rocket adds, in px/s. */
+  rocketBoost: 1150,
 } as const;
 
 /**

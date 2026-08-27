@@ -1,12 +1,12 @@
-import { CHARGE, EXTRA, T } from '@/config/tuning';
+import { CHARGE, EXTRA, GROWTH, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import {
   BOX_FRUIT_COINS,
   REDUNDANT_HEART_COINS,
-  REDUNDANT_MUSHROOM_COINS,
   boxTable,
 } from '@/config/items';
 import { LevelGen } from '@/sim/levelgen';
+import { createTrace, traceJump } from '@/sim/aim';
 import { Rng } from '@/sim/rng';
 import {
   clamp,
@@ -80,6 +80,14 @@ export class World {
   private sincePrune = 0;
   private nextFireId = 1;
   private prevBest: number;
+  /**
+   * Charge the aim assist will substitute on release, or -1 when it has no
+   * lock. Recomputed on a timer rather than every tick: it depends on where the
+   * player is standing, not on how far the meter has swung.
+   */
+  aimCharge = -1;
+  private aimCooldown = 0;
+  private aimTrace = createTrace();
   private reviveUsed = false;
 
   constructor(cfg: RunConfig, previousBestMetres = 0) {
@@ -102,7 +110,7 @@ export class World {
       charge: 0,
       chargeDir: 1,
       charging: false,
-      size: 'small',
+      level: 1,
       power: 'none',
       hearts: clamp(cfg.hearts, 1, MAX_HEARTS),
       invuln: 0,
@@ -110,6 +118,9 @@ export class World {
       fireCooldown: 0,
       gliding: false,
       magnet: 0,
+      aura: 0,
+      scope: 0,
+      slow: 0,
     };
     // Exactly one rubber-band gap below the player, so the first tick has
     // nothing to correct and the lava speed is honest from frame one.
@@ -240,8 +251,19 @@ export class World {
           p.charge = CHARGE.floor;
           p.chargeDir = 1;
         }
+        // Aim assist: lock onto the platform this direction is pointing at and
+        // solve for the charge that lands dead centre on it.
+        if (p.scope > 0) {
+          this.aimCooldown -= dt;
+          if (this.aimCooldown <= 0) {
+            this.aimCooldown = 0.2;
+            this.aimCharge = this.solveAim(p.facing);
+          }
+        } else {
+          this.aimCharge = -1;
+        }
       } else if (p.charging) {
-        this.doJump(p.charge);
+        this.doJump(p.scope > 0 && this.aimCharge >= 0 ? this.aimCharge : p.charge);
         p.charging = false;
         p.charge = 0;
         p.chargeDir = 1;
@@ -251,8 +273,43 @@ export class World {
       p.charging = false;
       p.charge = 0;
       p.chargeDir = 1;
+      this.aimCharge = -1;
       p.gliding = input.held && p.power === 'feather' && p.vy < 0;
     }
+  }
+
+  /**
+   * Search the charge range for the jump that lands closest to the centre of
+   * the lowest platform above the player, in the given direction.
+   *
+   * Runs a handful of times a second while aiming, not every tick — the answer
+   * only changes when the player or the platforms move.
+   */
+  private solveAim(facing: 1 | -1): number {
+    const p = this.player;
+    let bestCharge = -1;
+    let bestY = Infinity;
+    let bestErr = Infinity;
+
+    for (let charge = 0; charge <= 1.0001; charge += 0.025) {
+      const { vx, vy } = launch(charge);
+      const tr = traceJump(
+        p.x, p.y, vx * facing, vy, p.w / 2, p.h / 2,
+        this.gen.platforms, 300, FIXED_DT, this.aimTrace
+      );
+      if (tr.landedOn < 0) continue;
+      const pl = this.gen.platforms.find((q) => q.id === tr.landedOn);
+      if (!pl || pl.y <= p.y + 12) continue;
+      const err = Math.abs(tr.points[tr.landedAt].x - (pl.x + pl.w / 2));
+      // Lowest reachable platform first; among charges that reach it, the one
+      // that lands nearest its centre.
+      if (pl.y < bestY - 0.001 || (Math.abs(pl.y - bestY) < 0.001 && err < bestErr)) {
+        bestY = pl.y;
+        bestErr = err;
+        bestCharge = charge;
+      }
+    }
+    return bestCharge;
   }
 
   private doJump(charge: number): void {
@@ -267,7 +324,7 @@ export class World {
 
   private updatePlayer(dt: number): void {
     const p = this.player;
-    p.h = p.size === 'big' ? 22 : 14;
+    p.h = GROWTH.heights[Math.min(GROWTH.levels, Math.max(1, p.level)) - 1];
 
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
     if (p.orb > 0) p.orb = Math.max(0, p.orb - dt);
@@ -275,6 +332,8 @@ export class World {
       p.magnet = Math.max(0, p.magnet - dt);
       this.pullPickups(dt);
     }
+    if (p.scope > 0) p.scope = Math.max(0, p.scope - dt);
+    if (p.slow > 0) p.slow = Math.max(0, p.slow - dt);
 
     if (p.power === 'chili') {
       p.fireCooldown -= dt;
@@ -378,7 +437,13 @@ export class World {
     }
   }
 
+  /** Everything the slow power affects runs on this scaled delta. */
+  private get worldDt(): number {
+    return this.player.slow > 0 ? EXTRA.slowFactor : 1;
+  }
+
   private updateEnemies(dt: number): void {
+    dt *= this.worldDt;
     for (const e of this.gen.enemies) {
       if (!e.alive) continue;
       const def = BIOMES[biomeIndexAt(e.y / T.PX_PER_M)].enemies.find((d) => d.id === e.defId);
@@ -545,7 +610,7 @@ export class World {
       b.used = true;
       p.vy = -60; // knocked back down, like hitting a solid block
       this.events.push({ t: 'box' });
-      const table = boxTable(p.size, p.power, p.hearts, MAX_HEARTS);
+      const table = boxTable(p.level, GROWTH.levels, p.power, p.hearts, MAX_HEARTS);
       const kind = this.rng.weighted(table.map((e) => ({ item: e.item, weight: e.weight })));
       if (kind === 'fruit') {
         this.coins += BOX_FRUIT_COINS;
@@ -582,12 +647,12 @@ export class World {
         this.events.push({ t: 'coin', amount: 1 });
         return;
       case 'mushroom':
-        if (p.size === 'small') {
-          p.size = 'big';
-          this.events.push({ t: 'powerUp' });
+        if (p.level < GROWTH.levels) {
+          p.level++;
+          this.events.push({ t: 'grow', level: p.level });
         } else {
-          this.coins += REDUNDANT_MUSHROOM_COINS;
-          this.events.push({ t: 'coin', amount: REDUNDANT_MUSHROOM_COINS });
+          this.coins += GROWTH.surplusCoins;
+          this.events.push({ t: 'coin', amount: GROWTH.surplusCoins });
         }
         break;
       case 'heart':
@@ -604,10 +669,30 @@ export class World {
       case 'magnet':
         p.magnet = EXTRA.magnetTime;
         break;
+      case 'aura':
+        // Charges stack to two: one is a mistake forgiven, two is a plan.
+        p.aura = Math.min(2, p.aura + 1);
+        this.events.push({ t: 'powerUp' });
+        break;
+      case 'scope':
+        p.scope = EXTRA.scopeTime;
+        this.events.push({ t: 'powerUp' });
+        break;
+      case 'slow':
+        p.slow = EXTRA.slowTime;
+        this.events.push({ t: 'powerUp' });
+        break;
+      case 'rocket':
+        // One-shot climb. Cheap to grant, and the best feeling in the game.
+        p.vy = Math.max(p.vy, 0) + EXTRA.rocketBoost;
+        p.onGround = false;
+        p.standingOn = -1;
+        this.events.push({ t: 'rocket' });
+        break;
       case 'chili':
       case 'feather':
-        // Powers imply the big form, matching the SMB1-style chain in §1.
-        p.size = 'big';
+        // A power needs a body big enough to carry it, so it also grows you.
+        if (p.level < GROWTH.powerMinLevel) p.level = GROWTH.powerMinLevel;
         p.power = it.kind;
         p.fireCooldown = 0;
         this.events.push({ t: 'powerUp' });
@@ -652,12 +737,28 @@ export class World {
   private hurt(): void {
     const p = this.player;
     if (p.invuln > 0) return;
+    // An aura charge eats the hit outright: that is the whole point of it.
+    if (p.aura > 0) {
+      p.aura--;
+      p.invuln = T.INV_TIME;
+      this.events.push({ t: 'auraBreak' });
+      return;
+    }
+
     p.invuln = T.INV_TIME;
     this.combo = 0;
     // A hit ends the perfect streak too: it is a skill run, not a damage sponge.
     this.perfectStreak = 0;
-    if (p.size === 'big' || p.power !== 'none') {
-      p.size = 'small';
+
+    // One level per hit, not everything. Five levels of buffer is what keeps a
+    // game this demanding on the jump from also being brutal on contact.
+    if (p.level > 1) {
+      p.level--;
+      if (p.level < GROWTH.powerMinLevel) p.power = 'none';
+      this.events.push({ t: 'shrink', level: p.level });
+      return;
+    }
+    if (p.power !== 'none') {
       p.power = 'none';
       this.events.push({ t: 'hurt' });
       return;
@@ -676,7 +777,7 @@ export class World {
   // -- world systems --------------------------------------------------------
 
   private updateLava(dt: number): void {
-    const speed = lavaSpeed(this.maxMetres, this.cfg.lavaMult);
+    const speed = lavaSpeed(this.maxMetres, this.cfg.lavaMult) * this.worldDt;
     this.lavaY += speed * dt;
 
     // Rubber band: never let a strong player leave the pressure behind.

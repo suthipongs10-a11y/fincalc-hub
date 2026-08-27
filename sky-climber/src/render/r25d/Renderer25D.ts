@@ -326,6 +326,26 @@ export class Renderer25D implements Renderer {
       this.g.fillStyle(0xffd60a, 0.25 + Math.sin(t * 14) * 0.12);
       this.g.fillCircle(n.x, n.y, 22);
     }
+    if (p.aura > 0) {
+      // One orbiting mote per charge: the shield's strength is countable.
+      const r = 20 + p.h * 0.3;
+      this.g.lineStyle(2, 0x64dfdf, 0.28 + Math.sin(t * 3) * 0.08);
+      this.g.strokeCircle(n.x, n.y, r);
+      for (let i = 0; i < p.aura; i++) {
+        const a = t * 2.6 + (i * Math.PI * 2) / p.aura;
+        this.g.fillStyle(0xe8fbff, 0.9);
+        this.g.fillCircle(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 3.4);
+        this.g.fillStyle(0x64dfdf, 0.35);
+        this.g.fillCircle(n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 6);
+      }
+    }
+    if (p.slow > 0) {
+      // A slow sweep, so the remaining time is visible without a HUD bar.
+      this.g.lineStyle(2, 0x8ecae6, 0.5);
+      this.g.beginPath();
+      this.g.arc(n.x, n.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.slow / 7));
+      this.g.strokePath();
+    }
     if (p.magnet > 0) {
       // Shows the pull radius, so its reach is learnable rather than guessed.
       this.g.lineStyle(1.5, 0xef476f, 0.22 + Math.sin(t * 5) * 0.1);
@@ -336,7 +356,7 @@ export class Renderer25D implements Renderer {
 
     const state = p.onGround ? 'idle' : 'air';
     const frame: 0 | 1 = Math.floor(t * 4) % 2 === 0 ? 0 : 1;
-    const img = this.sprite(TEX.player(p.size === 'big', state, frame), n.x, n.y);
+    const img = this.sprite(TEX.player(p.level, state, frame), n.x, n.y);
     img.setDepth(2.6);
     img.setFlipX(p.facing < 0);
     img.setAlpha(alpha);
@@ -375,7 +395,10 @@ export class Renderer25D implements Renderer {
     const p = world.player;
     if (!p.charging || p.charge <= 0.02) return;
     const pal = this.palette(world.maxMetres);
-    const { vx, vy } = launch(p.charge);
+    // With the aim assist up, the preview must show the jump that will actually
+    // happen, not the one the meter is displaying.
+    const locked = p.scope > 0 && world.aimCharge >= 0;
+    const { vx, vy } = launch(locked ? world.aimCharge : p.charge);
     // Traced from the interpolated position so the guide sits on the character
     // rather than a tick behind it, and into a reused buffer so charging does
     // not allocate every frame.
@@ -416,10 +439,21 @@ export class Renderer25D implements Renderer {
       const s = toScreen(pt.x, pt.y, this.camY);
       // The marker breathes so the eye is drawn to where the jump ends.
       const pulse = 8 + Math.sin(t * 6) * 1.5;
-      this.fx.lineStyle(2.5, pal.trajectory, 1);
+      const color = locked ? 0xb388ff : pal.trajectory;
+      this.fx.lineStyle(2.5, color, 1);
       this.fx.strokeCircle(s.x, s.y, pulse);
-      this.fx.fillStyle(pal.trajectory, 0.35);
+      this.fx.fillStyle(color, 0.35);
       this.fx.fillCircle(s.x, s.y, pulse * 0.5);
+      if (locked) {
+        // Crosshair ticks, so "locked on" is unmistakable.
+        this.fx.lineStyle(2, color, 0.95);
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+          this.fx.lineBetween(
+            s.x + dx * (pulse + 3), s.y + dy * (pulse + 3),
+            s.x + dx * (pulse + 9), s.y + dy * (pulse + 9)
+          );
+        }
+      }
     }
   }
 

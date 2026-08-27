@@ -98,6 +98,21 @@ export class GameScene extends Phaser.Scene {
       case 'land':
         this.fx.emit('land', p.x, p.y - p.h / 2, accent);
         break;
+      case 'grow':
+        this.fx.emit('power', p.x, p.y, 0x9bd44b);
+        this.fx.screenFlash(0xffffff, 0.2);
+        break;
+      case 'shrink':
+        this.fx.emit('hurt', p.x, p.y, 0xffb703);
+        break;
+      case 'auraBreak':
+        this.fx.emit('power', p.x, p.y, 0x64dfdf);
+        this.fx.screenFlash(0x64dfdf, 0.3);
+        break;
+      case 'rocket':
+        this.fx.emit('power', p.x, p.y - p.h / 2, 0xff6b35);
+        this.shake(5);
+        break;
       case 'perfect':
         this.fx.emit('power', p.x, p.y - p.h / 2, 0x8ef0c8);
         this.hud.perfect(this, e.streak);

@@ -55,7 +55,7 @@ npm run dev          # เปิด http://localhost:5173
 
 ```bash
 npm run dev          # เว็บ dev server
-npm test             # vitest (114 tests)
+npm test             # vitest (128 tests)
 npm run bot -- --runs 1000   # bot จำลองเล่น พิสูจน์ reachability + เส้นบาลานซ์
 npm run build        # Vite -> dist/
 npm run smoke        # ทดสอบบนเบราว์เซอร์จริง (ต้องรัน dev ค้างไว้)

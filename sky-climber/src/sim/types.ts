@@ -7,8 +7,18 @@
  */
 
 export type EnemyKind = 'walker' | 'hopper' | 'flyer';
-export type ItemKind = 'mushroom' | 'chili' | 'feather' | 'orb' | 'heart' | 'fruit' | 'magnet';
-export type PlayerSize = 'small' | 'big';
+export type ItemKind =
+  | 'mushroom'
+  | 'chili'
+  | 'feather'
+  | 'orb'
+  | 'heart'
+  | 'fruit'
+  | 'magnet'
+  | 'aura'
+  | 'scope'
+  | 'slow'
+  | 'rocket';
 export type PlayerPower = 'none' | 'chili' | 'feather';
 export type GameMode = 'infinity' | 'stage' | 'daily';
 
@@ -117,7 +127,11 @@ export interface Player {
   /** +1 while the meter is filling, -1 while it is running back down. */
   chargeDir: 1 | -1;
   charging: boolean;
-  size: PlayerSize;
+  /**
+   * Growth level, 1..GROWTH.levels. A hit costs one level; only a hit taken at
+   * level 1 costs a heart.
+   */
+  level: number;
   power: PlayerPower;
   hearts: number;
   /** Seconds of post-hit invincibility left. */
@@ -130,6 +144,12 @@ export interface Player {
   gliding: boolean;
   /** Seconds of coin-magnet left. */
   magnet: number;
+  /** Aura charges. Each one absorbs a hit that would otherwise cost a level. */
+  aura: number;
+  /** Seconds of aim assist left. */
+  scope: number;
+  /** Seconds of time-slow left. */
+  slow: number;
 }
 
 export interface RunStats {
@@ -175,6 +195,10 @@ export type SimEvent =
   | { t: 'item'; kind: ItemKind }
   | { t: 'box' }
   | { t: 'powerUp' }
+  | { t: 'grow'; level: number }
+  | { t: 'shrink'; level: number }
+  | { t: 'auraBreak' }
+  | { t: 'rocket' }
   | { t: 'newBest' }
   | { t: 'biome'; index: number }
   | { t: 'goal' }

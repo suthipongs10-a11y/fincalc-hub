@@ -91,6 +91,20 @@ export function playEvent(e: SimEvent): void {
     case 'stomp':
       synth.tone(400 + Math.min(e.combo, 12) * 70, 0.1, 'square', 0.45, 900);
       break;
+    case 'grow':
+      synth.tone(392, 0.18, 'square', 0.42, 784 + e.level * 60);
+      break;
+    case 'shrink':
+      synth.tone(520, 0.18, 'square', 0.35, 240);
+      break;
+    case 'auraBreak':
+      synth.tone(880, 0.22, 'sine', 0.45, 300);
+      synth.noise(0.14, 0.18);
+      break;
+    case 'rocket':
+      synth.noise(0.5, 0.3);
+      synth.tone(180, 0.5, 'sawtooth', 0.4, 1400);
+      break;
     case 'perfect':
       // Rises with the streak, so a run of them builds audibly.
       synth.tone(720 + Math.min(e.streak, 8) * 80, 0.09, 'triangle', 0.4, 1500);

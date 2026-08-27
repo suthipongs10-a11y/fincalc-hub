@@ -154,5 +154,10 @@
   "event.rush": "ลาวาเดือด",
   "event.active": "กำลังจัด: {n}",
   "item.magnet": "แม่เหล็กเบี้ย",
-  "hud.perfect": "เป๊ะ! ×{n}"
+  "hud.perfect": "เป๊ะ! ×{n}",
+  "item.aura": "ออร่าคุ้มกัน",
+  "item.scope": "ตาเหยี่ยว",
+  "item.slow": "นาฬิกาถ่วงเวลา",
+  "item.rocket": "บั้งไฟ",
+  "hud.level": "ระดับ {n}"
 }

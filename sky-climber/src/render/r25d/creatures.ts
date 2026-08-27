@@ -229,21 +229,29 @@ function drawEyes(p: Pix, spec: CreatureSpec, frame: 0 | 1): void {
 
 export type PlayerState = 'idle' | 'air';
 
-/** The player: a flying squirrel with tufted ears and a broad tail. */
-export function drawPlayer(color: number, big: boolean, state: PlayerState, frame: 0 | 1): Pix {
-  const w = 16;
-  const h = big ? 24 : 16;
+/**
+ * The player: a flying squirrel with tufted ears and a broad tail.
+ *
+ * `level` is the growth level, 1..5. The body gets taller and the tail fuller
+ * with each step, so the player can read their own buffer at a glance without
+ * looking at the HUD.
+ */
+export function drawPlayer(color: number, level: number, state: PlayerState, frame: 0 | 1): Pix {
+  const step = Math.max(0, Math.min(4, level - 1));
+  const w = 16 + (step >= 3 ? 2 : 0);
+  const h = 16 + step * 3;
   const p = new Pix(w, h);
   const cx = w / 2 - 0.5;
-  const cy = big ? h - 9 : 9;
+  const cy = h - 7 - step;
   const bob = state === 'idle' && frame === 1 ? 1 : 0;
   const belly = scale(color, 1.3);
   const dark = scale(color, 0.7);
 
-  // Tail first so the body overlaps it.
+  // Tail first so the body overlaps it. It fills out as the player grows.
   const tailY = state === 'air' ? cy - 2 : cy + 1 + bob;
-  p.ellipse(cx - 6, tailY, 3.2, 2.4, dark);
-  p.ellipse(cx - 6, tailY, 2, 1.4, scale(color, 0.9));
+  const tailR = 3.2 + step * 0.35;
+  p.ellipse(cx - 5.5, tailY, tailR, tailR * 0.75, dark);
+  p.ellipse(cx - 5.5, tailY, tailR * 0.6, tailR * 0.45, scale(color, 0.9));
 
   // Glide membrane only when airborne: it explains the feather power-up.
   if (state === 'air') {
@@ -251,16 +259,17 @@ export function drawPlayer(color: number, big: boolean, state: PlayerState, fram
     p.tri(cx + 5, cy - 3, cx + 8, cy + 3, cx + 4, cy + 3, scale(color, 0.8));
   }
 
-  p.ellipse(cx, cy, 5.5, big ? 8 : 5.5, color);
-  p.ellipse(cx, cy + (big ? 2 : 1), 3.5, big ? 5 : 3.2, belly);
+  const bodyRy = 5.5 + step * 1.5;
+  p.ellipse(cx, cy, 5.5, bodyRy, color);
+  p.ellipse(cx, cy + 1 + step * 0.4, 3.5, bodyRy * 0.62, belly);
 
   // Ears: pinned back in the air, upright on the ground.
-  const earTop = cy - (big ? 8 : 5);
+  const earTop = Math.round(cy - bodyRy);
   const lean = state === 'air' ? 2 : frame === 1 ? 1 : 0;
   p.tri(cx - 5, earTop + 2, cx - 2, earTop + 2, cx - 4 - lean, earTop - 3, dark);
   p.tri(cx + 5, earTop + 2, cx + 2, earTop + 2, cx + 4 + lean, earTop - 3, dark);
 
-  const eyeY = Math.round(cy - (big ? 4 : 2));
+  const eyeY = Math.round(cy - bodyRy * 0.42);
   p.rect(Math.round(cx - 3), eyeY - 1, 2, 2, 0xffffff);
   p.rect(Math.round(cx + 2), eyeY - 1, 2, 2, 0xffffff);
   p.set(Math.round(cx - 2), eyeY, 0x241a12);
