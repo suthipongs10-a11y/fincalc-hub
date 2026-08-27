@@ -1,0 +1,153 @@
+/**
+ * Simulation types. This module — and everything else in `src/sim` — must stay
+ * free of Phaser, DOM and browser globals so that:
+ *   - vitest can run the real game logic headlessly,
+ *   - scripts/bot-play.ts can simulate thousands of runs,
+ *   - the renderer is swappable (2D -> 2.5D -> 3D) without touching gameplay.
+ */
+
+export type EnemyKind = 'walker' | 'hopper' | 'flyer';
+export type ItemKind = 'mushroom' | 'chili' | 'feather' | 'orb' | 'heart' | 'fruit';
+export type PlayerSize = 'small' | 'big';
+export type PlayerPower = 'none' | 'chili' | 'feather';
+export type GameMode = 'infinity' | 'stage' | 'daily';
+
+/** Everything the renderer needs to draw one frame. Read-only from outside. */
+export interface Platform {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  /** Horizontal speed in px/s; 0 for a static platform. */
+  vx: number;
+  /** Spawn centre. A mover oscillates around this point, never past `range`. */
+  homeX: number;
+  /** Half-width of the patrol range in px; 0 for a static platform. */
+  range: number;
+  hasSpring: boolean;
+  /** Index into the biome table, so the renderer can colour it correctly. */
+  biome: number;
+}
+
+export interface Enemy {
+  id: number;
+  defId: string;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  alive: boolean;
+  unstompable: boolean;
+  /** Platform the enemy patrols; -1 for flyers. */
+  platformId: number;
+  /** Spawn anchor, used by flyers and hoppers to oscillate around a point. */
+  homeX: number;
+  homeY: number;
+  /** Seconds until the next hop, or phase accumulator for flyers. */
+  timer: number;
+  /** Seconds of telegraph left before an unstompable enemy strikes. */
+  telegraph: number;
+}
+
+export interface Pickup {
+  id: number;
+  kind: ItemKind;
+  x: number;
+  y: number;
+  taken: boolean;
+  /** Bob animation phase; renderer-only, but kept deterministic in the sim. */
+  phase: number;
+}
+
+export interface QBox {
+  id: number;
+  x: number;
+  y: number;
+  used: boolean;
+}
+
+export interface Fireball {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  bounces: number;
+  alive: boolean;
+}
+
+export interface Player {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  onGround: boolean;
+  /** Platform currently stood on, or -1. */
+  standingOn: number;
+  facing: 1 | -1;
+  /** 0..1 charge level; -1 when not charging. */
+  charge: number;
+  charging: boolean;
+  size: PlayerSize;
+  power: PlayerPower;
+  hearts: number;
+  /** Seconds of post-hit invincibility left. */
+  invuln: number;
+  /** Seconds of orb (star) invincibility left. */
+  orb: number;
+  /** Seconds until the next automatic fireball. */
+  fireCooldown: number;
+  /** True while the player holds the screen mid-air with the feather. */
+  gliding: boolean;
+}
+
+export interface RunStats {
+  metres: number;
+  bestMetres: number;
+  coins: number;
+  stomps: number;
+  maxCombo: number;
+  seconds: number;
+}
+
+export type DeathCause = 'lava' | 'enemy' | null;
+
+export interface Input {
+  /** -1 left, 1 right, 0 untouched. */
+  dir: -1 | 0 | 1;
+  /** True while the finger (or Space) is held down. */
+  held: boolean;
+}
+
+export interface RunConfig {
+  mode: GameMode;
+  seed: number;
+  /** Stage goal in metres; Infinity mode leaves this undefined. */
+  goalM?: number;
+  hearts: number;
+  diffOffsetM: number;
+  lavaMult: number;
+}
+
+/** Discrete events the sim emits each step for audio/VFX/UI to react to. */
+export type SimEvent =
+  | { t: 'jump'; power: number }
+  | { t: 'land' }
+  | { t: 'wall' }
+  | { t: 'stomp'; combo: number }
+  | { t: 'spring' }
+  | { t: 'hurt' }
+  | { t: 'heartLost' }
+  | { t: 'coin'; amount: number }
+  | { t: 'item'; kind: ItemKind }
+  | { t: 'box' }
+  | { t: 'powerUp' }
+  | { t: 'newBest' }
+  | { t: 'biome'; index: number }
+  | { t: 'goal' }
+  | { t: 'gameover'; cause: DeathCause };

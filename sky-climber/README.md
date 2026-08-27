@@ -29,25 +29,50 @@
 | `CLAUDE.md` | Single source of truth — กฎ, tech stack, ค่าฟิสิกส์, milestone, กฎการทำงาน |
 | `STATUS.md` | อยู่ milestone ไหน ทำอะไรไปแล้ว ค้างอะไร คำถามถึงเจ้าของ — **อัปเดตทุก session** |
 | `docs/GDD.md` | Game design ละเอียด: ตัวละคร ศัตรู ไอเทม biome คะแนน tutorial shop |
-| `docs/prototype/` | ไฟล์ prototype ที่เป็นมาตรฐานฟีลกระโดด |
-| `docs/STORE.md` | (M6) ข้อความ/สกรีนช็อต/ไอคอนสำหรับสโตร์ |
+| `docs/RESEARCH.md` | สำรวจระบบของเกมมือถือดังๆ + ตารางว่าเราทำอะไร ไม่ทำอะไร เพราะอะไร |
+| `docs/ROADMAP.md` | แผน Phase 1–7 และเหตุผลที่สถาปัตยกรรมรองรับได้ |
+| `docs/prototype/` | ไฟล์ prototype ที่เป็นมาตรฐานฟีลกระโดด (ยังไม่มีไฟล์) |
+| `docs/STORE.md` | (Phase 6) ข้อความ/สกรีนช็อต/ไอคอนสำหรับสโตร์ |
 
 ## สถานะปัจจุบัน
 
-**M0 ยังไม่เริ่ม** — ตอนนี้มีแต่เอกสาร ยังไม่มีโค้ด ยังไม่มี `package.json`
-กำลังรอเจ้าของอ่าน `docs/GDD.md` แล้วอนุมัติก่อนเริ่ม scaffold (ตาม CLAUDE.md §10)
+**Phase 1 เสร็จ — เล่นได้จริงแล้ว** ครอบ M0 + M1 และบางส่วนของ M2/M4
+รายละเอียดและคำถามถึงเจ้าของอยู่ใน `STATUS.md`
 
-## คำสั่ง (จะใช้ได้หลัง M0)
+## เริ่มเล่น
 
 ```bash
 cd sky-climber
-npm run dev          # เว็บ dev server
-npm test             # vitest
-npm run bot          # จำลองเล่น N รอบ รายงาน reachability + ความสูงเฉลี่ย
-npm run build        # Vite -> dist/
-npx cap sync         # copy dist -> android/ios
-npx cap run android  # รันบนเครื่องจริง
+npm install
+npm run dev          # เปิด http://localhost:5173
 ```
+
+เล่นด้วยเมาส์/นิ้ว: กดค้างเพื่อชาร์จ ปล่อยเพื่อกระโดด กดฝั่งซ้าย/ขวาเพื่อเลือกทิศ
+คีย์บอร์ดสำหรับ dev: `←/→` เลือกทิศ, `Space` ชาร์จ/ปล่อย
+
+## คำสั่งทั้งหมด
+
+```bash
+npm run dev          # เว็บ dev server
+npm test             # vitest (71 tests)
+npm run bot -- --runs 1000   # bot จำลองเล่น พิสูจน์ reachability + เส้นบาลานซ์
+npm run build        # Vite -> dist/
+npm run smoke        # ทดสอบบนเบราว์เซอร์จริง (ต้องรัน dev ค้างไว้)
+npx cap sync         # (Phase 6) copy dist -> android/ios
+```
+
+## สถาปัตยกรรม
+
+```
+src/sim/      กฎเกมทั้งหมด — TypeScript ล้วน ไม่มี Phaser ไม่มี DOM
+src/render/   การวาดภาพ — อยู่หลัง interface Renderer สลับทั้งชุดได้
+src/systems/  save / อันดับ / โฆษณา / โซเชียล — ทุกตัวอยู่หลัง interface
+src/scenes/   ตัวประสาน บางที่สุด
+src/config/   ค่าทั้งหมด: tuning, biome, item, stage, skin, i18n
+```
+
+แยกแบบนี้เพื่อให้เปลี่ยนกราฟิกเป็น 3 มิติ, ต่ออันดับกับ Supabase, หรือใส่ AdMob จริง
+ได้โดยไม่ต้องแตะกฎเกมและ unit test เลย — ดู `docs/ROADMAP.md`
 
 ## Tech stack
 

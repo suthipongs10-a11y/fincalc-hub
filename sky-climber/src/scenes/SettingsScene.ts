@@ -1,0 +1,103 @@
+import Phaser from 'phaser';
+import { T } from '@/config/tuning';
+import { COUNTRIES, flagOf } from '@/config/countries';
+import { getLang, setLang, t } from '@/i18n';
+import { loadSave, resetSave, updateSave } from '@/systems/save';
+import { FONT, UI } from '@/ui/theme';
+import { button, panel, text } from '@/ui/widgets';
+
+/** Settings: the four switches CLAUDE.md §5 allows, plus name and country. */
+export class SettingsScene extends Phaser.Scene {
+  private confirming = false;
+
+  constructor() {
+    super('Settings');
+  }
+
+  create(): void {
+    const save = loadSave();
+    const cx = T.W / 2;
+    this.cameras.main.setBackgroundColor('#0b1020');
+    text(this, cx, 40, t('settings.title'), FONT.h2);
+
+    const toggle = (y: number, label: string, value: boolean, onSet: (v: boolean) => void) => {
+      panel(this, cx, y, 316, 44);
+      text(this, 34, y, label, FONT.body).setOrigin(0, 0.5);
+      button(this, T.W - 62, y, value ? t('common.on') : t('common.off'), () => {
+        updateSave(() => onSet(!value));
+        this.scene.restart();
+      }, { width: 76, height: 30, fontSize: '13px', color: value ? UI.accent : 0x2c3860,
+           textColor: value ? UI.accentInk : UI.ink });
+    };
+
+    toggle(92, t('settings.sfx'), save.settings.sfx, (v) => {
+      save.settings.sfx = v;
+    });
+    toggle(144, t('settings.bgm'), save.settings.bgm, (v) => {
+      save.settings.bgm = v;
+    });
+    toggle(196, t('settings.haptics'), save.settings.haptics, (v) => {
+      save.settings.haptics = v;
+    });
+
+    panel(this, cx, 248, 316, 44);
+    text(this, 34, 248, t('settings.lang'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 248, getLang() === 'th' ? 'ไทย' : 'EN', () => {
+      setLang(getLang() === 'th' ? 'en' : 'th');
+      this.scene.restart();
+    }, { width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink });
+
+    // Country drives the flag on the ranking board.
+    panel(this, cx, 300, 316, 44);
+    text(this, 34, 300, t('settings.country'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 300, `${flagOf(save.profile.country)} ${save.profile.country}`, () => {
+      const i = COUNTRIES.findIndex((c) => c.code === save.profile.country);
+      const next = COUNTRIES[(i + 1) % COUNTRIES.length];
+      updateSave((s) => {
+        s.profile.country = next.code;
+      });
+      this.scene.restart();
+    }, { width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink });
+
+    panel(this, cx, 352, 316, 44);
+    text(this, 34, 352, t('settings.name'), FONT.body).setOrigin(0, 0.5);
+    button(this, T.W - 62, 352, save.profile.name || '···', () => this.editName(), {
+      width: 76, height: 30, fontSize: '13px', color: 0x2c3860, textColor: UI.ink,
+    });
+
+    text(this, cx, 404, `${t('social.inviteCode')}: ${save.profile.inviteCode}`, FONT.small);
+
+    button(this, cx, 450, t('settings.reset'), () => this.reset(), {
+      width: 280, height: 44, color: UI.warn, textColor: '#ffffff',
+    });
+    if (this.confirming) text(this, cx, 484, t('settings.resetConfirm'), FONT.small);
+
+    button(this, cx, T.H - 34, t('common.back'), () => this.scene.start('Title'), {
+      width: 160, height: 40, color: 0x2c3860, textColor: UI.ink,
+    });
+  }
+
+  /** Canvas has no text input, so the name comes from a prompt for now. */
+  private editName(): void {
+    const current = loadSave().profile.name;
+    const next = globalThis.prompt?.(t('settings.name'), current);
+    if (next === null || next === undefined) return;
+    updateSave((s) => {
+      s.profile.name = next.trim().slice(0, 12);
+    });
+    this.scene.restart();
+  }
+
+  private reset(): void {
+    if (!this.confirming) {
+      this.confirming = true;
+      this.scene.restart();
+      // `confirming` is instance state and restart() keeps the instance, so the
+      // second tap lands on the confirmed branch.
+      this.confirming = true;
+      return;
+    }
+    resetSave();
+    this.scene.start('Boot');
+  }
+}

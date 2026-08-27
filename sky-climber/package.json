@@ -1,0 +1,28 @@
+{
+  "name": "sky-climber",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "\u0e1b\u0e35\u0e19\u0e1f\u0e49\u0e32 (Sky Climber) \u2014 endless vertical platformer",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bot": "tsx scripts/bot-play.ts",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "phaser": "^4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "playwright": "^1.62.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8"
+  }
+}

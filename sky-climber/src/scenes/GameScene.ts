@@ -1,0 +1,166 @@
+import Phaser from 'phaser';
+import { T } from '@/config/tuning';
+import { t } from '@/i18n';
+import { World } from '@/sim/world';
+import type { RunConfig } from '@/sim/types';
+import { Renderer25D } from '@/render/r25d/Renderer25D';
+import type { Renderer } from '@/render/Renderer';
+import { InputSystem } from '@/systems/input';
+import { playEvent, synth } from '@/systems/audio';
+import { loadSave, updateSave } from '@/systems/save';
+import { FONT, UI } from '@/ui/theme';
+import { HUD } from '@/ui/HUD';
+
+export interface GameSceneData {
+  cfg: RunConfig;
+  stageId?: number;
+}
+
+/**
+ * Drives one run: read input, step the simulation, draw, react to events.
+ *
+ * Note how little lives here. All rules are in `src/sim`, all pixels are in the
+ * renderer, so this scene stays a thin coordinator — which is what makes the
+ * renderer swappable and the rules testable.
+ */
+export class GameScene extends Phaser.Scene {
+  private world!: World;
+  private view!: Renderer;
+  private input_!: InputSystem;
+  private hud!: HUD;
+  private data_!: GameSceneData;
+  private tutorial?: Phaser.GameObjects.Container;
+  private tutorialStep = 0;
+  private tutorialTime = 0;
+  private ending = false;
+
+  constructor() {
+    super('Game');
+  }
+
+  init(data: GameSceneData): void {
+    this.data_ = data;
+    this.ending = false;
+    this.tutorialStep = 0;
+    this.tutorialTime = 0;
+  }
+
+  create(): void {
+    const save = loadSave();
+    const best = this.data_.cfg.mode === 'infinity' ? save.best.infinity : 0;
+    this.world = new World(this.data_.cfg, best);
+    this.view = new Renderer25D(this);
+    this.input_ = new InputSystem(this);
+    this.hud = new HUD(this, this.data_.cfg.goalM, this.data_.stageId);
+
+    // Audio needs a user gesture; the first touch of the run is that gesture.
+    this.input.once('pointerdown', () => synth.unlock());
+
+    if (!save.flags.tutorialDone && this.data_.cfg.mode === 'infinity') this.showTutorial(1);
+
+    this.events.once('shutdown', () => this.teardown());
+  }
+
+  override update(_time: number, delta: number): void {
+    if (this.ending) return;
+    const dt = Math.min(delta, 100) / 1000;
+    this.world.step(dt, this.input_.read());
+
+    for (const e of this.world.drainEvents()) {
+      playEvent(e);
+      if (e.t === 'gameover' || e.t === 'goal') this.finish();
+      if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
+    }
+
+    this.view.draw(this.world, this.time.now);
+    this.hud.update(this.world, this);
+    if (this.tutorial) this.updateTutorial(dt);
+  }
+
+  private shake(intensity: number): void {
+    this.cameras.main.shake(120, intensity / 1000);
+  }
+
+  // -- tutorial -------------------------------------------------------------
+
+  private showTutorial(step: number): void {
+    this.tutorial?.destroy();
+    this.tutorialStep = step;
+    const c = this.add.container(T.W / 2, T.H * 0.7).setDepth(30);
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.62);
+    g.fillRoundedRect(-150, -26, 300, 52, 12);
+    const label = this.add
+      .text(0, 0, t(`tutorial.step${step}`), {
+        fontFamily: UI.font,
+        ...FONT.body,
+        align: 'center',
+        wordWrap: { width: 280 },
+      })
+      .setOrigin(0.5)
+      .setResolution(2);
+    c.add([g, label]);
+    this.tweens.add({ targets: c, alpha: { from: 0, to: 1 }, duration: 200 });
+    this.tutorial = c;
+  }
+
+  private updateTutorial(dt: number): void {
+    this.tutorialTime += dt;
+    const p = this.world.player;
+    const advance =
+      (this.tutorialStep === 1 && p.charging && p.charge > 0.35) ||
+      (this.tutorialStep === 2 && !p.onGround) ||
+      (this.tutorialStep === 3 && this.world.maxMetres >= 15);
+
+    if (advance) {
+      if (this.tutorialStep >= 3) return this.endTutorial();
+      this.showTutorial(this.tutorialStep + 1);
+    } else if (this.tutorialTime > 20) {
+      this.endTutorial();
+    }
+  }
+
+  private endTutorial(): void {
+    this.tutorial?.destroy();
+    this.tutorial = undefined;
+    updateSave((s) => {
+      s.flags.tutorialDone = true;
+    });
+  }
+
+  // -- end of run -----------------------------------------------------------
+
+  /**
+   * The results screen runs as an OVERLAY on a paused run rather than replacing
+   * it, so a rewarded revive can drop the player straight back into the same
+   * world with its lava, level and score intact.
+   */
+  private finish(): void {
+    if (this.ending) return;
+    this.ending = true;
+    this.input_.release();
+    this.time.delayedCall(450, () => {
+      this.scene.pause();
+      this.scene.launch('GameOver', {
+        cfg: this.data_.cfg,
+        stageId: this.data_.stageId,
+        world: this.world,
+      });
+    });
+  }
+
+  /** Called by GameOverScene when a rewarded revive is granted. */
+  resumeAfterRevive(): void {
+    if (!this.world.revive()) return;
+    this.ending = false;
+    this.input_.release();
+    this.scene.resume();
+  }
+
+  private teardown(): void {
+    this.view?.destroy();
+    this.input_?.destroy();
+    this.hud?.destroy();
+    this.tutorial?.destroy();
+  }
+}
