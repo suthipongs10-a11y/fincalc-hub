@@ -183,7 +183,7 @@ export interface RunConfig {
 /** Discrete events the sim emits each step for audio/VFX/UI to react to. */
 export type SimEvent =
   | { t: 'jump'; power: number }
-  | { t: 'land' }
+  | { t: 'land'; impact: number }
   | { t: 'wall' }
   | { t: 'stomp'; combo: number }
   | { t: 'perfect'; streak: number }

@@ -141,7 +141,12 @@ export function drawCreature(spec: CreatureSpec, frame: 0 | 1): Pix {
   }
 
   drawEyes(p, spec, frame);
+  // Volume, then a light direction, then a contact shadow, then the outline.
+  // The order matters: rimLight reads the silhouette, so it has to run before
+  // outline() fills the border pixels in and there is no silhouette left.
   p.shadeVertical();
+  p.rimLight();
+  p.occlude();
   p.outline();
   return p;
 }
@@ -277,6 +282,8 @@ export function drawPlayer(color: number, level: number, state: PlayerState, fra
   p.set(Math.round(cx), eyeY + 2, scale(color, 0.5));
 
   p.shadeVertical();
+  p.rimLight();
+  p.occlude();
   p.outline();
   return p;
 }

@@ -86,6 +86,48 @@ export class Pix {
     }
   }
 
+  /**
+   * Lighten the pixels along the edge that faces the light, darken the ones
+   * facing away.
+   *
+   * `shadeVertical` gives a body volume, but volume alone still reads as a flat
+   * sticker because nothing on the sprite says where the light is. A rim does:
+   * one lit pixel along the upper-left silhouette and one shadowed pixel along
+   * the lower-right is enough for the eye to place a light source, and it costs
+   * a single pass over the grid.
+   */
+  rimLight(lit = 1.55, shadowed = 0.66, dx = -1, dy = -1): void {
+    const copy = this.px.map((r) => [...r]);
+    const empty = (x: number, y: number) =>
+      x < 0 || y < 0 || x >= this.w || y >= this.h || copy[y][x] === NONE;
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        const c = copy[y][x];
+        if (c === NONE) continue;
+        // A pixel on the lit edge has nothing between it and the light.
+        if (empty(x + dx, y + dy)) this.px[y][x] = scale(c, lit);
+        else if (empty(x - dx, y - dy)) this.px[y][x] = scale(c, shadowed);
+      }
+    }
+  }
+
+  /**
+   * Darken the lowest solid pixel of every column.
+   *
+   * Contact shadow: without it a sprite standing on a platform looks pasted
+   * onto it rather than resting on it.
+   */
+  occlude(factor = 0.55): void {
+    for (let x = 0; x < this.w; x++) {
+      for (let y = this.h - 1; y >= 0; y--) {
+        const c = this.px[y][x];
+        if (c === NONE) continue;
+        this.px[y][x] = scale(c, factor);
+        break;
+      }
+    }
+  }
+
   /** One-pixel dark outline around the silhouette, which reads at small sizes. */
   outline(color = 0x1a1420): void {
     const copy = this.px.map((r) => [...r]);

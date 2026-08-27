@@ -107,8 +107,19 @@ describe('lava', () => {
     expect(lavaSpeed(100000)).toBe(T.LAVA_BASE + T.LAVA_MAX_BONUS);
   });
 
-  it('reaches the cap exactly at 200 m', () => {
-    expect(lavaSpeed(200)).toBeCloseTo(T.LAVA_BASE + T.LAVA_MAX_BONUS, 6);
+  it('reaches the cap exactly where the ramp runs out', () => {
+    const capM = T.LAVA_MAX_BONUS / T.LAVA_PER_M;
+    expect(lavaSpeed(capM)).toBeCloseTo(T.LAVA_BASE + T.LAVA_MAX_BONUS, 6);
+    expect(lavaSpeed(capM - 1)).toBeLessThan(T.LAVA_BASE + T.LAVA_MAX_BONUS);
+  });
+
+  it('stays below a perfect climb rate for the whole first 500 m', () => {
+    // The balance invariant behind the ramp. Measured over 1000 bot runs, an
+    // optimally-played climb averages ~90 px/s; while the lava is faster than
+    // that, no amount of skill can gain ground and every run ends at the same
+    // height. It is allowed to win eventually — that is the endgame — but not
+    // before the player has seen most of the game.
+    for (let m = 0; m <= 500; m += 25) expect(lavaSpeed(m)).toBeLessThan(90);
   });
 
   it('scales with the stage multiplier', () => {

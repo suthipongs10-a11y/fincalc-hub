@@ -105,21 +105,110 @@ export class Backdrop {
   ): void {
     this.drawSky(g, pal);
     this.drawCelestial(g, pal, camY, t, kind, celestial);
-    // Two ridges at different parallax rates: the far one is the horizon, the
-    // near one passes fast enough to sell the climb.
-    this.drawRidge(g, pal, camY, kind, `${kind}-far`, 0.1, 120, 0.1, 1);
-    this.drawRidge(g, pal, camY, kind, `${kind}-near`, 0.26, 78, 0.16, 0.55);
+    this.drawShafts(g, camY, t, kind, celestial);
+    // Three ridges at different parallax rates. Two read as "there is a
+    // background"; three read as distance, because the eye needs more than one
+    // interval to infer a rate of falloff. Each is lighter and slower than the
+    // one in front of it, which is what atmospheric perspective actually is.
+    this.drawRidge(g, pal, camY, kind, `${kind}-far`, 0.07, 130, 0.13, 1.25);
+    this.drawRidge(g, pal, camY, kind, `${kind}-mid`, 0.14, 104, 0.19, 0.8);
+    this.drawRidge(g, pal, camY, kind, `${kind}-near`, 0.26, 78, 0.27, 0.45);
+    this.drawHaze(g, pal);
     this.drawMotes(g, pal, camY, t, kind);
+    this.drawVignette(g);
   }
 
-  /** Banded sky: three stops read as atmosphere where two read as a gradient. */
+  /**
+   * Light shafts from the celestial anchor.
+   *
+   * A flat sky gives the eye nothing to travel along. Four wedges fanning out
+   * of the light source do, they cost four triangles, and they tie the anchor
+   * to the rest of the frame instead of leaving it a sticker in the corner.
+   */
+  private drawShafts(
+    g: Phaser.GameObjects.Graphics,
+    camY: number,
+    t: number,
+    kind: DecorKind,
+    celestial: { x: number; y: number }
+  ): void {
+    // Space has no atmosphere to scatter light in, so it gets none.
+    if (kind === 'stars') return;
+    const x = T.W * celestial.x;
+    const y = T.H * celestial.y + ((camY * 0.02) % 60);
+    const color = kind === 'rocks' ? 0xff7a3c : 0xfff0c4;
+    for (let i = 0; i < 4; i++) {
+      // Breathe each shaft on its own period so the fan never pulses as a unit.
+      const a = -0.55 + i * 0.42 + Math.sin(t * 0.16 + i) * 0.05;
+      const spread = 0.1 + Math.sin(t * 0.21 + i * 1.7) * 0.022;
+      const len = T.H * 1.25;
+      g.fillStyle(color, 0.032);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.sin(a - spread) * len, y + Math.cos(a - spread) * len);
+      g.lineTo(x + Math.sin(a + spread) * len, y + Math.cos(a + spread) * len);
+      g.closePath();
+      g.fillPath();
+    }
+  }
+
+  /**
+   * A band of haze across the horizon line.
+   *
+   * The ridges stop dead where they meet the sky. Real distance does not have
+   * an edge, so a soft band over the seam is what turns three cut-outs into one
+   * receding space.
+   */
+  private drawHaze(g: Phaser.GameObjects.Graphics, pal: Palette): void {
+    const base = T.H * 0.72;
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle(pal.fog, 0.035);
+      g.fillRect(0, base - 26 + i * 11, T.W, 13);
+    }
+  }
+
+  /**
+   * Corner darkening.
+   *
+   * Drawn into the backdrop rather than over the game, so it deepens the sky
+   * without ever muddying a platform or a sprite the player needs to read.
+   */
+  private drawVignette(g: Phaser.GameObjects.Graphics): void {
+    for (let i = 0; i < 5; i++) {
+      const inset = i * 9;
+      g.fillStyle(0x000814, 0.05);
+      g.fillRect(0, 0, T.W, 22 - inset > 0 ? 22 - inset : 1);
+      g.fillRect(0, T.H - (22 - inset > 0 ? 22 - inset : 1), T.W, 22 - inset > 0 ? 22 - inset : 1);
+      g.fillRect(0, 0, 20 - inset > 0 ? 20 - inset : 1, T.H);
+      g.fillRect(T.W - (20 - inset > 0 ? 20 - inset : 1), 0, 20 - inset > 0 ? 20 - inset : 1, T.H);
+    }
+  }
+
+  /**
+   * Banded sky.
+   *
+   * Four stops rather than two. A single linear ramp between two colours is the
+   * one thing that always reads as a gradient rather than as air; inserting a
+   * lifted band above the horizon and a deepened one at the zenith gives the
+   * curve a shape, and shape is what the eye accepts as atmosphere.
+   */
   private drawSky(g: Phaser.GameObjects.Graphics, pal: Palette): void {
-    const mid = mix(pal.sky0, pal.sky1, 0.5);
-    const horizon = scale(mid, 1.12);
-    g.fillGradientStyle(pal.sky0, pal.sky0, horizon, horizon, 1);
-    g.fillRect(0, 0, T.W, T.H * 0.55);
-    g.fillGradientStyle(horizon, horizon, pal.sky1, pal.sky1, 1);
-    g.fillRect(0, T.H * 0.55 - 1, T.W, T.H * 0.45 + 1);
+    const zenith = scale(pal.sky0, 0.82);
+    const upper = pal.sky0;
+    const horizon = scale(mix(pal.sky0, pal.sky1, 0.62), 1.16);
+    const lower = pal.sky1;
+    const stops: [number, number, number][] = [
+      [0, 0.22, zenith],
+      [0.22, 0.55, upper],
+      [0.55, 0.78, horizon],
+      [0.78, 1, lower],
+    ];
+    for (let i = 0; i < stops.length; i++) {
+      const [a, b, c] = stops[i];
+      const next = stops[i + 1]?.[2] ?? lower;
+      g.fillGradientStyle(c, c, next, next, 1);
+      g.fillRect(0, T.H * a - (i ? 1 : 0), T.W, T.H * (b - a) + 1);
+    }
   }
 
   /** One large anchor high in the sky, so the eye has somewhere to rest. */

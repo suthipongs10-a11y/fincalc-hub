@@ -24,9 +24,33 @@ export const TEX = {
   spring: (compressed: boolean) => `spring_${compressed ? 1 : 0}`,
 } as const;
 
+/**
+ * Install a sprite as a texture, reusing the existing one where possible.
+ *
+ * Removing and re-adding is the obvious implementation and it is a crash:
+ * changing the skin rebuilds every player texture, and any Image still holding
+ * a frame from the removed texture renders with a null frame on the very next
+ * draw (`Cannot read properties of null (reading 'resolution')`). Repainting
+ * the existing canvas in place keeps the texture object — and therefore every
+ * live frame reference — valid across a rebuild.
+ */
 function register(scene: Phaser.Scene, key: string, pix: Pix): void {
-  if (scene.textures.exists(key)) scene.textures.remove(key);
-  scene.textures.addCanvas(key, pix.toCanvas(ART_SCALE));
+  const canvas = pix.toCanvas(ART_SCALE);
+  if (scene.textures.exists(key)) {
+    const tex = scene.textures.get(key);
+    const dst = tex.source[0]?.image as HTMLCanvasElement | undefined;
+    if (dst instanceof HTMLCanvasElement && dst.width === canvas.width && dst.height === canvas.height) {
+      const ctx = dst.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, dst.width, dst.height);
+        ctx.drawImage(canvas, 0, 0);
+        tex.source[0].update();
+        return;
+      }
+    }
+    scene.textures.remove(key);
+  }
+  scene.textures.addCanvas(key, canvas);
 }
 
 /** Player sprites depend on the equipped skin, so they rebuild when it changes. */
@@ -141,6 +165,9 @@ function drawItem(kind: ItemKind, color: number): Pix {
       break;
   }
   p.shadeVertical(1.1, 0.82);
+  // Pickups get a stronger rim than creatures: a floating collectable should
+  // catch the light and pull the eye across the screen.
+  p.rimLight(1.7, 0.72);
   p.outline();
   return p;
 }
@@ -163,6 +190,8 @@ function drawBox(used: boolean): Pix {
     p.rect(6, 9, 5, 1, scale(body, 0.5));
   }
   p.shadeVertical();
+  p.rimLight();
+  p.occlude();
   p.outline();
   return p;
 }
@@ -181,6 +210,8 @@ function drawSpring(compressed: boolean): Pix {
   p.rect(4, top + 2, 10, h - 1, 0x76a83a);
   p.rect(2, 10, 14, 2, 0x4a6b22);
   p.shadeVertical();
+  p.rimLight();
+  p.occlude();
   p.outline();
   return p;
 }

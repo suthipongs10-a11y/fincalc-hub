@@ -564,6 +564,8 @@ export class World {
       if (prevFeet < top || feet > top) continue;
       if (p.x < pl.x - 2 || p.x > pl.x + pl.w + 2) continue;
 
+      // Captured before the velocity is cleared, or every landing reports zero.
+      const landingVy = p.vy;
       p.y = top + p.h / 2;
       p.vy = 0;
       p.vx = 0;
@@ -595,7 +597,9 @@ export class World {
         p.standingOn = -1;
         this.events.push({ t: 'spring' });
       } else {
-        this.events.push({ t: 'land' });
+        // `impact` is the speed the player hit at, so the renderer can scale the
+        // squash and the camera kick to how hard the landing actually was.
+        this.events.push({ t: 'land', impact: Math.abs(landingVy) });
       }
       return;
     }

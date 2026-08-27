@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { EXTRA, T, T25D } from '@/config/tuning';
-import { BIOMES, biomeIndexAt } from '@/config/biomes';
+import { BIOMES, biomeIndexAt, type DecorKind } from '@/config/biomes';
 import { createTrace, traceJump } from '@/sim/aim';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
@@ -46,6 +46,8 @@ export class Renderer25D implements Renderer {
   private flashColor = 0xffffff;
   /** Interpolation factor for the frame being drawn, in [0, 1). */
   private a = 0;
+  /** Landing squash, 1 at touchdown decaying to 0. */
+  private squash = 0;
   /** Interpolated camera position for the frame being drawn. */
   private camY = 0;
   /** Reused across frames: the preview re-traces every frame while charging. */
@@ -101,6 +103,18 @@ export class Renderer25D implements Renderer {
     this.particles.burst(kind, x, y, accent);
   }
 
+  /**
+   * Kick off a landing squash.
+   *
+   * The velocity-driven stretch in `drawPlayer` snaps back to neutral the
+   * instant the sim zeroes `vy`, so the moment of impact — the one frame the
+   * eye is actually waiting for — has no deformation at all. This holds a
+   * squash across the frames after touchdown and decays it out.
+   */
+  land(impact: number): void {
+    this.squash = Math.min(1, Math.max(this.squash, impact / T.VY_MAX));
+  }
+
   /** Tint the whole screen briefly. */
   screenFlash(color: number, strength = 0.35): void {
     this.flash = strength;
@@ -114,6 +128,7 @@ export class Renderer25D implements Renderer {
     // Clamped so a dropped frame cannot teleport every particle off screen.
     const dt = Math.min(0.05, this.lastTime ? (timeMs - this.lastTime) / 1000 : 1 / 60);
     this.lastTime = timeMs;
+    this.squash = Math.max(0, this.squash - dt * 4.5);
     const pal = this.palette(world.maxMetres);
     const kind = BIOMES[biomeIndexAt(world.maxMetres)].decor;
     this.bg.clear();
@@ -165,6 +180,106 @@ export class Renderer25D implements Renderer {
     };
   }
 
+  /**
+   * Deterministic 0..1 noise from a platform id and a slot index.
+   *
+   * Surface detail has to be stable: derived from `Math.random()` it would
+   * crawl every frame, and derived from time it would shimmer. Hashing the id
+   * means a platform keeps the same grass tufts for its whole life.
+   */
+  private static hash(id: number, slot: number): number {
+    let h = (id * 374761393 + slot * 668265263) >>> 0;
+    h = ((h ^ (h >>> 13)) * 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  /**
+   * Material detail on the surface the player lands on.
+   *
+   * A platform is the thing the eye is on for the whole run, and a flat slab of
+   * one colour is the flattest thing on screen. Each biome gets a surface that
+   * says what it is made of — turf, vapour, crystal, cooling rock — drawn into
+   * the projected cap quad so it sits in the same perspective as the slab.
+   */
+  private surface(
+    x: number, y: number, w: number, depth: number,
+    kind: DecorKind, id: number, top: number, accent: number
+  ): void {
+    const g = this.g;
+    const fL = { x, y };
+    const nL = extrude(fL, depth);
+    const nR = extrude({ x: x + w, y }, depth);
+    // The cap quad is only visible when the platform sits below the eye line.
+    const capH = nL.y - fL.y;
+    if (capH <= 0.5) return;
+    const inset = 3;
+    const span = Math.max(1, nR.x - nL.x);
+    const count = Math.max(2, Math.min(9, Math.round(w / 22)));
+
+    switch (kind) {
+      case 'hills': {
+        // Turf: blades leaning off the back lip, and a lighter mown band.
+        g.fillStyle(shade(top, 1.3), 0.9);
+        g.fillRect(nL.x + inset, nL.y - capH * 0.5, span - inset * 2, Math.max(1, capH * 0.22));
+        for (let i = 0; i < count; i++) {
+          const f = (i + 0.5) / count + (Renderer25D.hash(id, i) - 0.5) * 0.06;
+          const bx = nL.x + span * f;
+          const lean = (Renderer25D.hash(id, i + 40) - 0.5) * 3;
+          g.fillStyle(shade(top, 1.45), 0.95);
+          poly(g, [
+            { x: bx - 1.6, y: fL.y + 1 },
+            { x: bx + 1.6, y: fL.y + 1 },
+            { x: bx + lean, y: fL.y - 3.4 - Renderer25D.hash(id, i + 80) * 2.6 },
+          ]);
+        }
+        break;
+      }
+      case 'clouds': {
+        // Vapour: soft lobes along the back lip so the edge is never a hard line.
+        for (let i = 0; i < count; i++) {
+          const f = (i + 0.5) / count;
+          const r = 3 + Renderer25D.hash(id, i) * 2.6;
+          g.fillStyle(shade(top, 1.32), 0.85);
+          g.fillCircle(nL.x + span * f, fL.y + 0.5, r);
+        }
+        g.fillStyle(shade(top, 1.18), 0.6);
+        g.fillRect(nL.x + inset, fL.y + capH * 0.35, span - inset * 2, Math.max(1, capH * 0.3));
+        break;
+      }
+      case 'stars': {
+        // Crystal: bright facets and a seam that catches the accent colour.
+        g.fillStyle(accent, 0.35);
+        g.fillRect(nL.x + inset, nL.y - capH * 0.42, span - inset * 2, 1.2);
+        for (let i = 0; i < count; i++) {
+          const f = (i + 0.5) / count;
+          const cxp = nL.x + span * f;
+          const cyp = fL.y + capH * (0.3 + Renderer25D.hash(id, i) * 0.4);
+          const r = 1.8 + Renderer25D.hash(id, i + 40) * 1.8;
+          g.fillStyle(shade(top, 1.5), 0.9);
+          poly(g, [
+            { x: cxp, y: cyp - r },
+            { x: cxp + r * 0.7, y: cyp },
+            { x: cxp, y: cyp + r },
+            { x: cxp - r * 0.7, y: cyp },
+          ]);
+        }
+        break;
+      }
+      case 'rocks': {
+        // Cooling basalt: charred plates split by seams that still glow.
+        for (let i = 0; i < count; i++) {
+          const f = (i + 0.5) / count;
+          const sx2 = nL.x + span * f;
+          g.fillStyle(0xff6b1a, 0.32 + Renderer25D.hash(id, i) * 0.3);
+          g.fillRect(sx2, fL.y + 1, 1.2, Math.max(1, capH - 2));
+        }
+        g.fillStyle(shade(top, 0.62), 0.55);
+        g.fillRect(nL.x + inset, fL.y + capH * 0.55, span - inset * 2, Math.max(1, capH * 0.35));
+        break;
+      }
+    }
+  }
+
   /** Draw one extruded slab: near face, plus whichever side/cap faces show. */
   private slab(
     g: Phaser.GameObjects.Graphics,
@@ -207,6 +322,7 @@ export class Renderer25D implements Renderer {
   }
 
   private drawPlatforms(world: World, pal: ReturnType<typeof this.palette>, t: number): void {
+    const decor = BIOMES[biomeIndexAt(world.maxMetres)].decor;
     for (const p of world.platforms) {
       const s = toScreen(this.ip(p.px, p.x), p.y, this.camY);
       if (s.y < -60 || s.y > T.H + 60) continue;
@@ -232,7 +348,33 @@ export class Renderer25D implements Renderer {
           side = mix(side, 0xb03030, (1 - left) * 0.6);
         }
       }
+      // Cast shadow first, so every slab sits on the world instead of floating
+      // in front of it. Offset toward the light's opposite corner.
+      const nb = extrude({ x: sx, y: s.y }, T25D.platformDepth);
+      const nbR = extrude({ x: sx + p.w, y: s.y }, T25D.platformDepth);
+      this.g.fillStyle(0x000000, 0.16);
+      poly(this.g, [
+        { x: nb.x + 5, y: nb.y + 1 },
+        { x: nbR.x + 7, y: nbR.y + 1 },
+        { x: nbR.x + 7, y: nbR.y + 7 },
+        { x: nb.x + 5, y: nb.y + 7 },
+      ]);
+
       this.slab(this.g, sx, s.y - h, p.w, h, T25D.platformDepth, top, side);
+      this.surface(sx, s.y - h, p.w, T25D.platformDepth, decor, p.id, top, pal.accent);
+
+      // The lit lip where the surface turns into the front face. This single
+      // bright line does more for readability than any amount of fill colour:
+      // it is what tells the player exactly where the landing plane is.
+      const lipL = extrude({ x: sx, y: s.y - h }, T25D.platformDepth);
+      const lipR = extrude({ x: sx + p.w, y: s.y - h }, T25D.platformDepth);
+      this.g.lineStyle(1.6, shade(top, 1.55), 0.85);
+      this.g.lineBetween(lipL.x, lipL.y, lipR.x, lipR.y);
+      // ...and a shadowed line where the front face meets the drop, so the
+      // slab has a bottom as well as a top.
+      this.g.lineStyle(1.4, shade(side, 0.5), 0.7);
+      this.g.lineBetween(nb.x, nb.y, nbR.x, nbR.y);
+
       if (p.crumble > 0) {
         // Two cracks, so a crumbling platform is identifiable before it moves.
         this.g.fillStyle(shade(side, 0.5), 0.9);
@@ -361,10 +503,12 @@ export class Renderer25D implements Renderer {
     img.setFlipX(p.facing < 0);
     img.setAlpha(alpha);
 
-    // Squash and stretch driven by vertical speed, the cheapest juice there is.
+    // Squash and stretch driven by vertical speed, the cheapest juice there is,
+    // plus the landing squash that outlives the impact frame itself.
     const stretch = Math.max(0.78, Math.min(1.28, 1 + p.vy / 2600));
-    img.scaleY *= stretch;
-    img.scaleX *= 2 - stretch;
+    const land = 1 - this.squash * 0.34;
+    img.scaleY *= stretch * land;
+    img.scaleX *= (2 - stretch) / land;
 
     // The power tints the sprite instead of replacing it, so the character stays
     // recognisable as the skin the player chose.

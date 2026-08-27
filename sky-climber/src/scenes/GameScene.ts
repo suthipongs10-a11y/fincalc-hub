@@ -95,9 +95,15 @@ export class GameScene extends Phaser.Scene {
     const p = this.world.player;
     const accent = this.fx.accentAt(this.world.maxMetres);
     switch (e.t) {
-      case 'land':
+      case 'land': {
+        // Everything here scales with how hard the landing was, so a gentle hop
+        // onto the next platform and a full-height drop do not feel identical.
+        const f = Math.min(1, e.impact / 900);
         this.fx.emit('land', p.x, p.y - p.h / 2, accent);
+        this.fx.land(e.impact);
+        if (f > 0.45) this.shake(1 + f * 3);
         break;
+      }
       case 'grow':
         this.fx.emit('power', p.x, p.y, 0x9bd44b);
         this.fx.screenFlash(0xffffff, 0.2);

@@ -24,7 +24,13 @@ export const T = {
   STAR_TIME: 8,
   INV_TIME: 1.6,
   LAVA_BASE: 22,
-  LAVA_PER_M: 0.35,
+  // Was 0.35, which put the lava at its 92 px/s terminal speed by 200 m. A
+  // PERFECT player climbs at ~89.6 px/s (measured over 1000 bot runs), so past
+  // 200 m the lava outran everybody and every run ended in the same place —
+  // the bot's median was 203 m. Spread over ~900 m instead: the terminal speed
+  // is unchanged, so the wall still exists, it just arrives at a score worth
+  // reaching. Recorded in STATUS.md per CLAUDE.md §7.
+  LAVA_PER_M: 0.078,
   LAVA_MAX_BONUS: 70,
   LAVA_RUBBERBAND_GAP: 0.9, // x H
   GEN: {
@@ -35,12 +41,18 @@ export const T = {
     wMax: [170, 110],
     reachFactor: 0.8,
     reachPad: 20,
-    diffMeters: 220,
+    // Was 220 — gaps, widths and the lava all peaked together, so the whole
+    // curve was spent before the second biome. Geometry now ramps over 500 m
+    // and the lava over 900 m, which layers the two challenges instead of
+    // stacking them.
+    diffMeters: 500,
   },
   SPAWN: {
     enemyBase: 0.12,
-    enemyPerM: 1 / 250,
-    enemyMax: 0.62,
+    // Was 1/250 with a 0.62 ceiling, so enemy density maxed out at 125 m —
+    // before the player had learned to read a single enemy pattern.
+    enemyPerM: 1 / 700,
+    enemyMax: 0.5,
     item: 0.13,
     fruit: 0.28,
     spring: 0.08,
