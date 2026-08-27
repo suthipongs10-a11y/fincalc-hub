@@ -13,7 +13,7 @@ import { join } from 'node:path';
 const OUT = 'dist-artifact';
 const bundle = readFileSync(join(OUT, 'bundle.js'), 'utf8');
 
-const head = `<title>ปีนฟ้า — Sky Climber</title>
+const head = `<title>ปีนฟ้า Sky Climber</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
@@ -35,7 +35,14 @@ const head = `<title>ปีนฟ้า — Sky Climber</title>
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
              env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  #game canvas { display: block; touch-action: none; }
+  #game canvas {
+    display: block; touch-action: none;
+    /* A soft rim so the portrait canvas is framed rather than floating on
+       desktop, where the viewport is far wider than the game. */
+    box-shadow: 0 0 0 1px #1c2540, 0 24px 60px -20px #000;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>`;
 
 const body = `<div id="game"></div>

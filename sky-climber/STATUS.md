@@ -104,6 +104,11 @@ Milestone ปัจจุบัน: **Phase 3 เสร็จ (ครอบ M0 +
 
 ## วิธีลองเล่นโดยไม่ต้องพึ่ง GitHub
 
+**วิธีที่ง่ายที่สุด:** เปิดลิงก์ที่ Claude publish ให้ (ดูในแชท) บนมือถือได้เลย
+ไม่ต้องติดตั้งอะไร ไม่ต้องผ่าน GitHub
+
+**วิธีอื่น:**
+
 ```bash
 cd sky-climber && npm install && npm run artifact
 # ได้ dist-artifact/standalone.html — ไฟล์เดียวจบ 1.7 MB
