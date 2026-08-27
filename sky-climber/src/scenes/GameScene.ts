@@ -52,6 +52,15 @@ export class GameScene extends Phaser.Scene {
   private demoIntent?: Phaser.GameObjects.Text;
   /** Runs the demo has played, so it can roll on to a fresh seed on death. */
   private demoRun = 0;
+  /**
+   * Whether the flight theme is currently what should be playing.
+   *
+   * Tracked as STATE rather than driven by events, because flight ends three
+   * different ways — the timer running out, wings torn off by a hit, a balloon
+   * popped by one — and only two of those emit anything. Comparing the flag
+   * against the player each frame catches all three with no event plumbing.
+   */
+  private flying = false;
 
   constructor() {
     super('Game');
@@ -60,6 +69,9 @@ export class GameScene extends Phaser.Scene {
   init(data: GameSceneData): void {
     this.data_ = data;
     this.ending = false;
+    // Phaser reuses the scene instance across restarts, so field initialisers
+    // do not run again: every piece of per-run state has to be reset here.
+    this.flying = false;
     this.tutorialStep = 0;
     this.tutorialTime = 0;
   }
@@ -113,17 +125,38 @@ export class GameScene extends Phaser.Scene {
       }
       if (e.t === 'stomp' || e.t === 'heartLost') this.shake(e.t === 'stomp' ? 2 : 6);
       if (e.t === 'biome') {
-        music.play(e.index);
+        // Not while flying: the biome change would cut the flight theme off
+        // mid-phrase. The new biome's track is picked up when flight ends.
+        if (!this.flying) music.play(e.index);
         this.hud.announceBiome(this, t(BIOMES[e.index].nameKey));
       }
     }
 
+    this.updateFlightMusic();
     this.view.draw(this.world, this.time.now);
     this.hud.update(this.world, this);
     if (this.bot && this.demoIntent) {
       this.demoIntent.setText(t(`demo.intent.${this.bot.status.intent}`));
     }
     if (this.tutorial) this.updateTutorial(dt);
+  }
+
+  /**
+   * Raise the music while the player is airborne on wings or a balloon, and
+   * put the biome track back the moment it ends.
+   */
+  private updateFlightMusic(): void {
+    // `update` checks `ending` at the top of the frame, but `finish()` sets it
+    // partway through — so on the frame a run ends this still runs. Without
+    // this guard, wings expiring on the same frame as the death would put the
+    // biome track back over the game-over cue that had just started.
+    if (this.ending) return;
+    const p = this.world.player;
+    const flying = p.wings > 0 || p.balloon > 0;
+    if (flying === this.flying) return;
+    this.flying = flying;
+    if (flying) music.playFlight();
+    else music.play(this.world.biome);
   }
 
   /** Translate a simulation event into screen feedback. */
@@ -330,7 +363,9 @@ export class GameScene extends Phaser.Scene {
   /** Called by GameOverScene when a rewarded revive is granted. */
   resumeAfterRevive(): void {
     if (!this.world.revive()) return;
-    // Back into the run, so back to the run's music.
+    // Back into the run, so back to the run's music. The flag is cleared so a
+    // player revived while still holding wings gets the flight theme again.
+    this.flying = false;
     music.play(this.world.biome);
     this.ending = false;
     this.input_.release();

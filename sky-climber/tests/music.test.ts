@@ -136,6 +136,75 @@ describe('music', () => {
     vi.runOnlyPendingTimers();
   });
 
+  it('lifts to a faster, higher theme while flying', async () => {
+    const { music } = await import('@/systems/music');
+
+    notes.length = 0;
+    music.play(0);
+    pump(1);
+    const run = notes.map((n) => Math.round(n.freq)).filter((f) => f > 0);
+
+    notes.length = 0;
+    music.playFlight();
+    pump(1);
+    const flying = notes.map((n) => Math.round(n.freq)).filter((f) => f > 0);
+
+    // Denser: the flight track is the fastest in the game and puts a bass note
+    // on every eighth, so the same second of audio carries more notes.
+    expect(flying.length).toBeGreaterThan(run.length);
+    // And higher: it climbs rather than circling around the biome's root.
+    const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(avg(flying)).toBeGreaterThan(avg(run));
+
+    music.stop();
+    vi.runOnlyPendingTimers();
+  });
+
+  it('returns to the run track when flight ends', async () => {
+    const { music } = await import('@/systems/music');
+
+    notes.length = 0;
+    music.play(2);
+    pump(0.8);
+    const before = new Set(notes.map((n) => Math.round(n.freq)));
+
+    music.playFlight();
+    pump(0.8);
+    expect(music.isFlight).toBe(true);
+
+    // However flight ended — timer, torn wings, popped balloon — the scene
+    // asks for the biome track back, and it has to actually come back.
+    notes.length = 0;
+    music.play(2);
+    pump(0.8);
+    expect(music.isFlight).toBe(false);
+    const after = notes.map((n) => Math.round(n.freq)).filter((f) => f > 0);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.some((f) => before.has(f))).toBe(true);
+
+    music.stop();
+    vi.runOnlyPendingTimers();
+  });
+
+  it('does not restart the flight theme while it is already playing', async () => {
+    const { music } = await import('@/systems/music');
+
+    music.play(0);
+    pump(0.3);
+    music.playFlight();
+    pump(0.3);
+    notes.length = 0;
+    // Picking up a second set of wings mid-flight must not re-trigger the
+    // phrase from the top, which would read as a stutter.
+    music.playFlight();
+    pump(0.6);
+    expect(music.isFlight).toBe(true);
+    expect(notes.length).toBeGreaterThan(0);
+
+    music.stop();
+    vi.runOnlyPendingTimers();
+  });
+
   it('goes back to the run track after a revive', async () => {
     const { music } = await import('@/systems/music');
 

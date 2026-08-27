@@ -35,6 +35,23 @@ interface Track {
  * same track slowed down — minor against the run's major, a falling line
  * against its climbing one, and a sine against its square wave.
  */
+/**
+ * The flight theme.
+ *
+ * Wings and a balloon turn the game from careful aiming into travel, and the
+ * music was the one thing that did not notice. This is written to be the most
+ * driving piece in the game: fastest tempo, a bass on every eighth instead of
+ * every other beat, and an arpeggio that climbs rather than circles.
+ *
+ * One theme for both items, not two. What the player needs to hear is "you are
+ * flying" — which item bought it is already obvious on screen.
+ */
+const FLIGHT_TRACK: Track = {
+  bpm: 152, root: 262, wave: 'square', gain: 0.52,
+  bass: [0, 0, 7, 0, 5, 5, 7, 7],
+  arp: [12, 19, 24, 28, 24, 19, 16, 19, 14, 21, 26, 29, 26, 21, 17, 21],
+};
+
 const CUES: Record<'gameover' | 'clear', Track> = {
   // A lament. Descending tetrachord in the bass (G-F-Eb-D), half the pace of
   // any biome track, and the softest waveform the synth has.
@@ -130,6 +147,21 @@ export class Music {
    */
   playCue(which: 'gameover' | 'clear'): void {
     this.start(which, CUES[which], 0.25, true);
+  }
+
+  /**
+   * Switch to the flight theme.
+   *
+   * Restarts from the top: grabbing wings is a moment, and a phrase joined
+   * halfway through does not read as one.
+   */
+  playFlight(): void {
+    this.start('flight', FLIGHT_TRACK, 0.2, true);
+  }
+
+  /** True while the flight theme is the one playing. */
+  get isFlight(): boolean {
+    return this.running && this.trackId === 'flight';
   }
 
   private start(id: string, track: Track, fade: number, restart = false): void {
