@@ -168,5 +168,8 @@
   "demo.intent.item": "เก็บไอเทม",
   "demo.intent.spring": "ขึ้นสปริง",
   "demo.intent.escape": "หนีลาวา",
-  "demo.intent.wait": "รอพื้นก่อตัว"
+  "demo.intent.wait": "รอพื้นก่อตัว",
+  "item.wings": "ปีกบิน",
+  "item.balloon": "บอลลูน",
+  "demo.intent.fly": "ไปเอาปีก"
 }

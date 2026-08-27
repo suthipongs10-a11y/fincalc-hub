@@ -73,6 +73,7 @@ export const BIOMES: Biome[] = [
       { id: 'centipede', kind: 'walker', speed: 40, amplitude: 0 },
       { id: 'frog', kind: 'hopper', speed: 1.5, amplitude: 70 },
       { id: 'bee', kind: 'flyer', speed: 70, amplitude: 60 },
+      { id: 'seedpod', kind: 'bomb', speed: 30, amplitude: 42 },
     ],
   },
   {
@@ -92,6 +93,7 @@ export const BIOMES: Biome[] = [
       { id: 'snail', kind: 'walker', speed: 25, amplitude: 0 },
       { id: 'cloudlet', kind: 'hopper', speed: 1.2, amplitude: 110 },
       { id: 'kite', kind: 'flyer', speed: 45, amplitude: 0 },
+      { id: 'thunderjar', kind: 'bomb', speed: 34, amplitude: 50 },
     ],
   },
   {
@@ -111,6 +113,7 @@ export const BIOMES: Biome[] = [
       { id: 'cometant', kind: 'walker', speed: 80, amplitude: 0 },
       { id: 'spacefrog', kind: 'hopper', speed: 2, amplitude: 150 },
       { id: 'ufo', kind: 'flyer', speed: 90, amplitude: 45 },
+      { id: 'starmine', kind: 'bomb', speed: 38, amplitude: 56 },
     ],
   },
   {
@@ -130,6 +133,7 @@ export const BIOMES: Biome[] = [
       { id: 'preta', kind: 'walker', speed: 50, amplitude: 0, tall: 2 },
       { id: 'firespirit', kind: 'hopper', speed: 2.2, amplitude: 190, unstompable: true },
       { id: 'krasue', kind: 'flyer', speed: 55, amplitude: 80 },
+      { id: 'emberjar', kind: 'bomb', speed: 30, amplitude: 46 },
     ],
   },
 ];

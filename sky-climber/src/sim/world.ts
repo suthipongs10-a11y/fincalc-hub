@@ -1,13 +1,14 @@
-import { CHARGE, EXTRA, GROWTH, T } from '@/config/tuning';
+import { CHARGE, EXTRA, FLIGHT, GROWTH, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import {
   BOX_FRUIT_COINS,
   REDUNDANT_HEART_COINS,
   boxTable,
 } from '@/config/items';
-import { LevelGen } from '@/sim/levelgen';
+import { ASH_LEDGE_ID, LevelGen } from '@/sim/levelgen';
 import { createTrace, traceJump } from '@/sim/aim';
 import { Rng } from '@/sim/rng';
+import { windAt, type WindSample } from '@/sim/wind';
 import {
   clamp,
 
@@ -31,7 +32,7 @@ import type {
 
 export type RunState = 'playing' | 'dead' | 'cleared';
 
-const MAX_HEARTS = 3;
+const MAX_HEARTS = 5;
 const FIRE_INTERVAL = 1.2;
 const FIRE_SPEED = 260;
 const COMBO_MAX_TRACK = 99;
@@ -86,6 +87,74 @@ export class World {
    * player is standing, not on how far the meter has swung.
    */
   aimCharge = -1;
+  /**
+   * The ash ledge: a full-width crust that rides just above the lava.
+   *
+   * Owned here rather than by the generator because it is a safety net, not a
+   * step in the climb. Keeping it out of `LevelGen.platforms` is what lets the
+   * reachability contract keep meaning "every GENERATED platform is reachable
+   * from the one below it" — with the ledge in that array the M1 gate started
+   * measuring a shelf 2000 px away as an unreachable step.
+   */
+  private readonly ashLedge: Platform = {
+    id: ASH_LEDGE_ID,
+    x: 0,
+    px: 0,
+    y: -2000,
+    w: T.W,
+    vx: 0,
+    homeX: T.W / 2,
+    range: 0,
+    hasSpring: false,
+    crumble: -1,
+    crumbling: false,
+    gone: false,
+    respawn: 0,
+    biome: 0,
+  };
+  /**
+   * A ladder below the level's floor.
+   *
+   * The generator only builds upward from y=0, so the world has no bottom —
+   * and the lava starts a full leash (1536 px) below the player. Fall in the
+   * opening seconds and the ash ledge catches you 1200 px UNDER the first
+   * platform, with nothing in jump range and no way back: rescued into a dead
+   * end, which the bot gate reported as unreachable platforms.
+   *
+   * Owned here rather than by the generator for the same reason as the ledge:
+   * it is not part of the climb, and putting it in `LevelGen.platforms` makes
+   * the reachability contract measure a descent as a step.
+   */
+  private readonly startLadder: Platform[] = Array.from({ length: 11 }, (_, i) => {
+    const w = 150;
+    // Alternating sides, so climbing back out is a normal sequence of jumps
+    // rather than a straight vertical shaft nobody can ascend.
+    const x = i % 2 === 0 ? T.W / 2 - w / 2 : T.W / 2 - w / 2 + (i % 4 === 1 ? 70 : -70);
+    return {
+      id: -100 - i,
+      x: clamp(x, 0, T.W - w),
+      px: clamp(x, 0, T.W - w),
+      y: -140 * (i + 1),
+      w,
+      vx: 0,
+      homeX: T.W / 2,
+      range: 0,
+      hasSpring: false,
+      crumble: -1,
+      crumbling: false,
+      gone: false,
+      respawn: 0,
+      biome: 0,
+    };
+  });
+
+  /** Chain plus ledge plus the starting ladder. Rebuilt in place each tick. */
+  private readonly allPlatforms: Platform[] = [];
+
+  /** Reused: the wind is sampled every tick and must not allocate. */
+  private windSample: WindSample = { ax: 0, ay: 0 };
+  /** Previous frame's hold, so a flap can fire on the press edge. */
+  private wasHeld = false;
   private aimCooldown = 0;
   private aimTrace = createTrace();
   private reviveUsed = false;
@@ -117,6 +186,9 @@ export class World {
       orb: 0,
       fireCooldown: 0,
       gliding: false,
+      wings: 0,
+      flapCooldown: 0,
+      balloon: 0,
       magnet: 0,
       aura: 0,
       scope: 0,
@@ -126,6 +198,11 @@ export class World {
     // nothing to correct and the lava speed is honest from frame one.
     this.lavaY = this.player.y - T.H * T.LAVA_RUBBERBAND_GAP;
     this.gen.ensureAbove(T.H * 2);
+    // Populate the combined list AFTER the level is seeded: the getter is
+    // public and a freshly constructed world must report the real level, not
+    // the single ground platform it starts from.
+    this.ashLedge.y = this.lavaY + World.ASH_GAP;
+    this.syncPlatforms();
   }
 
   /**
@@ -210,6 +287,7 @@ export class World {
   // -- main tick ------------------------------------------------------------
 
   private tick(dt: number, input: Input): void {
+    this.syncPlatforms();
     this.snapshot();
     this.seconds += dt;
     this.updateInput(dt, input);
@@ -221,6 +299,24 @@ export class World {
     this.updateLava(dt);
     this.updateCamera(dt);
     this.updateProgress();
+  }
+
+  /**
+   * Refresh the combined platform list.
+   *
+   * Length is reset and entries overwritten rather than the array being rebuilt,
+   * because this runs 120 times a second and a fresh array per tick is exactly
+   * the kind of garbage that shows up as a hitch mid-jump.
+   */
+  private syncPlatforms(): void {
+    const src = this.gen.platforms;
+    const all = this.allPlatforms;
+    const ladder = this.startLadder;
+    all.length = src.length + ladder.length + 1;
+    let n = 0;
+    for (let i = 0; i < src.length; i++) all[n++] = src[i];
+    for (let i = 0; i < ladder.length; i++) all[n++] = ladder[i];
+    all[n] = this.ashLedge;
   }
 
   /** Record where everything was, so the renderer can draw between ticks. */
@@ -286,7 +382,24 @@ export class World {
       p.chargeDir = 1;
       this.aimCharge = -1;
       p.gliding = input.held && p.power === 'feather' && p.vy < 0;
+
+      // Wings turn the same one finger into a second verb. A PRESS flaps, not
+      // a hold: holding is already the glide, and a hold-to-fly would let a
+      // player pin the screen and never come down.
+      if (p.wings > 0 && input.held && !this.wasHeld && p.flapCooldown <= 0) {
+        p.vy = Math.max(p.vy, FLIGHT.wingFlapVy);
+        // Steer toward the side being touched. Clamped to the same horizontal
+        // speed a jump can reach, so flapping can never outrun the trajectory
+        // the reachability contract is built on.
+        if (input.dir !== 0) {
+          p.vx = clamp(p.vx + input.dir * FLIGHT.wingFlapVx, -T.VX_MAX, T.VX_MAX);
+        }
+        p.flapCooldown = FLIGHT.wingFlapCooldown;
+        p.gliding = false;
+        this.events.push({ t: 'flap' });
+      }
     }
+    this.wasHeld = input.held;
   }
 
   /**
@@ -306,10 +419,12 @@ export class World {
       const { vx, vy } = launch(charge);
       const tr = traceJump(
         p.x, p.y, vx * facing, vy, p.w / 2, p.h / 2,
-        this.gen.platforms, 300, FIXED_DT, this.aimTrace
+        this.allPlatforms, 300, FIXED_DT, this.aimTrace,
+        // Aim assist solves for a landing, so it must solve in the real wind.
+        p.charge * T.CHARGE_TIME, this.cfg.seed
       );
       if (tr.landedOn < 0) continue;
-      const pl = this.gen.platforms.find((q) => q.id === tr.landedOn);
+      const pl = this.allPlatforms.find((q) => q.id === tr.landedOn);
       if (!pl || pl.y <= p.y + 12) continue;
       const err = Math.abs(tr.points[tr.landedAt].x - (pl.x + pl.w / 2));
       // Lowest reachable platform first; among charges that reach it, the one
@@ -366,9 +481,29 @@ export class World {
       }
     }
 
+    if (p.wings > 0) p.wings = Math.max(0, p.wings - dt);
+    if (p.flapCooldown > 0) p.flapCooldown = Math.max(0, p.flapCooldown - dt);
+    if (p.balloon > 0) p.balloon = Math.max(0, p.balloon - dt);
+
     if (p.onGround) return;
 
     p.vy -= T.G * dt;
+
+    // Wind. Sampled from the same pure function the trajectory guide uses, so
+    // the dotted line never promises a landing the wind will not deliver.
+    const wind = windAt(p.y, this.cfg.seed, this.windSample);
+    if (wind.ax !== 0) p.vx += wind.ax * dt;
+    if (wind.ay !== 0) p.vy += wind.ay * dt;
+
+    // The balloon pulls toward a steady rise rather than adding to velocity:
+    // it should feel like being carried, and it must not stack with a jump
+    // into something that leaves the screen.
+    if (p.balloon > 0 && p.vy < FLIGHT.balloonRise) {
+      p.vy = Math.min(FLIGHT.balloonRise, p.vy + FLIGHT.balloonPull * dt);
+    }
+    // Wings slow every fall, not just the flaps. Half the value of the item is
+    // that a missed jump stops being fatal.
+    if (p.wings > 0 && p.vy < -FLIGHT.wingFallCap) p.vy = -FLIGHT.wingFallCap;
     if (p.gliding && p.vy < -T.GLIDE_MAX_VY) p.vy = -T.GLIDE_MAX_VY;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -453,10 +588,55 @@ export class World {
     return this.player.slow > 0 ? EXTRA.slowFactor : 1;
   }
 
+  /**
+   * Detonate a bomb: launch anything close, clear anything closer.
+   *
+   * The blast does not hurt the player. That is deliberate — the owner asked
+   * for more toys and fewer deaths, and a bomb that can kill you is a trap the
+   * player learns to walk around instead of a tool they learn to use.
+   */
+  private detonate(bomb: Enemy): void {
+    bomb.alive = false;
+    this.events.push({ t: 'explode', x: bomb.x, y: bomb.y });
+
+    for (const e of this.gen.enemies) {
+      if (!e.alive || e === bomb) continue;
+      if (Math.hypot(e.x - bomb.x, e.y - bomb.y) > FLIGHT.bombRadius) continue;
+      // A chained bomb lights rather than vanishes, so a cluster goes off in
+      // sequence and reads as a chain instead of a single frame of carnage.
+      if (e.kind === 'bomb') {
+        if (e.fuse < 0) e.fuse = FLIGHT.bombFuse * 0.6;
+        continue;
+      }
+      e.alive = false;
+      this.coins += 1;
+      this.events.push({ t: 'coin', amount: 1 });
+    }
+
+    const p = this.player;
+    const d = Math.hypot(p.x - bomb.x, p.y - bomb.y);
+    if (d <= FLIGHT.bombRadius * 1.6) {
+      const falloff = 1 - Math.min(1, d / (FLIGHT.bombRadius * 1.6)) * 0.45;
+      p.vy = Math.max(p.vy, FLIGHT.bombKick * falloff);
+      p.onGround = false;
+      p.standingOn = -1;
+      this.events.push({ t: 'rocket' });
+    }
+  }
+
   private updateEnemies(dt: number): void {
     dt *= this.worldDt;
     for (const e of this.gen.enemies) {
       if (!e.alive) continue;
+      // A lit fuse runs at real time, not world time: a bomb that a time-slow
+      // could stall would break the chain-reaction rhythm.
+      if (e.fuse >= 0) {
+        e.fuse -= dt / this.worldDt;
+        if (e.fuse <= 0) {
+          this.detonate(e);
+          continue;
+        }
+      }
       const def = BIOMES[biomeIndexAt(e.y / T.PX_PER_M)].enemies.find((d) => d.id === e.defId);
       switch (e.kind) {
         case 'walker': {
@@ -474,6 +654,15 @@ export class World {
               e.vx = -Math.abs(e.vx);
             }
           }
+          break;
+        }
+        case 'bomb': {
+          // Drifts on a slow figure-of-eight so it is easy to line up a stomp
+          // but never quite where it was last time.
+          e.timer += dt;
+          e.x = e.homeX + Math.sin(e.timer * 0.8) * (def?.amplitude ?? 40);
+          e.y = e.homeY + Math.sin(e.timer * 1.6) * 12;
+          e.vx = Math.cos(e.timer * 0.8) * (def?.speed ?? 30);
           break;
         }
         case 'hopper': {
@@ -568,7 +757,9 @@ export class World {
     const feet = p.y - p.h / 2;
     const prevFeet = feet - p.vy * FIXED_DT; // where the feet were last tick
 
-    for (const pl of this.gen.platforms) {
+    // The combined list, so the ash ledge can catch a fall. That is its entire
+    // purpose: without it here it renders and does nothing.
+    for (const pl of this.allPlatforms) {
       if (pl.gone) continue;
       const top = pl.y + 4;
       // One-way: only catch the platform when crossing its top downwards.
@@ -697,6 +888,22 @@ export class World {
         p.slow = EXTRA.slowTime;
         this.events.push({ t: 'powerUp' });
         break;
+      case 'wings':
+        p.wings = FLIGHT.wingTime;
+        p.flapCooldown = 0;
+        this.events.push({ t: 'powerUp' });
+        break;
+      case 'balloon':
+        p.balloon = FLIGHT.balloonTime;
+        // Detach immediately: standing on a platform under a balloon is a
+        // stalemate, and the lift is the whole point.
+        if (p.onGround) {
+          p.onGround = false;
+          p.standingOn = -1;
+          p.vy = Math.max(p.vy, 60);
+        }
+        this.events.push({ t: 'powerUp' });
+        break;
       case 'rocket':
         // One-shot climb. Cheap to grant, and the best feeling in the game.
         p.vy = Math.max(p.vy, 0) + EXTRA.rocketBoost;
@@ -732,6 +939,16 @@ export class World {
 
       const falling = p.vy < 0;
       const above = p.y - p.h / 2 >= e.y + e.h / 2 - 10;
+      if (falling && above && e.kind === 'bomb') {
+        // Stomping a bomb lights it rather than killing it. The fuse is the
+        // whole toy: a beat of anticipation, then a blast that throws the
+        // player far higher than any jump and clears the neighbourhood.
+        if (e.fuse < 0) e.fuse = FLIGHT.bombFuse;
+        p.vy = T.STOMP_BOUNCE * 0.55;
+        p.onGround = false;
+        p.standingOn = -1;
+        continue;
+      }
       if (falling && above && !e.unstompable) {
         e.alive = false;
         p.vy = T.STOMP_BOUNCE;
@@ -753,6 +970,24 @@ export class World {
     const p = this.player;
     if (p.invuln > 0) return;
     // An aura charge eats the hit outright: that is the whole point of it.
+    // The balloon pops instead of costing anything. It is the most forgiving
+    // thing in the game on purpose: the owner's brief was that dying should be
+    // hard, and a visible thing bursting reads as a save, not as a let-off.
+    // Wings tear off. Symmetric with the balloon, and it matters more than it
+    // looks: the player spends most of the upper game airborne and in reach of
+    // flyers, so without this the flight kit quietly made the game deadlier.
+    if (p.wings > 0) {
+      p.wings = 0;
+      p.invuln = T.INV_TIME;
+      this.events.push({ t: 'balloonPop' });
+      return;
+    }
+    if (p.balloon > 0 && FLIGHT.balloonPops) {
+      p.balloon = 0;
+      p.invuln = T.INV_TIME;
+      this.events.push({ t: 'balloonPop' });
+      return;
+    }
     if (p.aura > 0) {
       p.aura--;
       p.invuln = T.INV_TIME;
@@ -791,6 +1026,9 @@ export class World {
 
   // -- world systems --------------------------------------------------------
 
+  /** Height the ash ledge floats above the lava surface, in px. */
+  private static readonly ASH_GAP = 96;
+
   private updateLava(dt: number): void {
     const speed = lavaSpeed(this.maxMetres, this.cfg.lavaMult) * this.worldDt;
     this.lavaY += speed * dt;
@@ -799,6 +1037,11 @@ export class World {
     const gap = this.player.y - this.lavaY;
     const maxGap = T.H * T.LAVA_RUBBERBAND_GAP;
     if (gap > maxGap) this.lavaY = this.player.y - maxGap;
+
+    // Ride the ledge on the lava. Kept a body's height clear of the surface so
+    // landing on it is a rescue rather than the same death one frame later.
+    this.ashLedge.px = this.ashLedge.x;
+    this.ashLedge.y = this.lavaY + World.ASH_GAP;
 
     if (this.player.y - this.player.h / 2 <= this.lavaY) this.die('lava');
   }
@@ -816,7 +1059,16 @@ export class World {
     // handful of entities. A few times a second is plenty.
     if (++this.sincePrune >= 30) {
       this.sincePrune = 0;
-      this.gen.prune(this.camY - T.H * 0.6);
+      // Prune against the LAVA, not the camera.
+      //
+      // Camera-relative pruning deleted every platform the player had passed,
+      // which was harmless while a long fall was fatal anyway. With the ash
+      // ledge catching them it became a trap: land on the ledge, look up, and
+      // find the whole region above cleared with nothing in jump range — the
+      // generator only ever builds upward from its high-water mark, so none of
+      // it comes back. Nothing below the lava is reachable, so that is the only
+      // safe boundary. It retains about a leash-length of platforms, ~16.
+      this.gen.prune(this.lavaY - T.H * 0.2);
     }
   }
 
@@ -842,8 +1094,18 @@ export class World {
 
   // -- read-only views for the renderer ------------------------------------
 
+  /** Hearts a full run starts with, so the HUD can size its row. */
+  get maxHearts(): number {
+    return MAX_HEARTS;
+  }
+
+  /** Run seed. The wind field is derived from it, so the guide needs it too. */
+  get seed(): number {
+    return this.cfg.seed;
+  }
+
   get platforms(): readonly Platform[] {
-    return this.gen.platforms;
+    return this.allPlatforms;
   }
   get enemies(): readonly Enemy[] {
     return this.gen.enemies;

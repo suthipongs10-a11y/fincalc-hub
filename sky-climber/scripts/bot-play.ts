@@ -27,7 +27,7 @@ interface RunResult {
   perfects: number;
 }
 
-function playRun(seed: number, expert: boolean, maxSeconds = 300): RunResult {
+function playRun(seed: number, expert: boolean, maxSeconds = 600): RunResult {
   const world = new World({
     mode: 'infinity',
     seed,

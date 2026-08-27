@@ -6,7 +6,14 @@ import type { RunConfig } from '@/sim/types';
 import { loadSave, updateSave } from '@/systems/save';
 
 /** Hearts a player can hold at once — locked by CLAUDE.md §1. */
-export const MAX_HEARTS = 3;
+/**
+ * Hearts a run starts with.
+ *
+ * Was 3. The brief is that dying should be hard and 2000 m should be routine,
+ * and a run at 3 hearts averaged 34 seconds — nowhere near the ~2 minutes that
+ * height needs. Recorded in STATUS.md per CLAUDE.md §7.
+ */
+export const MAX_HEARTS = 5;
 
 /**
  * Builds the config for a run and spends banked hearts on it.

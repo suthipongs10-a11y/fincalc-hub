@@ -106,13 +106,22 @@ await page.screenshot({ path: `${SHOTS}/5-climbing.png` });
   }
 }
 
-// Let the lava take us so the results overlay appears. Poll rather than sleep:
-// how long a run lasts depends on the seed, and a fixed wait makes this flaky.
-const deadline = Date.now() + 60000;
+// Bring the lava up under the player so the results overlay appears.
+//
+// This used to just wait for the lava. That stopped working once the lava was
+// slowed and its leash lengthened for the flight update: an idle player now
+// survives about 100 seconds, past any deadline worth putting in a smoke test.
+// What this check is actually about is "does the run end and the results
+// screen appear", so it ends the run directly rather than racing a clock.
+await page.evaluate(() => {
+  const w = window.game.scene.getScene('Game')?.world;
+  if (w) w.lavaY = w.player.y - 4;
+});
+const deadline = Date.now() + 20000;
 while (Date.now() < deadline) {
   const active = await sceneOf();
   if (active?.includes('GameOver')) break;
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(500);
 }
 await page.screenshot({ path: `${SHOTS}/6-gameover.png` });
 await expectScene('GameOver', 'after the lava ends the run');

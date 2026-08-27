@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { EXTRA, T, T25D } from '@/config/tuning';
 import { BIOMES, biomeIndexAt, type DecorKind } from '@/config/biomes';
+import { ASH_LEDGE_ID } from '@/sim/levelgen';
 import { createTrace, traceJump } from '@/sim/aim';
+import { windBandKind, windBandStrength } from '@/sim/wind';
+import { FLIGHT } from '@/config/tuning';
 import { launch } from '@/sim/physics';
 import type { World } from '@/sim/world';
 import type { Renderer } from '@/render/Renderer';
@@ -138,6 +141,7 @@ export class Renderer25D implements Renderer {
     const gap = world.player.y - world.lavaY;
     const proximity = Math.max(0, Math.min(1, 1 - gap / (T.H * 0.75)));
     this.lavaFx.draw(this.mid, world.lavaY, this.camY, t, dt, proximity);
+    this.drawWind(world, t);
     this.g.clear();
     this.spriteCursor = 0;
     this.drawPlatforms(world, pal, t);
@@ -156,6 +160,59 @@ export class Renderer25D implements Renderer {
       this.fx.fillStyle(this.flashColor, this.flash);
       this.fx.fillRect(0, 0, T.W, T.H);
       this.flash = Math.max(0, this.flash - dt * 1.6);
+    }
+  }
+
+  /**
+   * Wind streaks.
+   *
+   * An invisible force that moves the player is indistinguishable from a bug,
+   * so every band that does something is drawn doing it: horizontal streaks
+   * that drift with a crosswind, rising chevrons in an updraft. Drawn into the
+   * midground so they sit behind the platforms and never obscure a landing.
+   */
+  private drawWind(world: World, t: number): void {
+    const g = this.mid;
+    const top = this.camY + T.H;
+    const first = Math.floor(this.camY / FLIGHT.windBand);
+    const last = Math.floor(top / FLIGHT.windBand);
+    for (let b = first; b <= last; b++) {
+      const kind = windBandKind(b, world.seed);
+      if (kind === 'calm') continue;
+      const strength = windBandStrength(b, world.seed);
+      const y0 = b * FLIGHT.windBand;
+
+      if (kind === 'side') {
+        const dir = Math.sign(strength);
+        for (let i = 0; i < 9; i++) {
+          const wy = y0 + ((i * 53) % FLIGHT.windBand);
+          const sy = T.H - (wy - this.camY);
+          if (sy < -20 || sy > T.H + 20) continue;
+          // Each streak runs at its own speed so the band shears rather than
+          // sliding as one sheet.
+          const speed = 60 + (i % 4) * 34;
+          const len = 26 + (i % 3) * 16;
+          const sx = (((t * speed * dir + i * 97) % (T.W + 120)) + T.W + 120) % (T.W + 120) - 60;
+          g.fillStyle(0xffffff, 0.1 + (i % 3) * 0.03);
+          g.fillRect(sx, sy, len * Math.abs(strength), 1.6);
+        }
+      } else {
+        for (let i = 0; i < 7; i++) {
+          const x = 26 + ((i * 61) % (T.W - 52));
+          // Chevrons march upward through the band and wrap at its top.
+          const phase = ((t * 90 + i * 70) % FLIGHT.windBand);
+          const wy = y0 + phase;
+          const sy = T.H - (wy - this.camY);
+          if (sy < -20 || sy > T.H + 20) continue;
+          const a = 0.16 * (1 - phase / FLIGHT.windBand) + 0.05;
+          g.lineStyle(2, 0x9fe8ff, a * Math.abs(strength) * 2);
+          g.beginPath();
+          g.moveTo(x - 7, sy + 6);
+          g.lineTo(x, sy);
+          g.lineTo(x + 7, sy + 6);
+          g.strokePath();
+        }
+      }
     }
   }
 
@@ -333,6 +390,24 @@ export class Renderer25D implements Renderer {
         this.g.strokeRect(s.x, s.y - h, p.w, h);
         continue;
       }
+      if (p.id === ASH_LEDGE_ID) {
+        // The crust on the lava. Drawn as its own thing — a full-width slab in
+        // the biome palette would read as solid ground and invite standing on
+        // it, and standing on it is exactly what the lava punishes.
+        const glow = 0.5 + Math.sin(t * 3) * 0.12;
+        this.g.fillStyle(0xff6b1a, 0.22 * glow);
+        this.g.fillRect(0, s.y - 16, T.W, 20);
+        this.g.fillStyle(0x2b1410, 0.95);
+        this.g.fillRect(0, s.y - h, T.W, h);
+        for (let i = 0; i < 11; i++) {
+          const cx2 = ((i * 71 + Math.sin(t * 0.6 + i) * 6) % T.W + T.W) % T.W;
+          this.g.fillStyle(0xff8c42, 0.5 + Math.sin(t * 4 + i) * 0.3);
+          this.g.fillRect(cx2, s.y - h + 1, 2.2, h - 2);
+        }
+        this.g.fillStyle(0x54302a, 1);
+        this.g.fillRect(0, s.y - h, T.W, 2);
+        continue;
+      }
       // Moving platforms read as a different material so they are never a surprise.
       let top = p.vx !== 0 ? shade(pal.top, 1.15) : pal.top;
       let side = p.vx !== 0 ? shade(pal.side, 1.1) : pal.side;
@@ -436,9 +511,19 @@ export class Renderer25D implements Renderer {
       // while airborne so the anticipation before a jump is readable.
       const rate = e.kind === 'flyer' ? 9 : e.kind === 'walker' ? 5 : 3;
       const frame: 0 | 1 = Math.floor(t * rate + e.id) % 2 === 0 ? 0 : 1;
+      // A lit fuse: a growing hot ring plus a whitening tint, so the beat of
+      // anticipation before the blast is unmistakable.
+      if (e.fuse >= 0) {
+        const k = 1 - e.fuse / 0.55;
+        this.g.fillStyle(0xff9a3c, 0.25 + k * 0.35);
+        this.g.fillCircle(n.x, n.y, 16 + k * 22);
+        this.g.lineStyle(2, 0xffd166, 0.5 + k * 0.5);
+        this.g.strokeCircle(n.x, n.y, 18 + k * 26);
+      }
       const img = this.sprite(TEX.enemy(e.defId, frame), n.x, n.y);
       if (e.vx < 0) img.setFlipX(true);
       if (e.telegraph > 0) img.setTint(0xffaaaa);
+      if (e.fuse >= 0) img.setTint(0xfff0d0);
       void pal;
     }
 
@@ -496,6 +581,50 @@ export class Renderer25D implements Renderer {
       this.g.strokeCircle(n.x, n.y, 26 + Math.sin(t * 4) * 3);
     }
 
+    // Balloon: drawn behind and above, tethered to the player. It has to be
+    // big and obvious — it is the most forgiving thing in the game and the
+    // player should always know they are carrying one.
+    if (p.balloon > 0) {
+      const sway = Math.sin(t * 2.2) * 4;
+      const by = n.y - 34;
+      this.g.lineStyle(1.5, 0xffd9e4, 0.7);
+      this.g.lineBetween(n.x, n.y - p.h / 2, n.x + sway * 0.4, by + 12);
+      const fade = p.balloon < 2 ? 0.5 + Math.sin(t * 18) * 0.3 : 1;
+      this.g.fillStyle(0xff8fab, 0.92 * fade);
+      this.g.fillEllipse(n.x + sway, by, 30, 34);
+      this.g.fillStyle(0xffc2d4, 0.85 * fade);
+      this.g.fillEllipse(n.x + sway - 6, by - 6, 10, 12);
+      this.g.fillStyle(0xd45a7a, 0.9 * fade);
+      poly(this.g, [
+        { x: n.x + sway - 7, y: by + 15 },
+        { x: n.x + sway + 7, y: by + 15 },
+        { x: n.x + sway, y: by + 21 },
+      ]);
+    }
+
+    // Wings: a beating pair either side, timed off the flap cooldown so the
+    // downstroke lands on the frame the player actually gains height.
+    if (p.wings > 0) {
+      const beat = p.flapCooldown > 0 ? p.flapCooldown / 0.32 : 0;
+      const spread = 12 + (1 - beat) * 8;
+      const lift = beat * 9;
+      const fade = p.wings < 3 ? 0.45 + Math.sin(t * 16) * 0.3 : 0.95;
+      for (const side of [-1, 1] as const) {
+        this.g.fillStyle(0xe8f8ff, fade);
+        poly(this.g, [
+          { x: n.x + side * 4, y: n.y - 4 },
+          { x: n.x + side * (4 + spread), y: n.y - 10 - lift },
+          { x: n.x + side * (6 + spread * 0.8), y: n.y + 4 - lift * 0.4 },
+        ]);
+        this.g.fillStyle(0xa8e6ff, fade * 0.8);
+        poly(this.g, [
+          { x: n.x + side * 4, y: n.y - 2 },
+          { x: n.x + side * (3 + spread * 0.7), y: n.y - 6 - lift * 0.7 },
+          { x: n.x + side * (5 + spread * 0.55), y: n.y + 5 - lift * 0.3 },
+        ]);
+      }
+    }
+
     const state = p.onGround ? 'idle' : 'air';
     const frame: 0 | 1 = Math.floor(t * 4) % 2 === 0 ? 0 : 1;
     const img = this.sprite(TEX.player(p.level, state, frame), n.x, n.y);
@@ -550,7 +679,11 @@ export class Renderer25D implements Renderer {
       this.ip(p.px, p.x), this.ip(p.py, p.y),
       vx * p.facing, vy, p.w / 2, p.h / 2,
       world.platforms, 260, 1 / 60,
-      this.trace
+      this.trace,
+      0,
+      // The guide must feel the wind the jump will, or it points at a landing
+      // the crosswind will carry the player straight past.
+      world.seed
     );
     const stop = tr.landedAt >= 0 ? tr.landedAt : tr.count - 1;
     if (stop <= 0) return;

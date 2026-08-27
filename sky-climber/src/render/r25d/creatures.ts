@@ -9,7 +9,8 @@ import { NONE, Pix, scale } from '@/render/r25d/pixel';
  * them. Adding an enemy is four lines here, not a new sprite sheet.
  */
 
-export type Silhouette = 'round' | 'tall' | 'blob' | 'disc' | 'diamond' | 'flame' | 'ghost';
+export type Silhouette =
+  | 'round' | 'tall' | 'blob' | 'disc' | 'diamond' | 'flame' | 'ghost' | 'bomb';
 export type Ears = 'tuft' | 'horn' | 'antenna' | 'none';
 export type Wings = 'bee' | 'kite' | 'bat' | 'none';
 export type Eyes = 'friendly' | 'angry' | 'glow';
@@ -54,6 +55,13 @@ export const CREATURES: Record<string, CreatureSpec> = {
   preta: { w: 16, h: 32, body: 0x6b4a52, belly: 0x8f6a72, shape: 'tall', ears: 'horn', eyes: 'angry' },
   firespirit: { w: 16, h: 16, body: 0xff5a2a, shape: 'flame', eyes: 'glow', spikes: 3 },
   krasue: { w: 16, h: 16, body: 0xd46a8a, shape: 'ghost', eyes: 'glow', ears: 'none' },
+
+  // Bombs — one per biome. All share the 'bomb' silhouette so the player only
+  // has to learn the shape once: round body, fuse, and a lit spark on frame 1.
+  seedpod: { w: 16, h: 16, body: 0x6b8f3f, shape: 'bomb', eyes: 'angry' },
+  thunderjar: { w: 16, h: 16, body: 0x4a6fa8, shape: 'bomb', eyes: 'angry' },
+  starmine: { w: 16, h: 16, body: 0x7a5fd6, shape: 'bomb', eyes: 'glow', spikes: 3 },
+  emberjar: { w: 16, h: 16, body: 0x8a3520, shape: 'bomb', eyes: 'glow' },
 };
 
 export function drawCreature(spec: CreatureSpec, frame: 0 | 1): Pix {
@@ -103,6 +111,23 @@ export function drawCreature(spec: CreatureSpec, frame: 0 | 1): Pix {
       p.tri(cx - 5, 12, cx + 5, 12, cx + (lick ? 1 : -1), 2, spec.body);
       p.tri(cx - 3, 12, cx + 3, 12, cx - (lick ? 1 : -1), 5, scale(spec.body, 1.5));
       p.ellipse(cx, 12, 2.5, 2.2, 0xffe066);
+      break;
+    }
+    case 'bomb': {
+      // Round body with a fuse. Frame 1 lights the spark, so a bomb reads as
+      // live even before anybody stomps it.
+      p.ellipse(cx, 10, 5.5, 5.2, spec.body);
+      p.ellipse(cx - 2, 8, 2, 1.6, scale(spec.body, 1.4));
+      // Collar and fuse, curling away from the body.
+      p.rect(Math.round(cx - 1), 3, 3, 2, scale(spec.body, 0.6));
+      p.set(cx + 1, 2, 0x8a6a3a);
+      p.set(cx + 2, 1, 0x8a6a3a);
+      if (frame === 1) {
+        p.ellipse(cx + 3, 0.5, 1.8, 1.8, 0xffd166);
+        p.set(cx + 3, 0, 0xffffff);
+      } else {
+        p.set(cx + 3, 0, 0xff8c42);
+      }
       break;
     }
     case 'ghost':

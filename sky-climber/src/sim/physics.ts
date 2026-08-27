@@ -1,4 +1,4 @@
-import { T, DY_LIMIT } from '@/config/tuning';
+import { FLIGHT, T, DY_LIMIT } from '@/config/tuning';
 
 /**
  * Pure jump maths — the contract between the player, the trajectory preview and
@@ -64,15 +64,34 @@ export function maxOffsetFor(dy: number): number {
  * maximum offset will happily stack a platform right above the player and make
  * it unreachable — this is the other half of the reachability contract.
  */
-export function minReachDX(dy: number): number {
+export function minReachDX(dy: number, gEff: number = T.G): number {
   // Slowest launch that still gets there: apex exactly at dy.
-  const vy0 = Math.max(T.VY_MIN, Math.sqrt(2 * T.G * dy));
+  const vy0 = Math.max(T.VY_MIN, Math.sqrt(2 * gEff * dy));
   if (vy0 > T.VY_MAX) return Infinity;
   const p = clamp01((vy0 - T.VY_MIN) / (T.VY_MAX - T.VY_MIN));
   const vx = T.VX_MIN + (T.VX_MAX - T.VX_MIN) * p;
-  const disc = Math.max(0, vy0 * vy0 - 2 * T.G * dy);
-  const t = (vy0 + Math.sqrt(disc)) / T.G;
+  const disc = Math.max(0, vy0 * vy0 - 2 * gEff * dy);
+  const t = (vy0 + Math.sqrt(disc)) / gEff;
   return vx * t;
+}
+
+/**
+ * The widest the overhead dead zone can get once an updraft is included.
+ *
+ * A player cannot jump straight up — VX_MIN is 140 px/s — so there is always a
+ * minimum sideways distance a jump covers, and a platform inside it is
+ * unreachable. An updraft makes that worse, not better: it cancels part of
+ * gravity, the flight lasts far longer, and the same VX_MIN carries the player
+ * much further sideways before they come down. At 760 px/s^2 the flight time
+ * nearly doubles and so does the dead zone.
+ *
+ * This cost 207 unreachable platforms across 14 of 400 bot runs, while the
+ * still-air unit tests all passed — the geometry was fine, the air was not.
+ */
+export function minReachWorstCase(dy: number): number {
+  const still = minReachDX(dy);
+  const lifted = minReachDX(dy, Math.max(200, T.G - FLIGHT.windUp));
+  return Math.max(still, lifted);
 }
 
 /**
@@ -122,6 +141,21 @@ export function sampleTrajectory(
     pts.push({ x, y });
   }
   return pts;
+}
+
+/**
+ * Worst-case sideways drift the wind can add to a jump reaching height `dy`.
+ *
+ * The reachability contract assumes still air, and wind broke it: 121
+ * unreachable platforms in 26 of 500 runs the moment crosswinds went in. A
+ * crosswind is a constant acceleration over the whole flight, so the drift is
+ * ½at² — at 105 px/s^2 over a one-second jump that is 52 px, well past the 20%
+ * margin `reachFactor` leaves. The generator has to budget it, exactly as the
+ * trajectory guide has to draw it.
+ */
+export function windDriftFor(dy: number): number {
+  const t = timeToHeight(dy);
+  return 0.5 * FLIGHT.windSide * t * t;
 }
 
 /** Lava rise speed in px/s at a given height, per CLAUDE.md §4. */

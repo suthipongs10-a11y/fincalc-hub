@@ -168,5 +168,8 @@
   "demo.intent.item": "grabbing item",
   "demo.intent.spring": "taking spring",
   "demo.intent.escape": "outrunning lava",
-  "demo.intent.wait": "waiting for reform"
+  "demo.intent.wait": "waiting for reform",
+  "item.wings": "Wings",
+  "item.balloon": "Balloon",
+  "demo.intent.fly": "going for flight"
 }

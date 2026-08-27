@@ -2,6 +2,7 @@ import { T } from '@/config/tuning';
 import { launch } from '@/sim/physics';
 import { createTrace, traceJump } from '@/sim/aim';
 import { FIXED_DT } from '@/sim/world';
+import { isChainPlatform } from '@/sim/levelgen';
 import type { World } from '@/sim/world';
 import type { Enemy, Input, Platform } from '@/sim/types';
 
@@ -68,6 +69,8 @@ export interface BotSkill {
   lookaheadCandidates: number;
   /** Penalty for a landing that only just clears the platform lip. */
   edgeWeight: number;
+  /** Reward for a jump that collects wings or a balloon. */
+  flightWeight: number;
 }
 
 export const EXPERT: BotSkill = {
@@ -94,6 +97,7 @@ export const EXPERT: BotSkill = {
   lookaheadWeight: 0.55,
   lookaheadCandidates: 8,
   edgeWeight: 320,
+  flightWeight: 240,
 };
 
 /**
@@ -104,7 +108,10 @@ export const EXPERT: BotSkill = {
  */
 export const NAIVE: BotSkill = {
   ...EXPERT,
-  chargeSteps: 50,
+  // Finer than the expert's search: this policy has exactly one legal target
+  // and no alternatives, so a landing window 20 px wide has to be found rather
+  // than stepped over.
+  chargeSteps: 80,
   strictTarget: true,
   // Zero, so that among the jumps that reach the one legal target the choice
   // is decided purely by landing precision — the original harness policy, and
@@ -113,6 +120,7 @@ export const NAIVE: BotSkill = {
   dangerWeight: 0,
   lookaheadWeight: 0,
   edgeWeight: 0,
+  flightWeight: 0,
   stompWeight: 0,
   pickupWeight: 0,
   crumbleWeight: 0,
@@ -149,7 +157,7 @@ interface Plan {
 
 export interface BotStatus {
   /** What the bot decided to do with the last jump, for the demo overlay. */
-  intent: 'climb' | 'stomp' | 'item' | 'spring' | 'escape' | 'wait';
+  intent: 'climb' | 'stomp' | 'item' | 'spring' | 'escape' | 'wait' | 'fly';
   /** Platform ids the bot rejected this decision, for debugging. */
   considered: number;
 }
@@ -170,8 +178,25 @@ export class Bot {
   private trace2 = createTrace();
   private candidates: Candidate[] = [];
   private wait = 0;
+  /** Alternates so each flap is a fresh press rather than a held finger. */
+  private flapHeld = false;
   /** Counts jumps the search could not solve — the reachability gate reads it. */
   stuck = 0;
+  /**
+   * Geometry of the last unsolvable jump.
+   *
+   * A gate that only reports a count tells you something broke but not what,
+   * and the answer has twice now been "not the thing I assumed". Recording the
+   * actual target makes the failure self-describing.
+   */
+  lastStuck: {
+    y: number;
+    targetId: number;
+    dy: number;
+    dxNear: number;
+    dxFar: number;
+    targetW: number;
+  } | null = null;
   status: BotStatus = { intent: 'climb', considered: 0 };
 
   constructor(private skill: BotSkill = EXPERT) {}
@@ -181,11 +206,8 @@ export class Bot {
     const p = world.player;
 
     if (!p.onGround) {
-      // Airborne. The only in-flight control is the feather glide, and holding
-      // it costs height, so the bot glides only to stretch a jump it would
-      // otherwise fall short of — never by default.
       this.plan = null;
-      return { dir: 0, held: false };
+      return this.fly(world);
     }
 
     if (this.plan === null) {
@@ -209,6 +231,68 @@ export class Bot {
     // Releasing IS the jump, so the frame that lets go still points the right
     // way — direction is what the sim latches when the charge is committed.
     return { dir: plan.dir, held: !done };
+  }
+
+  /**
+   * What to do in the air.
+   *
+   * Flapping is a press, not a hold, so the bot has to release between flaps —
+   * `flapHeld` is that alternation. It flaps to stop a fall and to climb while
+   * the wings last, which is the whole reason wings exist: a missed jump stops
+   * being fatal.
+   */
+  private fly(world: World): Input {
+    const p = world.player;
+
+    if (p.wings > 0) {
+      // Flap near the top of the arc, not continuously.
+      //
+      // Flapping the moment the rise decays keeps the player airborne but
+      // never lets them land — and landing is how the next set of wings is
+      // collected. Measured: continuous flapping cost 60 m of median depth
+      // against flapping at the stall.
+      const gap = p.y - world.lavaY;
+      const wantHeight = p.vy < 40 || gap < T.H * 0.55;
+      if (wantHeight && p.flapCooldown <= 0) {
+        // Alternate so the sim sees a rising edge; a held finger never flaps.
+        this.flapHeld = !this.flapHeld;
+        return { dir: this.steer(world), held: this.flapHeld };
+      }
+      this.flapHeld = false;
+      return { dir: 0, held: false };
+    }
+
+    // The feather glide costs height but caps the fall; only worth it when the
+    // fall is what would kill.
+    if (p.power === 'feather' && p.vy < 0 && p.y - world.lavaY < T.H * 0.5) {
+      return { dir: 0, held: true };
+    }
+    return { dir: 0, held: false };
+  }
+
+  /**
+   * Which way to lean the next flap.
+   *
+   * Away from whatever is about to be flown into, and otherwise toward the
+   * middle of the screen — the edges are where a climb runs out of options,
+   * because a wall bounce throws away most of the horizontal speed.
+   */
+  private steer(world: World): -1 | 0 | 1 {
+    const p = world.player;
+    let threat = 0;
+    for (const e of world.enemies) {
+      if (!e.alive || e.kind === 'bomb') continue;
+      // Only what is ahead and close enough to matter within a flap or two.
+      if (e.y < p.y - 20 || e.y > p.y + 180) continue;
+      const dx = e.x - p.x;
+      if (Math.abs(dx) > 90) continue;
+      threat += dx > 0 ? -1 : 1;
+    }
+    if (threat !== 0) return threat > 0 ? 1 : -1;
+    const margin = 70;
+    if (p.x < margin) return 1;
+    if (p.x > T.W - margin) return -1;
+    return 0;
   }
 
   /** Discard any in-progress plan, e.g. after a death or a scene restart. */
@@ -271,7 +355,7 @@ export class Bot {
           p.x, p.y, vx * dir, vy, p.w / 2, p.h / 2,
           world.platforms, 300, FIXED_DT, this.trace,
           // The jump happens after the charge is held, not now.
-          charge * T.CHARGE_TIME
+          charge * T.CHARGE_TIME, world.seed
         );
 
         if (required && tr.landedOn !== required.id) continue;
@@ -357,6 +441,13 @@ export class Bot {
           score += pickups * s.pickupWeight;
           if (intent === 'climb') intent = 'item';
         }
+        // Flight is worth detouring for even when the lava is close, because
+        // it is the thing that gets you away from the lava.
+        const flight = this.flightAlong(world, tr.count);
+        if (flight > 0) {
+          score += flight * s.flightWeight;
+          intent = 'fly';
+        }
 
         if (panic > 0.6) intent = 'escape';
 
@@ -408,7 +499,21 @@ export class Bot {
         this.status.intent = 'wait';
         return null;
       }
-      this.stuck++;
+      const t = above ?? this.nextAbove(world);
+      // The gate's claim is about GENERATED platforms. Failing to reach a net
+      // or a ladder is not a claim about the generator, and counting it as one
+      // is how a rescue got reported as a level-design bug.
+      if (!t || isChainPlatform(t)) this.stuck++;
+      this.lastStuck = t
+        ? {
+            y: p.y,
+            targetId: t.id,
+            dy: t.y - p.y,
+            dxNear: t.x - p.x,
+            dxFar: t.x + t.w - p.x,
+            targetW: t.w,
+          }
+        : null;
       return { dir: p.x < T.W / 2 ? 1 : -1, targetCharge: 1, targetId: -1 };
     }
     return best;
@@ -430,7 +535,7 @@ export class Bot {
         const { vx, vy } = launch(charge);
         const tr = traceJump(
           c.landX, c.landY + p.h / 2, vx * dir, vy, p.w / 2, p.h / 2,
-          world.platforms, 300, FIXED_DT, this.trace2
+          world.platforms, 300, FIXED_DT, this.trace2, 0, world.seed
         );
         if (tr.landedOn < 0 || tr.landedOn === c.targetId) continue;
         const rise = tr.points[tr.landedAt].y - c.landY;
@@ -442,11 +547,26 @@ export class Bot {
     return best;
   }
 
-  /** The lowest platform above the player — the naive policy's only target. */
+  /**
+   * The lowest GENERATED platform above the player — the strict policy's target.
+   *
+   * Safety structures are excluded even though the player may land on them.
+   * The reachability gate asks one question: is the next step of the climb
+   * reachable? Letting the bot aim at the ash ledge or the ladder made it
+   * report 78 of 79 "unreachable platforms" against a net riding the lava,
+   * which is not a step and was never meant to be jumped to.
+   */
   private nextAbove(world: World): Platform | null {
     const p = world.player;
+    // Below the level floor the player is in the rescue zone, and the way back
+    // up is the ladder — which is deliberately NOT part of the chain. Ignoring
+    // it there leaves the bot staring at the ground platform 1000 px overhead
+    // and calling it unreachable, which is how this policy first reported 78
+    // of 79 "generator failures" against structures built to save it.
+    const inRescueZone = p.y < 0;
     let best: Platform | null = null;
     for (const pl of world.platforms) {
+      if (!inRescueZone && !isChainPlatform(pl)) continue;
       if (pl.y <= p.y + 12) continue;
       if (!best || pl.y < best.y) best = pl;
     }
@@ -567,6 +687,25 @@ export class Bot {
       }
     }
     return false;
+  }
+
+  /** Does this jump's arc collect wings or a balloon? */
+  private flightAlong(world: World, count: number): number {
+    const pts = this.trace.points;
+    let n = 0;
+    for (const it of world.pickups) {
+      if (it.taken) continue;
+      if (it.kind !== 'wings' && it.kind !== 'balloon') continue;
+      for (let i = 0; i < count; i += 2) {
+        const pt = pts[i];
+        if (!pt) break;
+        if (Math.abs(pt.x - it.x) < PICKUP_RADIUS && Math.abs(pt.y - it.y) < PICKUP_RADIUS) {
+          n++;
+          break;
+        }
+      }
+    }
+    return n;
   }
 
   /** How many pickups this jump's arc passes through. */

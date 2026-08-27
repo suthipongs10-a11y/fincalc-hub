@@ -1,5 +1,6 @@
 import { T } from '@/config/tuning';
 import type { Platform } from '@/sim/types';
+import { windAt, type WindSample } from '@/sim/wind';
 
 /**
  * Shared jump prediction, used by three callers that MUST agree:
@@ -52,6 +53,8 @@ interface MovingCopy {
 }
 const movingScratch: MovingCopy[] = [];
 const movingById = new Map<number, MovingCopy>();
+/** Reused wind sample; a trace runs 300 steps and must not allocate per step. */
+const windScratch: WindSample = { ax: 0, ay: 0 };
 
 /**
  * Trace a jump through the live platform set.
@@ -76,7 +79,16 @@ export function traceJump(
    * for up to CHARGE_TIME, by which point a 47 px/s platform has drifted 35 px
    * and the landing it planned is not there any more.
    */
-  preRoll = 0
+  preRoll = 0,
+  /**
+   * Run seed, so the trace feels the same wind the sim will apply.
+   *
+   * Omitting it traces still air. That is only ever right for a caller that has
+   * no run — the guide MUST pass it: a dotted line that ignores a 105 px/s^2
+   * crosswind promises a landing the player will miss by 40 px, which is worse
+   * than showing no line at all.
+   */
+  seed?: number
 ): TraceResult {
   const points = out.points;
   let count = 0;
@@ -132,6 +144,7 @@ export function traceJump(
   let vx = vx0;
   let vy = vy0;
   let bounces = 0;
+  const windy = seed !== undefined;
 
   for (let i = 0; i < steps; i++) {
     for (let mi = 0; mi < movingCount; mi++) {
@@ -150,6 +163,11 @@ export function traceJump(
 
     const prevY = y;
     vy -= T.G * dt;
+    if (windy) {
+      const w = windAt(y, seed, windScratch);
+      vx += w.ax * dt;
+      vy += w.ay * dt;
+    }
     x += vx * dt;
     y += vy * dt;
     if (x < halfW) {

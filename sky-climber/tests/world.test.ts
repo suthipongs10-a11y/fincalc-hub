@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXTRA, GROWTH, T } from '@/config/tuning';
 import { FIXED_DT, World } from '@/sim/world';
+import { ASH_LEDGE_ID, isChainPlatform } from '@/sim/levelgen';
 import type { Input, RunConfig } from '@/sim/types';
 import { MemoryStorage, setStorage } from '@/systems/storage';
 import { clearSaveCache } from '@/systems/save';
@@ -346,15 +347,30 @@ describe('crumbling platforms', () => {
 
   it('is never removed from the level, so the chain stays intact', () => {
     const w = new World(cfg());
-    const ids = w.platforms.map((p) => p.id);
-    for (const p of w.platforms) {
+    // `platforms` also carries the safety structures — the ash ledge riding the
+    // lava and the ladder below the floor. Neither is part of the climb, neither
+    // crumbles, and neither is what this test is about.
+    const chain = () => w.platforms.filter(isChainPlatform);
+    const ids = chain().map((p) => p.id);
+    for (const p of chain()) {
       p.crumble = EXTRA.crumbleTime;
       p.crumbling = true;
     }
     w.player.onGround = true;
     run(w, EXTRA.crumbleTime + 0.2);
-    expect(w.platforms.map((p) => p.id)).toEqual(ids);
-    expect(w.platforms.every((p) => p.gone)).toBe(true);
+    expect(chain().map((p) => p.id)).toEqual(ids);
+    expect(chain().every((p) => p.gone)).toBe(true);
+  });
+
+  it('never lets the ash ledge crumble away', () => {
+    const w = new World(cfg());
+    const ledge = w.platforms.find((p) => p.id === ASH_LEDGE_ID)!;
+    ledge.crumble = EXTRA.crumbleTime;
+    ledge.crumbling = true;
+    w.player.onGround = true;
+    run(w, EXTRA.crumbleTime + 0.5);
+    // If the net could fall away it would stop being a net.
+    expect(ledge.gone).toBe(false);
   });
 });
 

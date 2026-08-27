@@ -143,6 +143,22 @@ export class GameScene extends Phaser.Scene {
         this.fx.emit('power', p.x, p.y, 0x64dfdf);
         this.fx.screenFlash(0x64dfdf, 0.3);
         break;
+      case 'flap':
+        this.fx.emit('land', p.x, p.y - p.h / 2, 0xa8e6ff);
+        break;
+      case 'balloonPop':
+        this.fx.emit('power', p.x, p.y + 26, 0xff8fab);
+        this.fx.screenFlash(0xff8fab, 0.24);
+        this.shake(3);
+        break;
+      case 'explode':
+        // The blast is drawn where the bomb was, not where the player is: the
+        // point of the cue is to show what got cleared.
+        this.fx.emit('stomp', e.x, e.y, 0xff8c42);
+        this.fx.emit('power', e.x, e.y, 0xffd166);
+        this.fx.screenFlash(0xffb703, 0.4);
+        this.shake(9);
+        break;
       case 'rocket':
         this.fx.emit('power', p.x, p.y - p.h / 2, 0xff6b35);
         this.shake(5);

@@ -22,17 +22,34 @@ export const T = {
   WALL_BOUNCE: 0.7,
   GLIDE_MAX_VY: 110,
   STAR_TIME: 8,
-  INV_TIME: 1.6,
-  LAVA_BASE: 22,
-  // Was 0.35, which put the lava at its 92 px/s terminal speed by 200 m. A
+  INV_TIME: 2.2,
+  LAVA_BASE: 15,
+  // Was 0.078, which put the lava at terminal speed by 900 m — right where a
+  // strong run was starting to get somewhere. The owner's target is that
+  // 2000 m should not be hard, so the ramp is stretched to reach terminal at
+  // ~2300 m. Below that the lava is a pace-setter; past it, it is the ending.
+  // Was 0.35 before that, which put the lava at 92 px/s by 200 m. A
   // PERFECT player climbs at ~89.6 px/s (measured over 1000 bot runs), so past
   // 200 m the lava outran everybody and every run ended in the same place —
   // the bot's median was 203 m. Spread over ~900 m instead: the terminal speed
   // is unchanged, so the wall still exists, it just arrives at a score worth
   // reaching. Recorded in STATUS.md per CLAUDE.md §7.
-  LAVA_PER_M: 0.078,
+  LAVA_PER_M: 0.012,
   LAVA_MAX_BONUS: 70,
-  LAVA_RUBBERBAND_GAP: 0.9, // x H
+  /**
+   * Cap on how far the lava may fall behind, in screen heights.
+   *
+   * Was 0.9 (576 px). That is less than a single flight arc, so once the sky
+   * became the main way to travel ANY missed landing was instant death — the
+   * lava was the top cause of death at 800 m while running at only 32 px/s.
+   * Not a speed problem: a leash problem. 1.35 (864 px) was still shorter than
+   * a fall from a flight arc, and 11% of runs still ended under 200 m — every
+   * one of them at full hearts, having climbed, fallen ~840 px, and landed on
+   * lava the leash had dragged up behind them. At 2.4 the pressure comes from
+   * the lava's own speed, which reaches 85 px/s and catches anyone who stalls,
+   * rather than from a tether that turns every long fall into an execution.
+   */
+  LAVA_RUBBERBAND_GAP: 2.4, // x H
   GEN: {
     dyMin: 60,
     dyMax: 130,
@@ -41,21 +58,24 @@ export const T = {
     wMax: [170, 110],
     reachFactor: 0.8,
     reachPad: 20,
-    // Was 220 — gaps, widths and the lava all peaked together, so the whole
-    // curve was spent before the second biome. Geometry now ramps over 500 m
-    // and the lava over 900 m, which layers the two challenges instead of
-    // stacking them.
-    diffMeters: 500,
+    // Was 220, then 500. Gaps and widths now ramp over 900 m and the lava over
+    // ~2300 m, so the two challenges layer instead of stacking and there is
+    // still curve left at the 2000 m the owner wants to be reachable.
+    diffMeters: 900,
   },
   SPAWN: {
-    enemyBase: 0.12,
+    enemyBase: 0.10,
     // Was 1/250 with a 0.62 ceiling, so enemy density maxed out at 125 m —
     // before the player had learned to read a single enemy pattern.
     enemyPerM: 1 / 700,
-    enemyMax: 0.5,
-    item: 0.13,
+    enemyMax: 0.28,
+    // More toys, and more often. The whole point of the flight kit is that it
+    // has to be in your hands often enough to plan around, not a rare treat.
+    item: 0.22,
+    /** Chance a platform carries wings or a balloon. Its own roll — see levelgen. */
+    flight: 0.24,
     fruit: 0.28,
-    spring: 0.08,
+    spring: 0.12,
     moving: 0.35,
   },
 } as const;
@@ -156,6 +176,83 @@ export const EXTRA = {
   slowFactor: 0.45,
   /** Upward speed a rocket adds, in px/s. */
   rocketBoost: 1150,
+} as const;
+
+/**
+ * Flight, wind and explosives.
+ *
+ * The game shipped as pure charge-jumping, and that has a ceiling: even the
+ * expert bot topped out around 1000 m because a jump is at most 235 px and the
+ * lava never stops. Reaching 2000 m comfortably needs a second verb. These are
+ * it — and every one of them is a toy first and a stat second.
+ */
+export const FLIGHT = {
+  /** Seconds of wings. */
+  wingTime: 24,
+  /** Upward speed a flap sets, in px/s. */
+  wingFlapVy: 600,
+  /** Seconds between flaps, so wings are rhythm rather than a hold. */
+  wingFlapCooldown: 0.32,
+  /** Terminal fall speed while wings are equipped: they slow every descent. */
+  wingFallCap: 260,
+  /**
+   * Sideways nudge a flap adds toward the facing direction, in px/s.
+   *
+   * Without this the player is a cannonball with a boost button: they can go
+   * up but cannot avoid the thing they are about to fly into. Steering is what
+   * separates flying from being launched, and it is what made airborne enemies
+   * fair once flight became the main way to travel.
+   */
+  wingFlapVx: 135,
+
+  /** Seconds of balloon. */
+  balloonTime: 18,
+  /** Upward speed the balloon settles at, in px/s. Hands-free climbing. */
+  balloonRise: 205,
+  /**
+   * How fast the balloon pulls you to that speed, in px/s^2.
+   *
+   * Must exceed G (1800) to lift at all: the pull is applied after gravity in
+   * the same tick, so anything below it only slows the fall. It was 900, which
+   * meant the balloon quietly did nothing but soften a descent — caught by the
+   * test that asserted the player ends up HIGHER than they started.
+   */
+  balloonPull: 2600,
+  /** The balloon pops on contact and costs no level — a free mistake. */
+  balloonPops: true,
+
+  /**
+   * Peak sideways wind, in px/s^2.
+   *
+   * Bounded by the reachability contract, not by taste. Every jump has to stay
+   * landable, and the generator budgets the worst-case drift (½at²) at BOTH
+   * ends of the placement band — on top of the previous platform's half-width
+   * and patrol range, which is the term that actually runs the band out. At
+   * 105 the band went empty often enough to leave 5 platforms in 400 runs with
+   * no legal landing at all.
+   */
+  windSide: 70,
+  /**
+   * Peak updraft, in px/s^2, applied only while airborne.
+   *
+   * Also bounded by the contract, and for a counterintuitive reason: an updraft
+   * WIDENS the overhead dead zone. It cancels part of gravity, the flight lasts
+   * far longer, and VX_MIN carries the player much further sideways before they
+   * come down — so a platform placed just overhead becomes unreachable, not
+   * easier. 500 is 28% of gravity, which still reads clearly as a lift.
+   */
+  windUp: 500,
+  /** Height of one wind band in px. */
+  windBand: 460,
+  /** Metres before wind starts appearing at all. */
+  windFromM: 60,
+
+  /** Seconds a bomb's fuse burns once lit by a stomp. */
+  bombFuse: 0.55,
+  /** Blast radius in px. */
+  bombRadius: 78,
+  /** Upward speed the blast gives the player, in px/s. */
+  bombKick: 1020,
 } as const;
 
 /**

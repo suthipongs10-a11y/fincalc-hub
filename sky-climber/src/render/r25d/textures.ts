@@ -157,6 +157,26 @@ function drawItem(kind: ItemKind, color: number): Pix {
       p.rect(2, 1, 3.5, 3, 0xe8eef7);
       p.rect(8.5, 1, 3.5, 3, 0xe8eef7);
       break;
+    case 'wings':
+      // A pair of feathered wings, spread. Drawn as two mirrored fans so the
+      // silhouette reads as "flight" at 14px rather than as a blob.
+      for (let i = 0; i < 4; i++) {
+        const len = 5 - i * 0.7;
+        p.tri(cx - 1, 4 + i * 2, cx - 1 - len, 3 + i * 2, cx - 1 - len * 0.8, 7 + i * 2, color);
+        p.tri(cx + 2, 4 + i * 2, cx + 2 + len, 3 + i * 2, cx + 2 + len * 0.8, 7 + i * 2, color);
+      }
+      p.rect(6, 3, 2, 8, 0xe8f4ff);
+      p.ellipse(cx, 2.5, 1.6, 1.6, 0xfff3b0);
+      break;
+    case 'balloon':
+      // Envelope, neck, basket — a shape the eye reads before the colour.
+      p.ellipse(cx, 5, 5.5, 5, color);
+      p.ellipse(cx - 2, 3.5, 1.6, 2.2, scale(color, 1.45));
+      p.tri(cx - 3, 9, cx + 3, 9, cx, 11, scale(color, 0.75));
+      p.rect(5, 11, 4, 3, 0x8a6a3a);
+      p.set(5, 10, 0xe8dcc0);
+      p.set(8, 10, 0xe8dcc0);
+      break;
     case 'fruit':
       p.ellipse(cx, 8, 4.5, 4.5, color);
       p.ellipse(cx - 1.5, 6.5, 1.4, 1.2, 0xfff3b0);

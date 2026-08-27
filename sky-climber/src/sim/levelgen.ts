@@ -1,7 +1,15 @@
 import { EXTRA, T } from '@/config/tuning';
 import { BIOMES, biomeIndexAt } from '@/config/biomes';
 import { ITEMS } from '@/config/items';
-import { difficulty, lerp, maxOffsetFor, minReachDX, clamp, maxRise } from '@/sim/physics';
+import {
+  clamp,
+  difficulty,
+  lerp,
+  maxOffsetFor,
+  maxRise,
+  minReachWorstCase,
+  windDriftFor,
+} from '@/sim/physics';
 import { Rng } from '@/sim/rng';
 import type { Enemy, ItemKind, Pickup, Platform, QBox } from '@/sim/types';
 
@@ -37,6 +45,29 @@ export const DEFAULT_GUARDS: GenGuards = {
   maxEnemyStreak: 3,
   flyerClearance: 45,
 };
+
+/**
+ * Reserved id for the ash ledge.
+ *
+ * The ledge is owned by the World, not by the generator: it is a safety net,
+ * not a step in the climb. Keeping it out of `LevelGen.platforms` is what lets
+ * the reachability contract — and the M1 gate built on it — keep meaning
+ * "every GENERATED platform is reachable from the one below it".
+ */
+export const ASH_LEDGE_ID = 0;
+
+/**
+ * Is this a platform the generator produced, rather than a safety structure?
+ *
+ * Id convention, and the reason there is one: generated chain platforms are
+ * POSITIVE, the ash ledge is 0, and the starting ladder is NEGATIVE. Only the
+ * positive ones are part of the climb, and only they are covered by the
+ * reachability contract — a net or a ladder is not a step, and counting one as
+ * a step made the M1 gate report a rescue as an unreachable jump.
+ */
+export function isChainPlatform(p: { id: number }): boolean {
+  return p.id > 0;
+}
 
 export class LevelGen {
   readonly platforms: Platform[] = [];
@@ -126,7 +157,7 @@ export class LevelGen {
     // --- width --------------------------------------------------------------
     const wLo = lerp(T.GEN.wMin[0], T.GEN.wMin[1], diff);
     const wHi = lerp(T.GEN.wMax[0], T.GEN.wMax[1], diff);
-    const w = Math.round(this.rng.range(wLo, wHi));
+    let w = Math.round(this.rng.range(wLo, wHi));
 
     // --- horizontal offset -------------------------------------------------
     // The reachability contract must hold for every position a MOVING platform
@@ -143,14 +174,27 @@ export class LevelGen {
     for (let i = 0; i < 24; i++) {
       allowed = Math.max(
         10,
-        maxOffsetFor(dy) - prev.range - Math.max(0, prevHalf - w / 2)
+        maxOffsetFor(dy) - prev.range - Math.max(0, prevHalf - w / 2) - windDriftFor(dy)
       );
-      minOff = Math.max(0, minReachDX(dy) - w / 2 + T.GEN.reachPad + prevHalf + prev.range);
+      minOff = Math.max(
+        0,
+        minReachWorstCase(dy) - w / 2 + T.GEN.reachPad + prevHalf + prev.range + windDriftFor(dy)
+      );
       if (minOff + 8 <= allowed) break;
-      // No legal band at this height: the gap is too tall for the horizontal
-      // speed a charge that high forces. Lower the gap until one exists.
-      if (dy <= T.GEN.dyMin) break;
-      dy = Math.max(T.GEN.dyMin, dy * 0.94);
+      // No legal band at this height. Two ways out, and BOTH are needed:
+      //
+      //   - lower the gap, which shrinks the reach a tall charge forces;
+      //   - widen the platform, which is the only lever that works once an
+      //     updraft is in play. An updraft cancels part of gravity and puts a
+      //     floor under the horizontal distance a jump covers, and that floor
+      //     does not fall as `dy` does — so height alone cannot rescue the
+      //     band, and the loop used to give up and place a platform whose whole
+      //     span sat inside the dead zone.
+      const canLower = dy > T.GEN.dyMin;
+      const canWiden = w < T.GEN.wMax[0];
+      if (!canLower && !canWiden) break;
+      if (canLower) dy = Math.max(T.GEN.dyMin, dy * 0.94);
+      if (canWiden) w = Math.min(T.GEN.wMax[0], Math.round(w * 1.08) + 2);
     }
     minOff = Math.min(minOff, Math.max(0, allowed - 8));
     // Placing a platform exactly at the minimum leaves a landing window only a
@@ -252,8 +296,9 @@ export class LevelGen {
       this.enemyStreak = 0;
       return;
     }
-    // Ground enemies are the walker and the hopper; the flyer is placed in air.
-    const defs = BIOMES[biome].enemies.filter((e) => e.kind !== 'flyer');
+    // Ground enemies are the walker and the hopper. Flyers and bombs float in
+    // the gaps between platforms and are placed separately.
+    const defs = BIOMES[biome].enemies.filter((e) => e.kind !== 'flyer' && e.kind !== 'bomb');
     const def = this.rng.pick(defs);
     const h = 16 * (def.tall ?? 1);
     this.enemies.push({
@@ -275,6 +320,7 @@ export class LevelGen {
       homeY: p.y + h / 2,
       timer: def.kind === 'hopper' ? this.rng.range(0, def.speed) : 0,
       telegraph: 0,
+      fuse: -1,
     });
     this.enemyStreak++;
   }
@@ -284,9 +330,55 @@ export class LevelGen {
     if (this.pendingFlyerFrom >= 0) {
       const a = this.platforms[this.pendingFlyerFrom];
       const b = this.platforms[this.pendingFlyerFrom + 1];
-      if (a && b) this.placeFlyer(a, b, biome, metres);
+      if (a && b) {
+        this.placeFlyer(a, b, biome, metres);
+        this.placeBomb(a, b, biome, metres);
+      }
     }
     this.pendingFlyerFrom = isSafe ? -1 : index - 1;
+  }
+
+  /**
+   * Float a bomb in a gap.
+   *
+   * Placed like a flyer — off the direct line between the two platforms — so
+   * it can never make a reachable gap impossible. Unlike a flyer it is a
+   * reward as much as a hazard: stomping it launches the player far past what
+   * the gap needed.
+   */
+  private placeBomb(a: Platform, b: Platform, biome: number, metres: number): void {
+    // Rare early, common later: it is the tool that makes the top half fast.
+    const chance = Math.min(0.06 + metres / 4000, 0.2);
+    if (!this.rng.chance(chance)) return;
+    const def = BIOMES[biome].enemies.find((e) => e.kind === 'bomb');
+    if (!def) return;
+
+    const midX = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
+    const midY = (a.y + b.y) / 2;
+    const side = this.rng.chance(0.5) ? 1 : -1;
+    const x = clamp(midX + side * (this.guards.flyerClearance + this.rng.range(0, 40)), 24, T.W - 24);
+
+    this.enemies.push({
+      id: this.nextId++,
+      defId: def.id,
+      kind: 'bomb',
+      x,
+      y: midY,
+      px: x,
+      py: midY,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 16,
+      alive: true,
+      unstompable: false,
+      platformId: -1,
+      homeX: x,
+      homeY: midY,
+      timer: this.rng.range(0, 6),
+      telegraph: 0,
+      fuse: -1,
+    });
   }
 
   private placeFlyer(a: Platform, b: Platform, biome: number, metres: number): void {
@@ -322,6 +414,7 @@ export class LevelGen {
       homeY: midY,
       timer: this.rng.range(0, Math.PI * 2),
       telegraph: 0,
+      fuse: -1,
     });
   }
 
@@ -339,12 +432,34 @@ export class LevelGen {
     }
     if (isSafe) return;
 
+    // Flight gets its own roll rather than a slot in the item table.
+    //
+    // Sharing the table made wings and a balloon appear 0.25 times per RUN —
+    // measured — which is not a mechanic, it is a rumour. Flight is the second
+    // verb the whole upper half of the game is built on, so it has to be in the
+    // player's hands often enough to plan around.
+    if (this.rng.chance(T.SPAWN.flight)) {
+      this.pickups.push({
+        id: this.nextId++,
+        kind: this.rng.chance(0.55) ? 'wings' : 'balloon',
+        x: clamp(cx + this.rng.range(-p.w / 4, p.w / 4), 12, T.W - 12),
+        y: p.y + 26,
+        taken: false,
+        phase: this.rng.range(0, Math.PI * 2),
+      });
+    }
+
     if (this.rng.chance(T.SPAWN.item)) {
       // A `?` box is the delivery mechanism most of the time; the rest drop free.
       if (this.rng.chance(0.6)) {
         this.boxes.push({ id: this.nextId++, x: cx, y: p.y + 45, used: false });
       } else {
-        const kinds: ItemKind[] = ['mushroom', 'chili', 'feather', 'orb', 'heart'];
+        // Every item that can drop free must be listed here — a kind missing
+        // from this array can only ever come out of a box.
+        const kinds: ItemKind[] = [
+          'mushroom', 'chili', 'feather', 'orb', 'heart',
+          'magnet', 'aura', 'scope', 'slow', 'rocket',
+        ];
         const kind = this.rng.weighted(kinds.map((k) => ({ item: k, weight: ITEMS[k].weight })));
         this.pickups.push({
           id: this.nextId++,

@@ -21,6 +21,10 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
   scope: { id: 'scope', nameKey: 'item.scope', color: 0xb388ff, weight: 14 },
   slow: { id: 'slow', nameKey: 'item.slow', color: 0x8ecae6, weight: 12 },
   rocket: { id: 'rocket', nameKey: 'item.rocket', color: 0xff6b35, weight: 12 },
+  // The flight kit carries the top half of the game, so it is common on
+  // purpose — a toy you meet twice a run teaches nothing.
+  wings: { id: 'wings', nameKey: 'item.wings', color: 0xa8e6ff, weight: 22 },
+  balloon: { id: 'balloon', nameKey: 'item.balloon', color: 0xff8fab, weight: 20 },
 };
 
 /**
@@ -39,9 +43,13 @@ export function boxTable(
   // what makes a run spiral, so the box is the way back up.
   if (level <= Math.ceil(maxLevel / 2)) {
     return [
-      { item: 'mushroom', weight: 70 },
-      { item: 'aura', weight: 20 },
-      { item: 'rocket', weight: 10 },
+      { item: 'mushroom', weight: 50 },
+      { item: 'aura', weight: 16 },
+      { item: 'rocket', weight: 8 },
+      // Behind on size usually means behind on height too, and wings are the
+      // fastest way back into the run.
+      { item: 'wings', weight: 16 },
+      { item: 'balloon', weight: 10 },
     ];
   }
   if (power === 'none') {
@@ -52,6 +60,8 @@ export function boxTable(
       { item: 'aura', weight: 14 },
       { item: 'scope', weight: 12 },
       { item: 'mushroom', weight: 8 },
+      { item: 'wings', weight: 18 },
+      { item: 'balloon', weight: 14 },
     ];
   }
   if (hearts < maxHearts) {

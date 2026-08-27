@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GROWTH, T } from '@/config/tuning';
+import { FLIGHT, GROWTH, T } from '@/config/tuning';
 import { t } from '@/i18n';
 import { FONT, UI } from '@/ui/theme';
 import type { World } from '@/sim/world';
@@ -69,20 +69,24 @@ export class HUD {
     this.coins.setText(`◎ ${world.coins}`);
 
     this.hearts.clear();
-    for (let i = 0; i < 3; i++) {
-      const x = 22 + i * 20;
+    // Spacing derived from the count, not a constant: the row was hardcoded to
+    // three and ran off the left edge the moment a run started with five.
+    const n = world.maxHearts;
+    const step = n > 4 ? 17 : 20;
+    for (let i = 0; i < n; i++) {
+      const x = 20 + i * step;
       const filled = i < world.player.hearts;
       // Dark backing first so hearts hold their shape over a bright sky.
       this.hearts.fillStyle(0x0b1020, 0.35);
-      this.hearts.fillCircle(x - 4, 20, 6.5);
-      this.hearts.fillCircle(x + 4, 20, 6.5);
-      this.hearts.fillTriangle(x - 10.5, 22, x + 10.5, 22, x, 34);
+      this.hearts.fillCircle(x - 3.6, 20, 6);
+      this.hearts.fillCircle(x + 3.6, 20, 6);
+      this.hearts.fillTriangle(x - 9.6, 22, x + 9.6, 22, x, 33);
 
       this.hearts.fillStyle(filled ? 0xff4d6d : 0x3a4155, filled ? 1 : 0.55);
       // Two circles and a triangle read as a heart at 16px without an asset.
-      this.hearts.fillCircle(x - 4, 20, 5);
-      this.hearts.fillCircle(x + 4, 20, 5);
-      this.hearts.fillTriangle(x - 9, 22, x + 9, 22, x, 32);
+      this.hearts.fillCircle(x - 3.6, 20, 4.6);
+      this.hearts.fillCircle(x + 3.6, 20, 4.6);
+      this.hearts.fillTriangle(x - 8.2, 22, x + 8.2, 22, x, 31);
       if (filled) {
         this.hearts.fillStyle(0xffd6e0, 0.85);
         this.hearts.fillCircle(x - 5, 18, 1.6);
@@ -120,6 +124,10 @@ export class HUD {
 
     // One chip per running buff, in a fixed order so their positions are stable.
     const active: Array<[number, number]> = [];
+    // Flight first: it is the buff whose remaining time changes what the
+    // player should be doing right now, so it gets the leftmost, steadiest slot.
+    if (p.wings > 0) active.push([0xa8e6ff, p.wings / FLIGHT.wingTime]);
+    if (p.balloon > 0) active.push([0xff8fab, p.balloon / FLIGHT.balloonTime]);
     if (p.aura > 0) active.push([0x64dfdf, p.aura]);
     if (p.scope > 0) active.push([0xb388ff, p.scope / 10]);
     if (p.slow > 0) active.push([0x8ecae6, p.slow / 7]);

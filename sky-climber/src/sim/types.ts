@@ -6,7 +6,7 @@
  *   - the renderer is swappable (2D -> 2.5D -> 3D) without touching gameplay.
  */
 
-export type EnemyKind = 'walker' | 'hopper' | 'flyer';
+export type EnemyKind = 'walker' | 'hopper' | 'flyer' | 'bomb';
 export type ItemKind =
   | 'mushroom'
   | 'chili'
@@ -18,7 +18,9 @@ export type ItemKind =
   | 'aura'
   | 'scope'
   | 'slow'
-  | 'rocket';
+  | 'rocket'
+  | 'wings'
+  | 'balloon';
 export type PlayerPower = 'none' | 'chili' | 'feather';
 export type GameMode = 'infinity' | 'stage' | 'daily';
 
@@ -76,6 +78,8 @@ export interface Enemy {
   timer: number;
   /** Seconds of telegraph left before an unstompable enemy strikes. */
   telegraph: number;
+  /** Seconds left on a lit bomb fuse, or -1 when unlit. */
+  fuse: number;
 }
 
 export interface Pickup {
@@ -150,6 +154,12 @@ export interface Player {
   scope: number;
   /** Seconds of time-slow left. */
   slow: number;
+  /** Seconds of wings left. Flap to climb; falls are capped while equipped. */
+  wings: number;
+  /** Seconds of cooldown before the next flap is allowed. */
+  flapCooldown: number;
+  /** Seconds of balloon left. Rises on its own; pops on the first hit. */
+  balloon: number;
 }
 
 export interface RunStats {
@@ -184,6 +194,9 @@ export interface RunConfig {
 export type SimEvent =
   | { t: 'jump'; power: number }
   | { t: 'land'; impact: number }
+  | { t: 'flap' }
+  | { t: 'balloonPop' }
+  | { t: 'explode'; x: number; y: number }
   | { t: 'wall' }
   | { t: 'stomp'; combo: number }
   | { t: 'perfect'; streak: number }

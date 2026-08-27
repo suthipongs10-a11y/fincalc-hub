@@ -101,6 +101,20 @@ export function playEvent(e: SimEvent): void {
       synth.tone(880, 0.22, 'sine', 0.45, 300);
       synth.noise(0.14, 0.18);
       break;
+    case 'flap':
+      // Short and airy. It fires several times a second while wings are up, so
+      // anything with a tail would turn into a drone.
+      synth.noise(0.07, 0.12);
+      synth.tone(420, 0.06, 'sine', 0.16, 620);
+      break;
+    case 'balloonPop':
+      synth.noise(0.12, 0.3);
+      synth.tone(900, 0.09, 'square', 0.3, 180);
+      break;
+    case 'explode':
+      synth.noise(0.55, 0.45);
+      synth.tone(90, 0.45, 'sawtooth', 0.45, 34);
+      break;
     case 'rocket':
       synth.noise(0.5, 0.3);
       synth.tone(180, 0.5, 'sawtooth', 0.4, 1400);
