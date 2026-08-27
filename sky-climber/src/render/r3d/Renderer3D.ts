@@ -531,14 +531,18 @@ export class Renderer3D implements Renderer {
 
     for (const p of world.platforms) {
       if (p.y > top || p.y < bottom) continue;
-      const x = this.ip(p.px, p.x);
+      // `p.x` is the platform's LEFT edge — the simulation puts a landing
+      // player at `p.x + p.w / 2` — while a box mesh is positioned by its
+      // CENTRE. Feeding one to the other draws every platform half a width to
+      // the left of where it can actually be stood on.
+      const cx = this.ip(p.px, p.x) + p.w / 2 - T.W / 2;
 
       if (p.gone) {
         // Ghost outline: says both where it was and that it is coming back. A
         // platform that simply vanished would look like a hole in the level.
         const g = this.ghosts.claim();
         g.scale.set(p.w, SLAB_H, SLAB_D);
-        g.position.set(x - T.W / 2, p.y - SLAB_H / 2, SLAB_BACK);
+        g.position.set(cx, p.y - SLAB_H / 2, SLAB_BACK);
         (g.material as THREE.LineBasicMaterial).color.setHex(pal.top);
         continue;
       }
@@ -551,7 +555,7 @@ export class Renderer3D implements Renderer {
         // and standing on it is exactly what the lava punishes.
         paintPlatform(mesh, 0x2b1410, 0x54302a);
         mesh.scale.set(p.w, SLAB_H, SLAB_D);
-        mesh.position.set(x - T.W / 2 + this.wobble(t), p.y - SLAB_H / 2, SLAB_BACK);
+        mesh.position.set(cx + this.wobble(t), p.y - SLAB_H / 2, SLAB_BACK);
         mesh.rotation.z = 0;
         for (let i = 0; i < 9; i++) {
           const e = this.embers.claim();
@@ -583,14 +587,14 @@ export class Renderer3D implements Renderer {
 
       paintPlatform(mesh, topC, sideC);
       mesh.scale.set(p.w, SLAB_H, SLAB_D);
-      mesh.position.set(x - T.W / 2 + shift, p.y - SLAB_H / 2, SLAB_BACK);
+      mesh.position.set(cx + shift, p.y - SLAB_H / 2, SLAB_BACK);
       mesh.rotation.z = p.crumbling ? Math.sin(t * 33) * 0.02 : 0;
 
       if (p.hasSpring) {
         const s = this.springs.claim();
         const squashed = p0.standingOn === p.id && p0.onGround;
         setSpring(s, squashed ? 1 : 0);
-        s.position.set(x - T.W / 2 + shift, p.y, PLAY_PLANE);
+        s.position.set(cx + shift, p.y, PLAY_PLANE);
       }
     }
 

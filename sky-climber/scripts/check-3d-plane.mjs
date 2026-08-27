@@ -1,5 +1,6 @@
 /**
- * The 3D renderer's one geometric contract.
+ * The 3D renderer's geometric contract: what is DRAWN must be where the
+ * simulation says it IS.
  *
  * The camera is placed so that at the PLAY PLANE the projection is exactly
  * 1:1 — a point N world units above the camera's eye draws N logical pixels
@@ -12,6 +13,13 @@
  * height, appears to fall short of it. That is exactly what a trajectory
  * guide at z=26 and platform lips at z=46 did: every jump looked weaker than
  * the line promised, and looked worse the higher it went.
+ *
+ * The second half is horizontal. A platform's `x` is its LEFT edge — the
+ * simulation puts a landing player at `x + w / 2` — while a box mesh is
+ * positioned by its CENTRE. Passing one straight to the other drew every
+ * platform half a width to the left of where it could actually be stood on,
+ * so the character always looked like it was hanging off the right-hand edge
+ * and fell through ground that appeared solid.
  *
  *   npm run dev &
  *   CHROMIUM_PATH=... node scripts/check-3d-plane.mjs
@@ -103,7 +111,25 @@ const result = await page.evaluate(() => {
     if (Math.abs(f) > 0.001) problems.push(`a platform's front face is at z=${f}, not on the play plane`);
   }
 
-  return { scale, onPlane, platformFronts: fronts, slabCount: slabs.length, problems };
+  // And every slab must occupy exactly the span the simulation gives it.
+  let matched = 0;
+  for (const m of slabs) {
+    const topY = m.position.y + m.scale.y / 2;
+    const sim = w.platforms.find((q) => Math.abs(q.y - topY) < 0.5 && Math.abs(q.w - m.scale.x) < 0.5);
+    if (!sim) continue;
+    matched++;
+    const drawnLeft = m.position.x + 180 - m.scale.x / 2;
+    const drawnRight = m.position.x + 180 + m.scale.x / 2;
+    if (Math.abs(drawnLeft - sim.x) > 0.5 || Math.abs(drawnRight - (sim.x + sim.w)) > 0.5) {
+      problems.push(
+        `a platform is drawn at [${drawnLeft.toFixed(1)}..${drawnRight.toFixed(1)}] ` +
+        `but the simulation puts it at [${sim.x.toFixed(1)}..${(sim.x + sim.w).toFixed(1)}]`
+      );
+    }
+  }
+  if (matched < 3) problems.push(`only ${matched} slabs could be matched to the simulation, so spans went unchecked`);
+
+  return { scale, onPlane, platformFronts: fronts, slabCount: slabs.length, spanChecked: matched, problems };
 });
 
 await browser.close();
@@ -112,9 +138,10 @@ console.log('depths:', JSON.stringify(result.onPlane));
 const empty = Object.entries(result.onPlane).filter(([, z]) => z.length === 0).map(([k]) => k);
 if (empty.length) console.log('not on screen this frame, so unchecked:', empty.join(', '));
 console.log(`platform front faces (${result.slabCount} slabs):`, JSON.stringify(result.platformFronts));
+console.log(`platform spans verified against the simulation: ${result.spanChecked}`);
 const all = [...result.problems, ...errors];
 if (all.length) {
   console.error('\n3D PLANE CHECK FAILED:\n' + all.join('\n'));
   process.exit(1);
 }
-console.log('\n3d plane OK - guide, character and platform lips all project 1:1');
+console.log('\n3d geometry OK - guide, character and platform lips project 1:1, and slabs sit where the simulation puts them');
