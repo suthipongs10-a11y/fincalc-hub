@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { META } from '@/config/tuning';
-import { DAILY_TABLE, claimDaily, dayDiff, getStatus } from '@/systems/rewards';
+import { claimDaily, dayDiff, getStatus } from '@kit/core/rewards';
+import { DAILY_TABLE } from '@/config/meta';
 import { clearSaveCache, defaultSave, type SaveData } from '@/systems/save';
-import { MemoryStorage, setStorage } from '@/systems/storage';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
 
 const day = (n: number) => {
   const d = new Date(Date.UTC(2026, 0, 1));

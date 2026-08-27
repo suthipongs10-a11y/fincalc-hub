@@ -27,6 +27,8 @@ export interface Product {
   noAds?: boolean;
   /** Can only be bought once. */
   once?: boolean;
+  /** Marks the one-off starter bundle, so the kit sets that entitlement. */
+  starterPack?: boolean;
   /** Percentage flagged as a deal, for the badge. */
   bonus?: number;
   /** Highlighted as the recommended tier. */
@@ -53,6 +55,7 @@ export const PRODUCTS: Product[] = [
     gems: 120,
     coins: 800,
     skins: ['climber'],
+    starterPack: true,
     once: true,
     bonus: 60,
   },

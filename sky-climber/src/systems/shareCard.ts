@@ -1,6 +1,6 @@
 import { flagOf } from '@/config/countries';
 import { skinById } from '@/config/skins';
-import { inviteLink } from '@/systems/social';
+import { inviteLink } from '@kit/core/social';
 import { loadSave, updateSave } from '@/systems/save';
 
 /**
@@ -93,6 +93,9 @@ export interface CardShareResult {
  * files, which is most desktop browsers.
  */
 export async function shareScoreCard(metres: number, text: string): Promise<CardShareResult> {
+  // This path builds and shares the image itself rather than going through the
+  // kit's `shareScore`, so it counts the share here — otherwise a card share
+  // would not be counted at all.
   const save = updateSave((s) => {
     s.stats.sharesSent++;
   });

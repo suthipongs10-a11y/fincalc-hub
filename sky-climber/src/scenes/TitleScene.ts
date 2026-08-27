@@ -3,18 +3,18 @@ import { fitCamera } from '@/render/resolution';
 import { META, T } from '@/config/tuning';
 import { skinById } from '@/config/skins';
 import { t } from '@/i18n';
-import { claimableCount } from '@/systems/missions';
-import { claimablePass } from '@/systems/pass';
+import { claimableCount } from '@kit/core/missions';
+import { claimablePass } from '@kit/core/pass';
 import { activeEvent } from '@/config/events';
 import { DEMO_SEEDS } from '@/config/demo';
-import { getStatus } from '@/systems/rewards';
+import { getStatus } from '@kit/core/rewards';
 import { loadSave, updateSave } from '@/systems/save';
-import { synth } from '@/systems/audio';
+import { synth } from '@kit/core/audio';
 import { dailyRun, infinityRun } from '@/systems/run';
 import { Backdrop } from '@/render/r25d/backdrop';
 import { TEX, buildTextures } from '@/render/r25d/textures';
-import { FONT, UI } from '@/ui/theme';
-import { button, panel, text, toast } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, panel, text, toast } from '@kit/ui/widgets';
 
 /**
  * Main menu.

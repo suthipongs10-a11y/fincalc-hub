@@ -10,7 +10,10 @@ import { fileURLToPath, URL } from 'node:url';
  */
 export default defineConfig({
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@kit': fileURLToPath(new URL('../arcade-kit', import.meta.url)),
+    },
   },
   build: {
     target: 'es2022',

@@ -1,4 +1,4 @@
-import { bangkokDayKey } from '@/sim/rng';
+import { dayKey } from '@kit/core/time';
 
 /**
  * Timed events — RESEARCH.md §1 ("live events").
@@ -32,7 +32,7 @@ export const EVENTS: GameEvent[] = [
  * Which event is live. Weekends run the coin event; the others rotate weekly so
  * a returning player always finds something different.
  */
-export function activeEvent(day = bangkokDayKey()): GameEvent {
+export function activeEvent(day = dayKey()): GameEvent {
   const y = Number(day.slice(0, 4));
   const m = Number(day.slice(4, 6));
   const d = Number(day.slice(6, 8));
@@ -45,6 +45,6 @@ export function activeEvent(day = bangkokDayKey()): GameEvent {
   return week % 3 === 1 ? EVENTS[1] : week % 3 === 2 ? EVENTS[2] : NONE;
 }
 
-export function hasEvent(day = bangkokDayKey()): boolean {
+export function hasEvent(day = dayKey()): boolean {
   return activeEvent(day).id !== 'none';
 }

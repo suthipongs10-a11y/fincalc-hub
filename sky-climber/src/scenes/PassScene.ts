@@ -3,7 +3,7 @@ import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { t } from '@/i18n';
 import {
-  TIERS,
+  tierCount,
   claimTier,
   daysLeft,
   hasPremium,
@@ -11,10 +11,10 @@ import {
   tierTable,
   xpForTier,
   type PassReward,
-} from '@/systems/pass';
+} from '@kit/core/pass';
 import { loadSave, writeSave } from '@/systems/save';
-import { FONT, UI } from '@/ui/theme';
-import { button, footer, panel, row, text, toast } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, footer, panel, row, text, toast } from '@kit/ui/widgets';
 
 /**
  * Season pass. Two tracks side by side so the value of unlocking premium is
@@ -38,7 +38,7 @@ export class PassScene extends Phaser.Scene {
     text(this, cx, 50, t('pass.daysLeft', { n: Math.max(0, daysLeft()) }), FONT.small);
 
     // --- progress -----------------------------------------------------------
-    const next = Math.min(TIERS, reached + 1);
+    const next = Math.min(tierCount(), reached + 1);
     const floor = xpForTier(reached);
     const ceil = xpForTier(next);
     const pct = ceil > floor ? Math.min(1, (save.pass.xp - floor) / (ceil - floor)) : 1;
@@ -75,7 +75,7 @@ export class PassScene extends Phaser.Scene {
       this.track(list, entry.premium, 246, y, entry.tier, 'premium', done && premium, save.pass.claimedPremium.includes(entry.tier), premium);
     });
 
-    this.scroll(list, 132 + TIERS * 52, Math.max(0, firstUnclaimed) * 52);
+    this.scroll(list, 132 + tierCount() * 52, Math.max(0, firstUnclaimed) * 52);
 
     footer(this, 104);
     if (!premium) {

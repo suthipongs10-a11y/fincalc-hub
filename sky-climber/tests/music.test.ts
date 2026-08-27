@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryStorage, setStorage } from '@/systems/storage';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
 import { clearSaveCache } from '@/systems/save';
 
 /**

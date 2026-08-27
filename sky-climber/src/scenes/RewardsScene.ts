@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { fitCamera } from '@/render/resolution';
 import { META, T } from '@/config/tuning';
 import { t } from '@/i18n';
-import { DAILY_TABLE, MONTHLY_CHEST, WEEKLY_CHEST, claimDaily, getStatus } from '@/systems/rewards';
+import { claimDaily, dailyTable, getStatus, monthlyChest, weeklyChest, type Reward } from '@kit/core/rewards';
 import {
   claimMission,
   claimableCount,
@@ -10,10 +10,10 @@ import {
   ensureCurrent,
   isComplete,
   type MissionState,
-} from '@/systems/missions';
+} from '@kit/core/missions';
 import { loadSave, writeSave } from '@/systems/save';
-import { FONT, UI } from '@/ui/theme';
-import { button, panel, row, text, toast } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, panel, row, text, toast } from '@kit/ui/widgets';
 
 type Tab = 'login' | 'missions';
 
@@ -127,7 +127,7 @@ export class RewardsScene extends Phaser.Scene {
 
     // --- daily: a 7-day escalating cycle -----------------------------------
     text(this, 24, 96, t('rewards.daily'), FONT.body).setOrigin(0, 0.5);
-    DAILY_TABLE.forEach((reward, i) => {
+    dailyTable().forEach((reward: Reward, i: number) => {
       const day = i + 1;
       const col = i % 4;
       const line = Math.floor(i / 4);
@@ -148,12 +148,12 @@ export class RewardsScene extends Phaser.Scene {
     // --- weekly + monthly chests -------------------------------------------
     panel(this, cx, 320, 316, 62);
     text(this, 34, 306, t('rewards.weekly'), FONT.body).setOrigin(0, 0.5);
-    text(this, 34, 330, `${this.icon(WEEKLY_CHEST.kind)} ${WEEKLY_CHEST.amount}`, FONT.small).setOrigin(0, 0.5);
+    text(this, 34, 330, `${this.icon(weeklyChest().kind)} ${weeklyChest().amount}`, FONT.small).setOrigin(0, 0.5);
     text(this, T.W - 34, 320, `${status.streak % META.weeklyDays}/${META.weeklyDays}`, FONT.body).setOrigin(1, 0.5);
 
     panel(this, cx, 392, 316, 62);
     text(this, 34, 378, t('rewards.monthly'), FONT.body).setOrigin(0, 0.5);
-    text(this, 34, 402, `${this.icon(MONTHLY_CHEST.kind)} ${MONTHLY_CHEST.amount}`, FONT.small).setOrigin(0, 0.5);
+    text(this, 34, 402, `${this.icon(monthlyChest().kind)} ${monthlyChest().amount}`, FONT.small).setOrigin(0, 0.5);
     text(
       this,
       T.W - 34,

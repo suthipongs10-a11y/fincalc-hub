@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { installKit } from '@/config/meta';
 import { CANVAS_H, CANVAS_W } from '@/render/resolution';
 import { BootScene } from '@/scenes/BootScene';
 import { TitleScene } from '@/scenes/TitleScene';
@@ -10,6 +11,11 @@ import { RankScene } from '@/scenes/RankScene';
 import { ShopScene } from '@/scenes/ShopScene';
 import { PassScene } from '@/scenes/PassScene';
 import { SettingsScene } from '@/scenes/SettingsScene';
+
+// Hand the shared arcade kit this game's tables before any scene reads them.
+// First statement in the file on purpose: a kit system called before this
+// would see the placeholder tables, not Sky Climber's.
+installKit();
 
 /**
  * Portrait, FIT scaling. Everything in the game is authored against a logical

@@ -1,8 +1,8 @@
-import { bangkokDayKey } from '@/sim/rng';
-import type { SaveData } from '@/systems/save';
+import { dayKey } from '@kit/core/time';
+import type { KitSave } from '@kit/core/save';
 
 /**
- * Season pass — RESEARCH.md §2.5.
+ * Season pass.
  *
  * A season is a fixed 8-week window derived from the calendar, so no server is
  * needed to agree on which one is running. Progress is XP earned by playing;
@@ -10,15 +10,16 @@ import type { SaveData } from '@/systems/save';
  * by a purchase. Nothing on either track affects gameplay balance — it is
  * cosmetics and soft currency, which keeps the leaderboard comparable.
  *
- * RESEARCH.md also notes a pass is only worth running once there is a player
- * base. This is the machinery; switching it on is a business decision.
+ * A pass is only worth running once there is a player base. This is the
+ * machinery; switching it on is a business decision, per game.
  */
 
 export interface PassReward {
-  kind: 'coins' | 'gems' | 'skin' | 'hearts';
+  /** `coins` and `gems` are granted by the kit; anything else by the game. */
+  kind: string;
   amount: number;
-  /** Skin id when kind is 'skin'. */
-  skin?: string;
+  /** Item id when the kind names a thing rather than a currency, e.g. a skin. */
+  id?: string;
 }
 
 export interface PassTier {
@@ -28,20 +29,48 @@ export interface PassTier {
 }
 
 export const SEASON_LENGTH_DAYS = 56;
-export const TIERS = 30;
-/** XP needed for tier 1; each tier costs a little more than the last. */
-const XP_BASE = 400;
-const XP_STEP = 60;
+
+interface PassSetup {
+  /** One entry per tier, ascending. Length is the season's tier count. */
+  table: PassTier[];
+  /** XP needed for tier 1. */
+  xpBase: number;
+  /** Extra XP each tier costs over the last. */
+  xpStep: number;
+  /** Grant a reward kind the kit does not know. */
+  applyExtra?: (save: KitSave, reward: PassReward) => void;
+}
+
+/** A flat placeholder season, so the pass screen works before a game sets one. */
+function placeholderTable(): PassTier[] {
+  return Array.from({ length: 30 }, (_, i) => ({
+    tier: i + 1,
+    free: { kind: 'coins', amount: 60 + (i + 1) * 8 },
+    premium: { kind: 'coins', amount: 140 + (i + 1) * 14 },
+  }));
+}
+
+let setup: PassSetup = { table: placeholderTable(), xpBase: 400, xpStep: 60 };
+
+/** Register this game's season table at boot. */
+export function configurePass(opts: Partial<PassSetup> & Pick<PassSetup, 'table'>): void {
+  setup = { xpBase: 400, xpStep: 60, ...opts };
+}
+
+/** Tiers in the running season. */
+export function tierCount(): number {
+  return setup.table.length;
+}
 
 /** Total XP required to have reached `tier`. */
 export function xpForTier(tier: number): number {
   let total = 0;
-  for (let i = 1; i <= tier; i++) total += XP_BASE + (i - 1) * XP_STEP;
+  for (let i = 1; i <= tier; i++) total += setup.xpBase + (i - 1) * setup.xpStep;
   return total;
 }
 
 /** Season key: the calendar day the current 8-week window began. */
-export function seasonKey(day = bangkokDayKey()): string {
+export function seasonKey(day = dayKey()): string {
   const y = Number(day.slice(0, 4));
   const m = Number(day.slice(4, 6));
   const d = Number(day.slice(6, 8));
@@ -57,7 +86,7 @@ export function seasonKey(day = bangkokDayKey()): string {
 }
 
 /** Days left in the running season, for the countdown on the pass screen. */
-export function daysLeft(day = bangkokDayKey()): number {
+export function daysLeft(day = dayKey()): number {
   const key = seasonKey(day);
   const ky = Number(key.slice(0, 4));
   const km = Number(key.slice(4, 6));
@@ -67,42 +96,18 @@ export function daysLeft(day = bangkokDayKey()): number {
   return SEASON_LENGTH_DAYS - Math.floor((now - start) / 86400000);
 }
 
-/** The reward table. Milestone tiers pay a skin; the rest keep the drip going. */
 export function tierTable(): PassTier[] {
-  const table: PassTier[] = [];
-  for (let tier = 1; tier <= TIERS; tier++) {
-    const milestone = tier % 10 === 0;
-    const half = tier % 5 === 0;
-    table.push({
-      tier,
-      free: milestone
-        ? { kind: 'gems', amount: 40 }
-        : half
-          ? { kind: 'hearts', amount: 1 }
-          : { kind: 'coins', amount: 60 + tier * 8 },
-      premium: milestone
-        ? { kind: 'skin', amount: 1, skin: tier === 10 ? 'tiger' : tier === 20 ? 'bat' : 'hornbill' }
-        : half
-          ? { kind: 'gems', amount: 30 }
-          : { kind: 'coins', amount: 140 + tier * 14 },
-    });
-  }
-  return table;
-}
-
-/** XP a finished run is worth. Capped so one huge run cannot skip the season. */
-export function runXp(metres: number, stomps: number, coins: number): number {
-  return Math.min(600, Math.round(metres * 1.2 + stomps * 8 + coins * 1.5));
+  return setup.table;
 }
 
 export function tierFromXp(xp: number): number {
   let tier = 0;
-  while (tier < TIERS && xp >= xpForTier(tier + 1)) tier++;
+  while (tier < tierCount() && xp >= xpForTier(tier + 1)) tier++;
   return tier;
 }
 
 /** Roll the block over when a new season starts. Mutates `save`. */
-export function ensureSeason(save: SaveData, day = bangkokDayKey()): void {
+export function ensureSeason(save: KitSave, day = dayKey()): void {
   const key = seasonKey(day);
   if (save.pass.season !== key) {
     save.pass.season = key;
@@ -112,11 +117,11 @@ export function ensureSeason(save: SaveData, day = bangkokDayKey()): void {
   }
 }
 
-export function hasPremium(save: SaveData, day = bangkokDayKey()): boolean {
+export function hasPremium(save: KitSave, day = dayKey()): boolean {
   return save.entitlements.seasonPremium === seasonKey(day);
 }
 
-export function addXp(save: SaveData, amount: number, day = bangkokDayKey()): number {
+export function addXp(save: KitSave, amount: number, day = dayKey()): number {
   ensureSeason(save, day);
   const before = tierFromXp(save.pass.xp);
   save.pass.xp += amount;
@@ -130,13 +135,13 @@ export interface ClaimOutcome {
 
 /** Claim one tier on one track. Requires the tier to be reached and unclaimed. */
 export function claimTier(
-  save: SaveData,
+  save: KitSave,
   tier: number,
   track: 'free' | 'premium',
-  day = bangkokDayKey()
+  day = dayKey()
 ): ClaimOutcome {
   ensureSeason(save, day);
-  if (tier < 1 || tier > TIERS) return { ok: false };
+  if (tier < 1 || tier > tierCount()) return { ok: false };
   if (tierFromXp(save.pass.xp) < tier) return { ok: false };
   if (track === 'premium' && !hasPremium(save, day)) return { ok: false };
 
@@ -150,25 +155,14 @@ export function claimTier(
   return { ok: true, reward };
 }
 
-export function applyReward(save: SaveData, r: PassReward): void {
-  switch (r.kind) {
-    case 'coins':
-      save.coins += r.amount;
-      break;
-    case 'gems':
-      save.gems += r.amount;
-      break;
-    case 'hearts':
-      save.inventory.hearts += r.amount;
-      break;
-    case 'skin':
-      if (r.skin && !save.skins.owned.includes(r.skin)) save.skins.owned.push(r.skin);
-      break;
-  }
+export function applyReward(save: KitSave, r: PassReward): void {
+  if (r.kind === 'coins') save.coins += r.amount;
+  else if (r.kind === 'gems') save.gems += r.amount;
+  else setup.applyExtra?.(save, r);
 }
 
 /** Unclaimed tiers the player has already earned — drives the menu badge. */
-export function claimablePass(save: SaveData, day = bangkokDayKey()): number {
+export function claimablePass(save: KitSave, day = dayKey()): number {
   ensureSeason(save, day);
   const reached = tierFromXp(save.pass.xp);
   const premium = hasPremium(save, day);

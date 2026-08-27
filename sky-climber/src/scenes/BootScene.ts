@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { fitCamera } from '@/render/resolution';
 import { initI18n } from '@/i18n';
-import { LocalLeaderboard, getLeaderboard, setLeaderboard } from '@/systems/leaderboard';
-import { SupabaseLeaderboard, supabaseConfigFromEnv } from '@/systems/leaderboardSupabase';
-import { captureReferral } from '@/systems/social';
+import { LocalLeaderboard, getLeaderboard, setLeaderboard } from '@kit/core/leaderboard';
+import { SupabaseLeaderboard, supabaseConfigFromEnv } from '@kit/core/leaderboardSupabase';
+import { captureReferral } from '@kit/core/social';
 import { clearSaveCache, loadSave } from '@/systems/save';
-import { initNativeStorage } from '@/systems/storage';
+import { initNativeStorage } from '@kit/core/storage';
 
 /** One-time startup: language, referral capture, ranking seed. */
 export class BootScene extends Phaser.Scene {

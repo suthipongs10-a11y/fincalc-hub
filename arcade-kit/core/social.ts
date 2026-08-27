@@ -1,4 +1,5 @@
-import { updateSave, type SaveData } from '@/systems/save';
+import { KIT } from '@kit/core/config';
+import { loadSave, updateSave, type KitSave } from '@kit/core/save';
 
 /**
  * Share and invite.
@@ -14,16 +15,29 @@ export interface ShareResult {
   copied: boolean;
 }
 
+/**
+ * Hook so a game can count its own shares.
+ *
+ * The counters live in the game's save, not the kit's — a game that does not
+ * show "invites sent" anywhere should not be made to store it.
+ */
+let onShared: ((kind: 'score' | 'invite') => void) | undefined;
+
+export function configureSocial(opts: { onShared?: (kind: 'score' | 'invite') => void }): void {
+  onShared = opts.onShared;
+}
+
 function baseUrl(): string {
+  if (KIT.shareBaseUrl) return KIT.shareBaseUrl;
   try {
     const l = globalThis.location;
-    return l ? `${l.origin}${l.pathname}` : 'https://sky-climber.app/';
+    return l ? `${l.origin}${l.pathname}` : '';
   } catch {
-    return 'https://sky-climber.app/';
+    return '';
   }
 }
 
-export function inviteLink(save: SaveData): string {
+export function inviteLink(save: KitSave): string {
   return `${baseUrl()}?ref=${encodeURIComponent(save.profile.inviteCode)}`;
 }
 
@@ -48,18 +62,18 @@ async function push(title: string, text: string, url: string): Promise<ShareResu
   }
 }
 
-export async function shareScore(metres: number, text: string): Promise<ShareResult> {
-  const save = updateSave((s) => {
-    s.stats.sharesSent++;
-  });
-  return push('Sky Climber', text.replace('{n}', String(Math.floor(metres))), inviteLink(save));
+/** Share a finished run. `{n}` in the text is replaced with `score`. */
+export async function shareScore(score: number, text: string): Promise<ShareResult> {
+  onShared?.('score');
+  const save = loadSave();
+  return push(KIT.appName, text.replace('{n}', String(Math.floor(score))), inviteLink(save));
 }
 
-export async function inviteFriends(text: string): Promise<ShareResult> {
-  const save = updateSave((s) => {
-    s.stats.invitesSent++;
-  });
-  return push('Sky Climber', text.replace('{n}', String(Math.floor(save.best.infinity))), inviteLink(save));
+/** Share an invite link. `{n}` is replaced with `score`, usually the best. */
+export async function inviteFriends(text: string, score = 0): Promise<ShareResult> {
+  onShared?.('invite');
+  const save = loadSave();
+  return push(KIT.appName, text.replace('{n}', String(Math.floor(score))), inviteLink(save));
 }
 
 /**

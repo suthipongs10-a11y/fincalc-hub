@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LocalLeaderboard, weekKey, type RankEntry } from '@/systems/leaderboard';
-import { MemoryStorage, setStorage } from '@/systems/storage';
-import { bangkokDayKey } from '@/sim/rng';
+import { LocalLeaderboard, weekKey, type RankEntry } from '@kit/core/leaderboard';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
+import { dayKey } from '@kit/core/time';
 
 let lb: LocalLeaderboard;
-const today = bangkokDayKey();
+const today = dayKey();
 
 const entry = (id: string, metres: number, day = today): RankEntry => ({
   playerId: id,
   name: id,
   country: 'TH',
   skin: 'puy',
-  metres,
+  score: metres,
   day,
 });
 
@@ -43,7 +43,7 @@ describe('submission', () => {
     await lb.submit(entry('a', 180));
     const rows = await lb.top('daily');
     expect(rows).toHaveLength(1);
-    expect(rows[0].metres).toBe(250);
+    expect(rows[0].score).toBe(250);
   });
 
   it('scopes the daily board to today', async () => {
@@ -58,7 +58,7 @@ describe('submission', () => {
     await lb.submit(entry('a', 400, '20260102'));
     const rows = await lb.top('allTime');
     expect(rows.filter((r) => r.playerId === 'a')).toHaveLength(1);
-    expect(rows[0].metres).toBe(400);
+    expect(rows[0].score).toBe(400);
   });
 });
 
@@ -105,7 +105,7 @@ describe('country board', () => {
     await lb.submit({ ...entry('th1', 400, '20260102'), country: 'TH' });
     const rows = await lb.top('country', 50, 'TH');
     expect(rows).toHaveLength(1);
-    expect(rows[0].metres).toBe(400);
+    expect(rows[0].score).toBe(400);
   });
 });
 

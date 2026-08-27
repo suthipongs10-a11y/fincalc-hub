@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { FONT, UI } from '@/ui/theme';
-import { shade } from '@/render/r25d/projection';
+import { FONT, UI } from '@kit/ui/theme';
+import { shade } from '@kit/core/colour';
 
 /**
  * Minimal widget kit. Menus are built from these three helpers so that adding a

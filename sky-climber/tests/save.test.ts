@@ -9,7 +9,7 @@ import {
   updateSave,
   writeSave,
 } from '@/systems/save';
-import { MemoryStorage, setStorage } from '@/systems/storage';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
 
 let store: MemoryStorage;
 

@@ -91,4 +91,10 @@ could not create a second repo yet.
 - When working on the game, read `sky-climber/CLAUDE.md` + `sky-climber/STATUS.md`
   and ignore this file entirely. When working on FinCalc Hub, ignore `sky-climber/`.
 - Never mix the two: no shared deps, no shared config, no cross-imports.
-  The folder must stay self-contained so it can be moved out to its own repo as-is.
+  The game must stay independent of FinCalc Hub so it can be moved out as-is.
+
+**Also parked here: `/arcade-kit/`** — shared meta-systems (save, login rewards,
+missions, season pass, leaderboard, ads, IAP, menu widgets) used by `sky-climber/`
+and by any future game in this repo. Same rule: nothing to do with FinCalc Hub,
+no shared deps or config with it, and it is not part of the calculator site's
+build. Moving the game out means moving `arcade-kit/` with it.

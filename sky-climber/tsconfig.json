@@ -17,8 +17,14 @@
     "noEmit": true,
     "types": ["vite/client", "node"],
     "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] }
+    "paths": {
+      "@/*": ["src/*"],
+      "@kit/*": ["../arcade-kit/*"]
+    }
   },
-  "include": ["src", "tests", "scripts", "vite.config.ts", "vitest.config.ts"],
+  "include": [
+    "src", "tests", "scripts", "vite.config.ts", "vitest.config.ts",
+    "../arcade-kit"
+  ],
   "exclude": ["node_modules", "dist"]
 }

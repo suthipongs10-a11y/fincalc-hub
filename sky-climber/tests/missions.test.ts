@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  DAILY_COUNT,
-  DAILY_POOL,
   claimMission,
   claimableCount,
   dailySet,
@@ -10,15 +8,19 @@ import {
   isComplete,
   recordRun,
   weeklyMission,
+  type MissionDef,
   type RunContribution,
-} from '@/systems/missions';
+} from '@kit/core/missions';
+import { DAILY_COUNT, DAILY_POOL } from '@/config/meta';
 import { clearSaveCache, defaultSave, type SaveData } from '@/systems/save';
-import { MemoryStorage, setStorage } from '@/systems/storage';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
 
+// One finished run, contributing nothing else. `runs: 1` is part of "empty"
+// because the run happened — that is what a run-count mission counts.
 const EMPTY: RunContribution = {
-  metres: 0, stomps: 0, coins: 0, combo: 0, items: 0, stageStars: 0,
+  metres: 0, stomps: 0, coins: 0, combo: 0, items: 0, stageStars: 0, runs: 1,
 };
-const run = (over: Partial<RunContribution> = {}): RunContribution => ({ ...EMPTY, ...over });
+const run = (over: RunContribution = {}): RunContribution => ({ ...EMPTY, ...over });
 
 let save: SaveData;
 
@@ -49,7 +51,7 @@ describe('mission selection', () => {
 
   it('only draws from the pool', () => {
     for (const m of dailySet('20260210')) {
-      expect(DAILY_POOL.some((p) => p.id === m.id)).toBe(true);
+      expect(DAILY_POOL.some((p: MissionDef) => p.id === m.id)).toBe(true);
     }
   });
 });

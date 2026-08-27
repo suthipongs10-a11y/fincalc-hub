@@ -1,5 +1,45 @@
-import { PRODUCTS, productById, type Product } from '@/config/products';
-import { loadSave, updateSave, type SaveData } from '@/systems/save';
+import { loadSave, updateSave, type KitSave } from '@kit/core/save';
+
+/**
+ * The minimum a product must declare for the kit to grant it.
+ *
+ * A game's own catalogue extends this with whatever else it sells — skins,
+ * characters, level packs — and supplies `applyExtra` to grant those. The kit
+ * deliberately knows nothing about them: the moment it did, it stopped
+ * compiling outside the one game it was written in.
+ */
+export interface KitProduct {
+  /** Store product id. Keep stable forever once published. */
+  id: string;
+  gems?: number;
+  coins?: number;
+  noAds?: boolean;
+  /** Marks the one-off starter bundle, if the game sells one. */
+  starterPack?: boolean;
+  /** Non-consumable: buying it twice is refused rather than granted twice. */
+  once?: boolean;
+}
+
+let catalogue: KitProduct[] = [];
+let applyExtra: ((save: KitSave, product: KitProduct) => void) | undefined;
+
+/** Register the game's catalogue at boot. */
+export function configureIap<P extends KitProduct>(opts: {
+  products: P[];
+  /** Grant anything the kit cannot know about, e.g. a skin. */
+  applyExtra?: (save: KitSave, product: P) => void;
+}): void {
+  catalogue = opts.products;
+  applyExtra = opts.applyExtra as ((s: KitSave, p: KitProduct) => void) | undefined;
+}
+
+export function allProducts(): KitProduct[] {
+  return catalogue;
+}
+
+export function productById(id: string): KitProduct | undefined {
+  return catalogue.find((p) => p.id === id);
+}
 
 /**
  * In-app purchases, behind a provider so the store SDK never leaks into a
@@ -66,14 +106,12 @@ export function setPurchases(p: PurchaseProvider): void {
  * Apply what a product grants. Split out from the provider so a restore, a
  * fresh purchase and a server-side grant all converge on one place.
  */
-export function grant(save: SaveData, product: Product): void {
+export function grant(save: KitSave, product: KitProduct): void {
   if (product.gems) save.gems += product.gems;
   if (product.coins) save.coins += product.coins;
   if (product.noAds) save.entitlements.noAds = true;
-  for (const skin of product.skins ?? []) {
-    if (!save.skins.owned.includes(skin)) save.skins.owned.push(skin);
-  }
-  if (product.id === 'sky.starter') save.entitlements.starterPack = true;
+  if (product.starterPack) save.entitlements.starterPack = true;
+  applyExtra?.(save, product);
   if (!save.purchases.includes(product.id)) save.purchases.push(product.id);
 }
 
@@ -106,4 +144,3 @@ export function owned(id: string): boolean {
   return loadSave().purchases.includes(id);
 }
 
-export { PRODUCTS };

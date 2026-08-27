@@ -4,12 +4,12 @@ import { T } from '@/config/tuning';
 import { SKINS } from '@/config/skins';
 import { PRODUCTS, SKIN_GEM_PRICE, type Product } from '@/config/products';
 import { getLang, t } from '@/i18n';
-import { showRewarded } from '@/systems/ads';
-import { buy, getPurchases, owned, restoreAll } from '@/systems/iap';
+import { adsWatched, showRewarded } from '@kit/core/ads';
+import { buy, getPurchases, owned, restoreAll } from '@kit/core/iap';
 import { loadSave, updateSave } from '@/systems/save';
-import { seasonKey } from '@/systems/pass';
-import { FONT, UI } from '@/ui/theme';
-import { button, footer, row, text, toast } from '@/ui/widgets';
+import { seasonKey } from '@kit/core/pass';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, footer, row, text, toast } from '@kit/ui/widgets';
 
 type Tab = 'skins' | 'gems' | 'deals';
 
@@ -89,7 +89,7 @@ export class ShopScene extends Phaser.Scene {
       const sub = isOwned
         ? '—'
         : skin.adsRequired > 0
-          ? `${t('shop.watchAd', { a: Math.min(save.stats.adsWatched, skin.adsRequired), b: skin.adsRequired })}   ◆ ${SKIN_GEM_PRICE}`
+          ? `${t('shop.watchAd', { a: Math.min(adsWatched(), skin.adsRequired), b: skin.adsRequired })}   ◆ ${SKIN_GEM_PRICE}`
           : `◎ ${skin.price}   ◆ ${SKIN_GEM_PRICE}`;
       list.add(text(this, 60, y + 10, sub, FONT.small).setOrigin(0, 0.5));
 
@@ -130,7 +130,7 @@ export class ShopScene extends Phaser.Scene {
       this.scene.start('Shop', { tab: 'skins' });
       return;
     }
-    if (skin.adsRequired > 0 && save.stats.adsWatched >= skin.adsRequired) {
+    if (skin.adsRequired > 0 && adsWatched() >= skin.adsRequired) {
       updateSave((s) => s.skins.owned.push(id));
       this.scene.start('Shop', { tab: 'skins' });
       return;

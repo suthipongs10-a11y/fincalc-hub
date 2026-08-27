@@ -5,8 +5,8 @@ import { COUNTRIES, flagOf } from '@/config/countries';
 import { getLang, setLang, t } from '@/i18n';
 import { loadSave, resetSave, updateSave } from '@/systems/save';
 import { music } from '@/systems/music';
-import { FONT, UI } from '@/ui/theme';
-import { button, panel, text } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, panel, text } from '@kit/ui/widgets';
 
 /** Settings: the four switches CLAUDE.md §5 allows, plus name and country. */
 export class SettingsScene extends Phaser.Scene {

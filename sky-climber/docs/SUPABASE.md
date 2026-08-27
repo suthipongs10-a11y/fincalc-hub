@@ -22,7 +22,7 @@ create table if not exists public.scores (
   name       text        not null default '',
   country    text        not null default '',
   skin       text        not null default 'puy',
-  metres     integer     not null check (metres >= 0 and metres <= 100000),
+  score     integer     not null check (score >= 0 and score <= 100000),
   day        text        not null,              -- YYYYMMDD เวลาไทย
   week       text        not null,              -- วันจันทร์ของสัปดาห์นั้น
   updated_at timestamptz not null default now(),
@@ -30,10 +30,10 @@ create table if not exists public.scores (
 );
 
 -- ดัชนีตามรูปแบบ query ที่เกมยิงจริง
-create index if not exists scores_all_time on public.scores (metres desc);
-create index if not exists scores_daily    on public.scores (day, metres desc);
-create index if not exists scores_weekly   on public.scores (week, metres desc);
-create index if not exists scores_country  on public.scores (country, metres desc);
+create index if not exists scores_all_time on public.scores (score desc);
+create index if not exists scores_daily    on public.scores (day, score desc);
+create index if not exists scores_weekly   on public.scores (week, score desc);
+create index if not exists scores_country  on public.scores (country, score desc);
 
 alter table public.scores enable row level security;
 
@@ -47,7 +47,7 @@ create policy scores_insert on public.scores
   for insert with check (char_length(player_id) between 8 and 64);
 
 create policy scores_update on public.scores
-  for update using (true) with check (metres > (select s.metres from public.scores s
+  for update using (true) with check (score > (select s.score from public.scores s
     where s.player_id = scores.player_id and s.day = scores.day));
 ```
 

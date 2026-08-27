@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FLIGHT, GROWTH, T } from '@/config/tuning';
 import { t } from '@/i18n';
-import { FONT, UI } from '@/ui/theme';
+import { FONT, UI } from '@kit/ui/theme';
 import type { World } from '@/sim/world';
 
 /**

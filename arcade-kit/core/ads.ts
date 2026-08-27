@@ -1,4 +1,4 @@
-import { loadSave, updateSave } from '@/systems/save';
+import { loadSave, updateSave } from '@kit/core/save';
 
 /**
  * Ad wrapper. On the web every call is a no-op that resolves immediately, so
@@ -16,12 +16,17 @@ export interface AdsConfig {
 
 export const ADS: AdsConfig = { interstitialEvery: 3, graceRuns: 2 };
 
+/** Override the cadence at boot. */
+export function configureAds(overrides: Partial<AdsConfig>): void {
+  Object.assign(ADS, overrides);
+}
+
 let lastWasRewarded = false;
 
 export async function showRewarded(): Promise<boolean> {
   lastWasRewarded = true;
   updateSave((s) => {
-    s.stats.adsWatched++;
+    s.ads.watched++;
   });
   return true;
 }
@@ -33,17 +38,17 @@ export function shouldShowInterstitial(): boolean {
   // counter side effects, which stay accurate for analytics either way.
   const noAds = loadSave().entitlements.noAds;
   updateSave((s) => {
-    s.flags.runsFinished++;
+    s.ads.runsFinished++;
     if (noAds) return;
-    if (s.flags.runsFinished <= ADS.graceRuns) return;
+    if (s.ads.runsFinished <= ADS.graceRuns) return;
     if (lastWasRewarded) {
       // Never stack an interstitial straight after a rewarded ad.
       lastWasRewarded = false;
       return;
     }
-    s.flags.interstitialCounter++;
-    if (s.flags.interstitialCounter >= ADS.interstitialEvery) {
-      s.flags.interstitialCounter = 0;
+    s.ads.interstitialCounter++;
+    if (s.ads.interstitialCounter >= ADS.interstitialEvery) {
+      s.ads.interstitialCounter = 0;
       show = true;
     }
   });
@@ -61,4 +66,9 @@ export async function showInterstitial(): Promise<void> {
  */
 export function rewardedAvailable(): boolean {
   return true;
+}
+
+/** How many rewarded ads this player has watched. Gates ad-unlocked content. */
+export function adsWatched(): number {
+  return loadSave().ads.watched;
 }

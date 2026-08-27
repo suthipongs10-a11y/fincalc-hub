@@ -1,8 +1,8 @@
-import { inviteCodeFrom } from '@/systems/save';
-import { loadSave, updateSave } from '@/systems/save';
+import { inviteCodeFrom } from '@kit/core/save';
+import { loadSave, updateSave } from '@kit/core/save';
 
 /**
- * Friends by invite code — RESEARCH.md §2.2 ("อันดับเฉพาะเพื่อน").
+ * Friends by invite code, for a friends-only ranking board.
  *
  * A friend is just a code the player typed in. There is no server to validate
  * it yet, so the list is local and the friends board filters whatever the

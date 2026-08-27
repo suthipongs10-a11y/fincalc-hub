@@ -1,13 +1,13 @@
-import { META } from '@/config/tuning';
-import { bangkokDayKey } from '@/sim/rng';
-import { getStorage } from '@/systems/storage';
-import { weekKey, type Board, type LeaderboardProvider, type RankEntry } from '@/systems/leaderboard';
+import { KIT } from '@kit/core/config';
+import { dayKey, weekKey } from '@kit/core/time';
+import { getStorage } from '@kit/core/storage';
+import type { Board, LeaderboardProvider, RankEntry } from '@kit/core/leaderboard';
 
 /**
- * Supabase-backed ranking — RESEARCH.md §2.2, ROADMAP Phase 4.
+ * Supabase-backed ranking.
  *
  * Talks to PostgREST with plain `fetch` rather than `@supabase/supabase-js`,
- * because CLAUDE.md §2 forbids adding dependencies without asking and the two
+ * because it avoids a dependency for what is two REST calls, and the two
  * endpoints we need are ordinary HTTP. Schema and RLS policies are in
  * docs/SUPABASE.md.
  *
@@ -17,7 +17,8 @@ import { weekKey, type Board, type LeaderboardProvider, type RankEntry } from '@
  * shows the local board rather than an empty screen.
  */
 
-const QUEUE_KEY = 'skyclimber.rankQueue.v1';
+/** Per-game, like the local board's key. */
+const queueKey = (): string => `${KIT.gameId}.rankQueue.v1`;
 const TABLE = 'scores';
 
 export interface SupabaseConfig {
@@ -39,7 +40,7 @@ interface Row {
   name: string;
   country: string;
   skin: string;
-  metres: number;
+  score: number;
   day: string;
   week: string;
 }
@@ -49,7 +50,7 @@ const toEntry = (r: Row): RankEntry => ({
   name: r.name,
   country: r.country,
   skin: r.skin,
-  metres: r.metres,
+  score: r.score,
   day: r.day,
 });
 
@@ -90,7 +91,7 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
       name: entry.name.slice(0, 12),
       country: entry.country,
       skin: entry.skin,
-      metres: Math.floor(entry.metres),
+      score: Math.floor(entry.score),
       day: entry.day,
       week: weekKey(entry.day),
     };
@@ -107,13 +108,13 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
     }
   }
 
-  async top(board: Board, limit: number = META.rankPageSize, country?: string): Promise<RankEntry[]> {
+  async top(board: Board, limit: number = KIT.rankPageSize, country?: string): Promise<RankEntry[]> {
     const params = new URLSearchParams({
-      select: 'player_id,name,country,skin,metres,day,week',
-      order: 'metres.desc',
+      select: 'player_id,name,country,skin,score,day,week',
+      order: 'score.desc',
       limit: String(limit),
     });
-    const today = bangkokDayKey();
+    const today = dayKey();
     if (board === 'daily') params.set('day', `eq.${today}`);
     if (board === 'weekly') params.set('week', `eq.${weekKey(today)}`);
     if (board === 'country') params.set('country', `eq.${country ?? ''}`);
@@ -130,9 +131,9 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
       const best = new Map<string, RankEntry>();
       for (const e of entries) {
         const cur = best.get(e.playerId);
-        if (!cur || e.metres > cur.metres) best.set(e.playerId, e);
+        if (!cur || e.score > cur.score) best.set(e.playerId, e);
       }
-      return [...best.values()].sort((a, b) => b.metres - a.metres);
+      return [...best.values()].sort((a, b) => b.score - a.score);
     } catch {
       return [];
     }
@@ -141,7 +142,7 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
   async rankOf(playerId: string, board: Board, country?: string): Promise<number> {
     // Ranking beyond the fetched page needs a count query; the visible page is
     // enough for now and one round trip cheaper.
-    const rows = await this.top(board, META.rankPageSize, country);
+    const rows = await this.top(board, KIT.rankPageSize, country);
     const i = rows.findIndex((r) => r.playerId === playerId);
     return i < 0 ? -1 : i + 1;
   }
@@ -150,7 +151,7 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
 
   private readQueue(): RankEntry[] {
     try {
-      const raw = getStorage().get(QUEUE_KEY);
+      const raw = getStorage().get(queueKey());
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed) ? (parsed as RankEntry[]) : [];
     } catch {
@@ -162,14 +163,14 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
     // Cap the queue: a player offline for a month should not carry a thousand
     // stale rows, and only their best few matter anyway.
     const trimmed = rows.slice(-25);
-    getStorage().set(QUEUE_KEY, JSON.stringify(trimmed));
+    getStorage().set(queueKey(), JSON.stringify(trimmed));
   }
 
   private enqueue(entry: RankEntry): void {
     const queue = this.readQueue();
     const i = queue.findIndex((q) => q.playerId === entry.playerId && q.day === entry.day);
     if (i >= 0) {
-      if (entry.metres > queue[i].metres) queue[i] = entry;
+      if (entry.score > queue[i].score) queue[i] = entry;
     } else {
       queue.push(entry);
     }

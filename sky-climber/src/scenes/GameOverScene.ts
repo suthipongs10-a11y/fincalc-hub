@@ -3,18 +3,19 @@ import { fitCamera } from '@/render/resolution';
 import { T } from '@/config/tuning';
 import { starsFor, stageById } from '@/config/stages';
 import { t } from '@/i18n';
-import { bangkokDayKey } from '@/sim/rng';
+import { dayKey } from '@kit/core/time';
 import type { RunConfig } from '@/sim/types';
 import type { World } from '@/sim/world';
-import { showInterstitial, showRewarded, shouldShowInterstitial } from '@/systems/ads';
-import { getLeaderboard } from '@/systems/leaderboard';
+import { showInterstitial, showRewarded, shouldShowInterstitial } from '@kit/core/ads';
+import { getLeaderboard } from '@kit/core/leaderboard';
 import { loadSave, updateSave } from '@/systems/save';
 import { shareScoreCard } from '@/systems/shareCard';
-import { recordRun } from '@/systems/missions';
-import { addXp, runXp } from '@/systems/pass';
+import { recordRun } from '@kit/core/missions';
+import { addXp } from '@kit/core/pass';
+import { runXp } from '@/config/meta';
 import { activeEvent } from '@/config/events';
-import { FONT, UI } from '@/ui/theme';
-import { button, panel, text, toast } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, panel, text, toast } from '@kit/ui/widgets';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface GameOverData {
@@ -133,7 +134,7 @@ export class GameOverScene extends Phaser.Scene {
   private persist(): void {
     const { world, cfg, stageId } = this.data_;
     const metres = Math.floor(world.maxMetres);
-    const day = bangkokDayKey();
+    const day = dayKey();
 
     // Events multiply what the run paid out, but only for Infinity runs.
     const event = activeEvent();
@@ -177,6 +178,8 @@ export class GameOverScene extends Phaser.Scene {
       addXp(s, Math.round(runXp(metres, world.stomps, world.coins) * xpMult));
 
       // Mission progress is folded in here, once, alongside the rest of the run.
+      // The keys are this game's mission metrics; `runs: 1` is what makes a
+      // finished run count towards a run-count mission.
       recordRun(s, {
         metres,
         stomps: world.stomps,
@@ -184,6 +187,7 @@ export class GameOverScene extends Phaser.Scene {
         combo: world.maxCombo,
         items: world.items,
         stageStars: newStars,
+        runs: 1,
       });
     });
 
@@ -193,7 +197,7 @@ export class GameOverScene extends Phaser.Scene {
         name: save.profile.name || t('rank.you'),
         country: save.profile.country,
         skin: save.skins.equipped,
-        metres,
+        score: metres,
         day,
       });
     }

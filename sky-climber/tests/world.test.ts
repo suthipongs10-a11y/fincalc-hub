@@ -3,7 +3,7 @@ import { EXTRA, GROWTH, T } from '@/config/tuning';
 import { FIXED_DT, World } from '@/sim/world';
 import { ASH_LEDGE_ID, isChainPlatform } from '@/sim/levelgen';
 import type { Input, RunConfig } from '@/sim/types';
-import { MemoryStorage, setStorage } from '@/systems/storage';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
 import { clearSaveCache } from '@/systems/save';
 
 const HOLD: Input = { dir: 1, held: true };

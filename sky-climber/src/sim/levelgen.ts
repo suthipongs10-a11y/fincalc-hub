@@ -10,7 +10,7 @@ import {
   minReachWorstCase,
   windDriftFor,
 } from '@/sim/physics';
-import { Rng } from '@/sim/rng';
+import { Rng } from '@kit/core/rng';
 import type { Enemy, ItemKind, Pickup, Platform, QBox } from '@/sim/types';
 
 /**

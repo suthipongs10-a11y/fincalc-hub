@@ -10,11 +10,12 @@ import { Renderer25D } from '@/render/r25d/Renderer25D';
 import type { Renderer } from '@/render/Renderer';
 import { InputSystem } from '@/systems/input';
 import { Bot, EXPERT } from '@/sim/bot';
-import { playEvent, synth } from '@/systems/audio';
+import { synth } from '@kit/core/audio';
+import { playEvent } from '@/systems/sfx';
 import { music } from '@/systems/music';
 import { loadSave, updateSave } from '@/systems/save';
 import { skinById } from '@/config/skins';
-import { FONT, UI } from '@/ui/theme';
+import { FONT, UI } from '@kit/ui/theme';
 import { HUD } from '@/ui/HUD';
 
 export interface GameSceneData {

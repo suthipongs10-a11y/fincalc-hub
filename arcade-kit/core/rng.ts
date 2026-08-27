@@ -1,3 +1,5 @@
+import { dayNumber } from '@kit/core/time';
+
 /**
  * Deterministic RNG. Every run seeds one of these, so a given seed always
  * produces the identical level, enemy placement and item rolls. This is what
@@ -53,17 +55,11 @@ export class Rng {
   }
 }
 
-/** Seed for the daily challenge: same map for everyone, changing at Thai midnight. */
+/**
+ * Seed for a daily challenge: the same content for everyone, rolling over at
+ * the configured day boundary. Derived from the day key so it can never
+ * disagree with the daily rewards or the daily missions.
+ */
 export function dailySeed(date: Date = new Date()): number {
-  // UTC+7 (Asia/Bangkok). Shift the clock, then read the UTC calendar date.
-  const bkk = new Date(date.getTime() + 7 * 3600 * 1000);
-  const y = bkk.getUTCFullYear();
-  const m = bkk.getUTCMonth() + 1;
-  const d = bkk.getUTCDate();
-  return y * 10000 + m * 100 + d;
-}
-
-/** `YYYYMMDD` in Bangkok time — the key used by daily rewards and daily runs. */
-export function bangkokDayKey(date: Date = new Date()): string {
-  return String(dailySeed(date));
+  return dayNumber(date);
 }

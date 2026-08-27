@@ -1,6 +1,6 @@
-import { META } from '@/config/tuning';
-import { bangkokDayKey } from '@/sim/rng';
-import { getStorage } from '@/systems/storage';
+import { KIT } from '@kit/core/config';
+import { dayKey, weekKey } from '@kit/core/time';
+import { getStorage } from '@kit/core/storage';
 
 /**
  * Ranking, behind a provider interface.
@@ -17,10 +17,10 @@ export interface RankEntry {
   name: string;
   /** ISO 3166-1 alpha-2. */
   country: string;
-  /** Skin id, so the ranking shows the character the player actually uses. */
+  /** Avatar/skin id, so the ranking shows the character the player uses. */
   skin: string;
-  metres: number;
-  /** Bangkok day key of the run. */
+  score: number;
+  /** Day key of the run, in the kit's configured zone. */
   day: string;
   /** Marks rows generated locally to demonstrate the UI, not real players. */
   demo?: boolean;
@@ -35,27 +35,17 @@ export interface LeaderboardProvider {
   readonly online: boolean;
 }
 
-const LB_KEY = 'skyclimber.leaderboard.v1';
+/** Per-game so two kit games on one origin keep separate boards. */
+const lbKey = (): string => `${KIT.gameId}.leaderboard.v1`;
 
-/** ISO week key, so the weekly board rolls over on Monday. */
-export function weekKey(day: string): string {
-  const y = Number(day.slice(0, 4));
-  const m = Number(day.slice(4, 6));
-  const d = Number(day.slice(6, 8));
-  const date = new Date(Date.UTC(y, m - 1, d));
-  const dow = (date.getUTCDay() + 6) % 7; // Monday = 0
-  date.setUTCDate(date.getUTCDate() - dow);
-  return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(
-    date.getUTCDate()
-  ).padStart(2, '0')}`;
-}
+export { weekKey };
 
 export class LocalLeaderboard implements LeaderboardProvider {
   readonly online = false;
 
   private read(): RankEntry[] {
     try {
-      const raw = getStorage().get(LB_KEY);
+      const raw = getStorage().get(lbKey());
       const parsed = raw ? JSON.parse(raw) : null;
       return Array.isArray(parsed) ? (parsed as RankEntry[]) : [];
     } catch {
@@ -64,7 +54,7 @@ export class LocalLeaderboard implements LeaderboardProvider {
   }
 
   private write(rows: RankEntry[]): void {
-    getStorage().set(LB_KEY, JSON.stringify(rows.slice(0, 500)));
+    getStorage().set(lbKey(), JSON.stringify(rows.slice(0, 500)));
   }
 
   async submit(entry: RankEntry): Promise<void> {
@@ -72,14 +62,14 @@ export class LocalLeaderboard implements LeaderboardProvider {
     // Keep one row per player per day so the daily board cannot be spammed.
     const i = rows.findIndex((r) => r.playerId === entry.playerId && r.day === entry.day);
     if (i >= 0) {
-      if (entry.metres > rows[i].metres) rows[i] = entry;
+      if (entry.score > rows[i].score) rows[i] = entry;
     } else {
       rows.push(entry);
     }
-    this.write(rows.sort((a, b) => b.metres - a.metres));
+    this.write(rows.sort((a, b) => b.score - a.score));
   }
 
-  async top(board: Board, limit: number = META.rankPageSize, country?: string): Promise<RankEntry[]> {
+  async top(board: Board, limit: number = KIT.rankPageSize, country?: string): Promise<RankEntry[]> {
     return this.filter(board, country).slice(0, limit);
   }
 
@@ -90,7 +80,7 @@ export class LocalLeaderboard implements LeaderboardProvider {
   }
 
   private filter(board: Board, country?: string): RankEntry[] {
-    const today = bangkokDayKey();
+    const today = dayKey();
     const rows = this.read();
     const scoped =
       board === 'daily'
@@ -102,20 +92,20 @@ export class LocalLeaderboard implements LeaderboardProvider {
             : rows;
     // All-time and country keep only each player's best; dated boards already do.
     if (board === 'daily' || board === 'weekly') {
-      return scoped.sort((a, b) => b.metres - a.metres);
+      return scoped.sort((a, b) => b.score - a.score);
     }
     const best = new Map<string, RankEntry>();
     for (const r of scoped) {
       const cur = best.get(r.playerId);
-      if (!cur || r.metres > cur.metres) best.set(r.playerId, r);
+      if (!cur || r.score > cur.score) best.set(r.playerId, r);
     }
-    return [...best.values()].sort((a, b) => b.metres - a.metres);
+    return [...best.values()].sort((a, b) => b.score - a.score);
   }
 
   /** Fill an empty board with clearly-labelled demo rows so the UI is legible. */
   async seedDemo(): Promise<void> {
     if (this.read().some((r) => r.demo)) return;
-    const today = bangkokDayKey();
+    const today = dayKey();
     const demo: Array<[string, string, string, number]> = [
       ['ปีนเก่ง', 'TH', 'puy', 612],
       ['Nok', 'TH', 'hornbill', 548],
@@ -129,10 +119,10 @@ export class LocalLeaderboard implements LeaderboardProvider {
       ['Ali', 'MY', 'puy', 214],
     ];
     const rows = this.read();
-    demo.forEach(([name, country, skin, metres], i) => {
-      rows.push({ playerId: `demo-${i}`, name, country, skin, metres, day: today, demo: true });
+    demo.forEach(([name, country, skin, score], i) => {
+      rows.push({ playerId: `demo-${i}`, name, country, skin, score, day: today, demo: true });
     });
-    this.write(rows.sort((a, b) => b.metres - a.metres));
+    this.write(rows.sort((a, b) => b.score - a.score));
   }
 }
 

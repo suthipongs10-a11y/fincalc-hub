@@ -7,7 +7,7 @@ import {
 } from '@/config/items';
 import { ASH_LEDGE_ID, LevelGen } from '@/sim/levelgen';
 import { createTrace, traceJump } from '@/sim/aim';
-import { Rng } from '@/sim/rng';
+import { Rng } from '@kit/core/rng';
 import { windAt, type WindSample } from '@/sim/wind';
 import {
   clamp,

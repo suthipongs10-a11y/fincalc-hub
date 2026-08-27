@@ -1,6 +1,6 @@
 import { T } from '@/config/tuning';
 import { stageById } from '@/config/stages';
-import { dailySeed } from '@/sim/rng';
+import { dailySeed } from '@kit/core/rng';
 import { activeEvent } from '@/config/events';
 import type { RunConfig } from '@/sim/types';
 import { loadSave, updateSave } from '@/systems/save';

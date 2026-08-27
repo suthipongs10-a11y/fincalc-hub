@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SupabaseLeaderboard } from '@/systems/leaderboardSupabase';
-import type { RankEntry } from '@/systems/leaderboard';
-import { MemoryStorage, setStorage } from '@/systems/storage';
-import { bangkokDayKey } from '@/sim/rng';
+import { SupabaseLeaderboard } from '@kit/core/leaderboardSupabase';
+import type { RankEntry } from '@kit/core/leaderboard';
+import { MemoryStorage, setStorage } from '@kit/core/storage';
+import { dayKey } from '@kit/core/time';
 
 const cfg = { url: 'https://example.supabase.co', anonKey: 'anon-key' };
 
@@ -10,10 +10,10 @@ const cfg = { url: 'https://example.supabase.co', anonKey: 'anon-key' };
 function callArgs(mock: { mock: { calls: unknown[] } }, i: number): [string, RequestInit] {
   return mock.mock.calls[i] as [string, RequestInit];
 }
-const today = bangkokDayKey();
+const today = dayKey();
 
 const entry = (id: string, metres: number, day = today): RankEntry => ({
-  playerId: id, name: id, country: 'TH', skin: 'puy', metres, day,
+  playerId: id, name: id, country: 'TH', skin: 'puy', score: metres, day,
 });
 
 let lb: SupabaseLeaderboard;
@@ -40,7 +40,7 @@ describe('submission', () => {
     expect(url).toContain('/rest/v1/scores');
     expect(init.method).toBe('POST');
     const body = JSON.parse(String(init.body));
-    expect(body).toMatchObject({ player_id: 'a', metres: 120, day: today, country: 'TH' });
+    expect(body).toMatchObject({ player_id: 'a', score: 120, day: today, country: 'TH' });
     expect(body.week).toMatch(/^\d{8}$/);
     expect(lb.pending).toBe(0);
   });
@@ -88,7 +88,7 @@ describe('submission', () => {
     globalThis.fetch = ok as unknown as typeof fetch;
     await lb.flush();
     const body = JSON.parse(String(callArgs(ok, 0)[1].body));
-    expect(body.metres).toBe(300);
+    expect(body.score).toBe(300);
   });
 
   it('caps the queue so a long offline stretch cannot grow forever', async () => {
@@ -102,9 +102,9 @@ describe('submission', () => {
 
 describe('reads', () => {
   const rows = [
-    { player_id: 'a', name: 'A', country: 'TH', skin: 'puy', metres: 300, day: today, week: 'w' },
-    { player_id: 'b', name: 'B', country: 'JP', skin: 'gecko', metres: 200, day: today, week: 'w' },
-    { player_id: 'a', name: 'A', country: 'TH', skin: 'puy', metres: 100, day: '20260101', week: 'w' },
+    { player_id: 'a', name: 'A', country: 'TH', skin: 'puy', score: 300, day: today, week: 'w' },
+    { player_id: 'b', name: 'B', country: 'JP', skin: 'gecko', score: 200, day: today, week: 'w' },
+    { player_id: 'a', name: 'A', country: 'TH', skin: 'puy', score: 100, day: '20260101', week: 'w' },
   ];
 
   it('scopes each board with the right query parameter', async () => {
@@ -129,7 +129,7 @@ describe('reads', () => {
     ) as unknown as typeof fetch;
     const top = await lb.top('allTime');
     expect(top.filter((r) => r.playerId === 'a')).toHaveLength(1);
-    expect(top[0].metres).toBe(300);
+    expect(top[0].score).toBe(300);
   });
 
   it('returns an empty board instead of throwing when the network is down', async () => {

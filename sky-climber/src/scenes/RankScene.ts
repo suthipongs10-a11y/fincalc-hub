@@ -4,12 +4,12 @@ import { T } from '@/config/tuning';
 import { flagOf } from '@/config/countries';
 import { skinById } from '@/config/skins';
 import { t } from '@/i18n';
-import { friendsOnly, getLeaderboard, type Board, type RankEntry } from '@/systems/leaderboard';
-import { addFriend, isFriend } from '@/systems/friends';
+import { friendsOnly, getLeaderboard, type Board, type RankEntry } from '@kit/core/leaderboard';
+import { addFriend, isFriend } from '@kit/core/friends';
 import { loadSave } from '@/systems/save';
-import { inviteFriends } from '@/systems/social';
-import { FONT, UI } from '@/ui/theme';
-import { button, row, text, toast } from '@/ui/widgets';
+import { inviteFriends } from '@kit/core/social';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, row, text, toast } from '@kit/ui/widgets';
 
 /**
  * Ranking board. Each row shows the player's character chip, country flag and
@@ -130,7 +130,7 @@ export class RankScene extends Phaser.Scene {
       }).setOrigin(0, 0.5)
     );
     this.rows.push(
-      text(this, T.W - 26, y, `${Math.floor(e.metres)} m`, FONT.body).setOrigin(1, 0.5)
+      text(this, T.W - 26, y, `${Math.floor(e.score)} m`, FONT.body).setOrigin(1, 0.5)
     );
   }
 

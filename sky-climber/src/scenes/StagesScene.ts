@@ -5,8 +5,8 @@ import { STAGES } from '@/config/stages';
 import { t } from '@/i18n';
 import { isStageUnlocked, stageRun, totalStars } from '@/systems/run';
 import { loadSave } from '@/systems/save';
-import { FONT, UI } from '@/ui/theme';
-import { button, footer, row, text } from '@/ui/widgets';
+import { FONT, UI } from '@kit/ui/theme';
+import { button, footer, row, text } from '@kit/ui/widgets';
 
 /** Stage select. Stage mode and Infinity share one engine and one save file. */
 export class StagesScene extends Phaser.Scene {
