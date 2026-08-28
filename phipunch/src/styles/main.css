@@ -1,0 +1,386 @@
+/*
+ * The UI is HTML on top of the canvas rather than drawn into it.
+ *
+ * Text in WebGL means a font atlas and a draw call per label, in a game whose
+ * whole budget is fifty; the HUD here costs none. It also means the numbers
+ * stay crisp at any device pixel ratio and can be read by a screen reader.
+ */
+:root {
+  --gold: #ffd23f;
+  --red: #ff4d6d;
+  --ink: #0b0b16;
+  --paper: #f7f3e8;
+  --shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 0, 0, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: 'Trebuchet MS', 'Noto Sans Thai', system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Keep the HUD clear of a notch and a home bar. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+}
+
+.hud__top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-shadow: var(--shadow);
+}
+
+.hud__score {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.hud__stage {
+  font-size: 12px;
+  opacity: 0.85;
+  margin-top: 3px;
+}
+
+.hud__hearts {
+  font-size: 22px;
+  color: var(--red);
+  letter-spacing: 2px;
+}
+
+.hud__right {
+  text-align: right;
+}
+
+.hud__weapon {
+  font-size: 12px;
+  color: var(--gold);
+  margin-top: 3px;
+  min-height: 15px;
+}
+
+/* The combo is the loudest thing on screen on purpose: it is what the whole
+   scoring, music and finisher system hangs off, and it has to be readable
+   without looking away from the fight. */
+.hud__combo {
+  position: absolute;
+  top: 74px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 800;
+  color: var(--gold);
+  text-shadow: var(--shadow);
+  transition: opacity 0.15s;
+  opacity: 0;
+}
+
+.hud__combo--on {
+  opacity: 1;
+}
+
+.hud__mult {
+  font-size: 0.62em;
+  opacity: 0.9;
+}
+
+/* Two gauges at the bottom, side by side: the special on the left, the mount
+   on the right. Both fill; only the special is spent by the player. */
+.hud__gauges {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 26px;
+  display: flex;
+  gap: 10px;
+}
+
+.gauge {
+  flex: 1;
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.gauge__fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 6px;
+  transition: width 0.08s linear;
+}
+
+.gauge--ult .gauge__fill {
+  background: linear-gradient(90deg, #ff9f1c, #ffd23f);
+}
+
+.gauge--mount .gauge__fill {
+  background: linear-gradient(90deg, #38bdf8, #a7f3d0);
+}
+
+.gauge__label {
+  position: absolute;
+  inset: 0;
+  font-size: 9px;
+  line-height: 10px;
+  text-align: center;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 2px #000;
+}
+
+.gauge--ready {
+  animation: pulse 0.7s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.7);
+  }
+}
+
+/* Floating text: hit counts, "missed!", the things that need to be seen once
+   and then get out of the way. */
+.float {
+  position: absolute;
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: var(--shadow);
+  pointer-events: none;
+  animation: rise 0.75s ease-out forwards;
+}
+
+@keyframes rise {
+  0% {
+    transform: translate(-50%, 0) scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -8px) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -46px) scale(1);
+    opacity: 0;
+  }
+}
+
+/* The lane hint arrows. They fade out once the player has clearly understood
+   which half of the screen does what. */
+.hud__arrows {
+  position: absolute;
+  bottom: 52px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 26px;
+  font-size: 34px;
+  opacity: 0.22;
+  transition: opacity 0.6s;
+}
+
+.hud__duel {
+  position: absolute;
+  top: 130px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 30px;
+  letter-spacing: 6px;
+  text-shadow: var(--shadow);
+}
+
+.hud__duel span {
+  opacity: 0.35;
+}
+
+.hud__duel span.on {
+  opacity: 1;
+  color: var(--gold);
+}
+
+/* Full-screen panels: title, character select, results. */
+.panel {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 8, 20, 0.86);
+  backdrop-filter: blur(3px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: auto;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.panel__title {
+  font-size: 46px;
+  font-weight: 800;
+  color: var(--gold);
+  text-shadow: var(--shadow);
+  margin: 0;
+  line-height: 1;
+}
+
+.panel__sub {
+  font-size: 14px;
+  opacity: 0.8;
+  margin: 0;
+  text-align: center;
+}
+
+.panel__hint {
+  font-size: 13px;
+  opacity: 0.7;
+  text-align: center;
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+.btn {
+  pointer-events: auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 30px;
+  font-size: 17px;
+  font-weight: 800;
+  font-family: inherit;
+  color: #2a1a05;
+  background: linear-gradient(180deg, #ffd76a, #f0a000);
+  box-shadow: 0 4px 0 #7a5200, 0 8px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #7a5200;
+}
+
+.btn--ghost {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--paper);
+  box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 13px;
+  padding: 8px 16px;
+}
+
+/* The picker: a scrolling row of cards for characters, another for mounts.
+   Each card carries the one line that says how it changes the game, because a
+   mount whose rule you cannot read is just a different-coloured animal. */
+.pick {
+  width: 100%;
+  max-width: 460px;
+}
+
+.pick__label {
+  font-size: 12px;
+  letter-spacing: 2px;
+  opacity: 0.7;
+  margin: 0 0 6px 2px;
+}
+
+.pick__row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.card {
+  pointer-events: auto;
+  flex: 0 0 116px;
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid transparent;
+  cursor: pointer;
+  text-align: center;
+}
+
+.card--on {
+  border-color: var(--gold);
+  background: rgba(255, 210, 63, 0.14);
+}
+
+.card--locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.card__swatch {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+
+.card__name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card__rule {
+  font-size: 10px;
+  opacity: 0.78;
+  line-height: 1.35;
+  margin-top: 3px;
+  min-height: 26px;
+}
+
+.debug {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  font: 11px/1.45 ui-monospace, monospace;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 6px 8px;
+  border-radius: 6px;
+  white-space: pre;
+}
+
+.hidden {
+  display: none !important;
+}

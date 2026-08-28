@@ -26,7 +26,7 @@
 
 ## Unrelated: parked game projects
 
-Three folders in this repo have nothing to do with FinCalc Hub. They are parked
+Four folders in this repo have nothing to do with FinCalc Hub. They are parked
 here only because the owner could not create a second repo yet, and none of them
 affects any milestone on this page. Each is a separate npm project with its own
 CLAUDE.md and STATUS.md; read those, not this file, when working on them.
@@ -35,6 +35,7 @@ CLAUDE.md and STATUS.md; read those, not this file, when working on them.
 |---|---|---|
 | `sky-climber/` | "ปีนฟ้า / Sky Climber" — a Thai-language mobile game (Phaser 4 + three.js + Capacitor) | `sky-climber/README.md` |
 | `shardfall/` | "ขุดลง / Shardfall" — a second Thai-language mobile game (three.js + Capacitor) | `shardfall/CLAUDE.md` |
+| `phipunch/` | "ผีพันช์ / Phi Punch" — a third Thai-language mobile game (three.js + Capacitor) | `phipunch/CLAUDE.md` |
 | `arcade-kit/` | Shared meta-systems (save, login rewards, missions, season pass, leaderboard, ads, IAP) used by the games | `arcade-kit/README.md` |
 
 Moving a game out of this repo means taking `arcade-kit/` and that game's
@@ -43,3 +44,4 @@ workflow in `.github/workflows/` with it.
 - 2026-08-27 — `sky-climber/` parked here.
 - 2026-08-28 — `shardfall/` and `arcade-kit/` parked here; all three merged to
   `main` (PR #1) so that no single branch has to carry every game at once.
+- 2026-08-28 — `phipunch/` parked here.
