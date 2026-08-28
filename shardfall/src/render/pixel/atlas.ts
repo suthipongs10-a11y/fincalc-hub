@@ -72,10 +72,15 @@ export function coloursFor(key: string): SpriteColours {
     // palette from anywhere: orange suit, yellow helmet, dark boots.
     player: 0xffb74d,
     flame: 0xffdc50,
-    // Boss body parts. Plating is deliberately colder and duller than the
-    // joints between them — the place to shoot has to be visible at a glance.
-    'boss.plate': 0x6b6472,
-    'boss.joint': 0xff8a65,
+    // Boss body parts. Cold light plating, warm joints: the place to shoot has
+    // to be obvious at a glance, and hue does that better than brightness —
+    // the first plate was a mid grey that measured 1.2 against the limestone
+    // it is fought in, so the body vanished into the wall behind it. The
+    // plates are near-white rather than merely light because both parts have
+    // to clear that same pale wall, which leaves brightness as the only room
+    // left to separate armour from joint.
+    'boss.plate': 0xeceaf2,
+    'boss.joint': 0xff9d7a,
     gem: GEM_COLOR,
     heart: 0xff4d6d,
     gun: 0xff7043,

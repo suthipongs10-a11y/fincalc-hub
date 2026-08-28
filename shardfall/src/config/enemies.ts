@@ -57,48 +57,48 @@ export interface EnemyDef {
 const list: EnemyDef[] = [
   // --- 1. farmland: the tutorial. Nothing here has a trick. ---
   { key: 'worm', name: 'enemy.worm', role: 'stomp', hp: 1, speed: 0.8, w: 22, h: 16, colour: 0xe08fa8 },
-  { key: 'porcupine', name: 'enemy.porcupine', role: 'spike', hp: 2, speed: 0.9, w: 22, h: 20, colour: 0x8d6e63 },
+  { key: 'porcupine', name: 'enemy.porcupine', role: 'spike', hp: 2, speed: 0.9, w: 22, h: 20, colour: 0xe3cf9a },
   // Role 3 is "pressure from above" and GDD gives the farmland a grasshopper
   // for it. It does the job by jumping rather than flying, which is what the
   // `hops` flag means for this role — see `updateEnemy`.
   { key: 'grasshopper', name: 'enemy.grasshopper', role: 'flier', hp: 1, speed: 0.8, w: 18, h: 18, colour: 0x9ccc65, hops: true },
-  { key: 'centipede', name: 'enemy.centipede', role: 'wall', hp: 1, speed: 0.9, w: 14, h: 24, colour: 0xd4913c },
-  { key: 'fieldcrab', name: 'enemy.fieldcrab', role: 'tank', hp: 3, speed: 0.6, w: 28, h: 22, colour: 0xef6c4d },
+  { key: 'centipede', name: 'enemy.centipede', role: 'wall', hp: 1, speed: 0.9, w: 14, h: 24, colour: 0xf5b45c },
+  { key: 'fieldcrab', name: 'enemy.fieldcrab', role: 'tank', hp: 3, speed: 0.6, w: 28, h: 22, colour: 0xff8a5c },
 
   // --- 2. limestone ---
-  { key: 'cavemoth', name: 'enemy.cavemoth', role: 'stomp', hp: 1, speed: 0.9, w: 20, h: 18, colour: 0xc9b6e4 },
-  { key: 'spinebat', name: 'enemy.spinebat', role: 'spike', hp: 2, speed: 1.1, w: 20, h: 16, colour: 0x7e57c2 },
-  { key: 'batswarm', name: 'enemy.batswarm', role: 'flier', hp: 1, speed: 1.2, w: 20, h: 14, colour: 0x6d4c9c },
-  { key: 'gecko', name: 'enemy.gecko', role: 'wall', hp: 2, speed: 1.1, w: 16, h: 26, colour: 0x66bb6a },
-  { key: 'dripsnail', name: 'enemy.dripsnail', role: 'tank', hp: 3, speed: 0.5, w: 26, h: 24, colour: 0xa1887f, ambush: true },
+  { key: 'cavemoth', name: 'enemy.cavemoth', role: 'stomp', hp: 1, speed: 0.9, w: 20, h: 18, colour: 0xf0e2c0 },
+  { key: 'spinebat', name: 'enemy.spinebat', role: 'spike', hp: 2, speed: 1.1, w: 20, h: 16, colour: 0xd4b8ff },
+  { key: 'batswarm', name: 'enemy.batswarm', role: 'flier', hp: 1, speed: 1.2, w: 20, h: 14, colour: 0xbccdf5 },
+  { key: 'gecko', name: 'enemy.gecko', role: 'wall', hp: 2, speed: 1.1, w: 16, h: 26, colour: 0x7ee08a },
+  { key: 'dripsnail', name: 'enemy.dripsnail', role: 'tank', hp: 3, speed: 0.5, w: 26, h: 24, colour: 0xd9a86a, ambush: true },
 
   // --- 3. abandoned mine ---
-  { key: 'minerat', name: 'enemy.minerat', role: 'stomp', hp: 1, speed: 1.2, w: 20, h: 16, colour: 0x8d8d8d },
-  { key: 'spiketrap', name: 'enemy.spiketrap', role: 'spike', hp: 99, speed: 0, w: 24, h: 14, colour: 0xb0402f, stationary: true },
+  { key: 'minerat', name: 'enemy.minerat', role: 'stomp', hp: 1, speed: 1.2, w: 20, h: 16, colour: 0xc9c9c9 },
+  { key: 'spiketrap', name: 'enemy.spiketrap', role: 'spike', hp: 99, speed: 0, w: 24, h: 14, colour: 0xff8a52, stationary: true },
   { key: 'lanternghost', name: 'enemy.lanternghost', role: 'flier', hp: 1, speed: 0.9, w: 20, h: 20, colour: 0xffe082, ghost: true },
-  { key: 'ghostminer', name: 'enemy.ghostminer', role: 'wall', hp: 2, speed: 1, w: 18, h: 26, colour: 0x90a4ae, ghost: true },
-  { key: 'ghostcart', name: 'enemy.ghostcart', role: 'tank', hp: 3, speed: 2.2, w: 30, h: 20, colour: 0x795548 },
+  { key: 'ghostminer', name: 'enemy.ghostminer', role: 'wall', hp: 2, speed: 1, w: 18, h: 26, colour: 0xb8cbd6, ghost: true },
+  { key: 'ghostcart', name: 'enemy.ghostcart', role: 'tank', hp: 3, speed: 2.2, w: 30, h: 20, colour: 0xe0ac7a },
 
   // --- 4. ice ---
   { key: 'penguin', name: 'enemy.penguin', role: 'stomp', hp: 1, speed: 1.3, w: 20, h: 22, colour: 0xeceff1 },
-  { key: 'icescorpion', name: 'enemy.icescorpion', role: 'spike', hp: 2, speed: 1.1, w: 24, h: 16, colour: 0x4fc3f7 },
+  { key: 'icescorpion', name: 'enemy.icescorpion', role: 'spike', hp: 2, speed: 1.1, w: 24, h: 16, colour: 0x9fe8c8 },
   { key: 'snowowl', name: 'enemy.snowowl', role: 'flier', hp: 2, speed: 1, w: 22, h: 20, colour: 0xf5f5f5, enrage: true },
   { key: 'polarbear', name: 'enemy.polarbear', role: 'wall', hp: 3, speed: 0.8, w: 20, h: 28, colour: 0xffffff },
-  { key: 'icegiant', name: 'enemy.icegiant', role: 'tank', hp: 4, speed: 0.6, w: 32, h: 30, colour: 0x81d4fa, splits: 2 },
+  { key: 'icegiant', name: 'enemy.icegiant', role: 'tank', hp: 4, speed: 0.6, w: 32, h: 30, colour: 0xbfe9ff, splits: 2 },
 
   // --- 5. underwater ---
-  { key: 'flyingfish', name: 'enemy.flyingfish', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 16, colour: 0x4dd0e1, hops: true },
-  { key: 'seaurchin', name: 'enemy.seaurchin', role: 'spike', hp: 99, speed: 0, w: 22, h: 22, colour: 0x512da8, stationary: true },
-  { key: 'piranha', name: 'enemy.piranha', role: 'flier', hp: 1, speed: 1.5, w: 20, h: 14, colour: 0xff7043, chases: true },
-  { key: 'wallsquid', name: 'enemy.wallsquid', role: 'wall', hp: 2, speed: 1.2, w: 18, h: 24, colour: 0xba68c8 },
-  { key: 'giantturtle', name: 'enemy.giantturtle', role: 'tank', hp: 99, speed: 0.5, w: 32, h: 24, colour: 0x66bb6a, armored: true },
+  { key: 'flyingfish', name: 'enemy.flyingfish', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 16, colour: 0x6fe3f0, hops: true },
+  { key: 'seaurchin', name: 'enemy.seaurchin', role: 'spike', hp: 99, speed: 0, w: 22, h: 22, colour: 0xc7a6ff, stationary: true },
+  { key: 'piranha', name: 'enemy.piranha', role: 'flier', hp: 1, speed: 1.5, w: 20, h: 14, colour: 0xffa06b, chases: true },
+  { key: 'wallsquid', name: 'enemy.wallsquid', role: 'wall', hp: 2, speed: 1.2, w: 18, h: 24, colour: 0xdf8ae8 },
+  { key: 'giantturtle', name: 'enemy.giantturtle', role: 'tank', hp: 99, speed: 0.5, w: 32, h: 24, colour: 0x7fd07f, armored: true },
 
   // --- 6. lava ---
   { key: 'lavafrog', name: 'enemy.lavafrog', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 20, colour: 0xff8a65, hops: true },
-  { key: 'hotrock', name: 'enemy.hotrock', role: 'spike', hp: 3, speed: 0.8, w: 24, h: 22, colour: 0xd84315 },
+  { key: 'hotrock', name: 'enemy.hotrock', role: 'spike', hp: 3, speed: 0.8, w: 24, h: 22, colour: 0xff7a3c },
   { key: 'firespirit', name: 'enemy.firespirit', role: 'flier', hp: 1, speed: 1.3, w: 20, h: 22, colour: 0xffca28, ghost: true, chases: true },
-  { key: 'firesnake', name: 'enemy.firesnake', role: 'wall', hp: 2, speed: 1.4, w: 14, h: 30, colour: 0xff5722 },
-  { key: 'stonegolem', name: 'enemy.stonegolem', role: 'tank', hp: 5, speed: 0.5, w: 34, h: 32, colour: 0x6d4c41, crumbles: true, bounty: 4 },
+  { key: 'firesnake', name: 'enemy.firesnake', role: 'wall', hp: 2, speed: 1.4, w: 14, h: 30, colour: 0xffe2c0 },
+  { key: 'stonegolem', name: 'enemy.stonegolem', role: 'tank', hp: 5, speed: 0.5, w: 34, h: 32, colour: 0xd8b48c, crumbles: true, bounty: 4 },
 ];
 
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(

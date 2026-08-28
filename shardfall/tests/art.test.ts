@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
 import { buildAtlas, coloursFor, uvRect } from '@/render/pixel/atlas';
-import { ENEMY_KEYS } from '@/config/enemies';
+import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
 
 /**
@@ -77,9 +77,12 @@ describe('the sprites', () => {
     for (const key of ENEMY_KEYS) {
       expect(coloursFor(key).base, key).toBeGreaterThan(0);
     }
-    expect(coloursFor('worm').base).toBe(0xe08fa8);
-    expect(coloursFor('stonegolem').base).toBe(0x6d4c41);
-    expect(coloursFor(`boss.naga`).base).toBe(0x66d9a5);
+    // Sourced from the tables, not repeated here: a second copy of a colour is
+    // a second place to re-tune, and re-tuning is exactly what happens to
+    // these (every one of them moved once, for contrast).
+    expect(coloursFor('worm').base).toBe(ENEMIES.worm.colour);
+    expect(coloursFor('stonegolem').base).toBe(ENEMIES.stonegolem.colour);
+    expect(coloursFor('boss.naga').base).toBe(BOSSES.find((b) => b.key === 'naga')?.colour);
   });
 });
 
@@ -133,7 +136,8 @@ describe('the sheet', () => {
     };
     const base = px(find('o'));
     const light = px(find('O'));
-    expect(base).toEqual([0xe0, 0x8f, 0xa8]);
+    const c = ENEMIES.worm.colour;
+    expect(base).toEqual([(c >> 16) & 255, (c >> 8) & 255, c & 255]);
     for (let i = 0; i < 3; i++) expect(light[i]).toBeGreaterThan(base[i]);
   });
 

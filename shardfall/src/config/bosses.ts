@@ -53,7 +53,7 @@ export const BOSSES: BossDef[] = [
     hp: 4,
     segments: 5,
     reward: 60,
-    colour: 0xd4913c,
+    colour: 0xf5b45c,
   },
   {
     // Immune to bullets. It drops dynamite and it dives, and the only way in
@@ -64,7 +64,10 @@ export const BOSSES: BossDef[] = [
     // Only open while it dives, so its health is counted in dives, not shots.
     hp: 3,
     reward: 80,
-    colour: 0x90a4ae,
+    // Pale rather than grey: it is fought in the ice biome, and the first
+    // grey was a measured 1.68 against the ice — a ghost that blends into the
+    // wall is a fight you cannot see.
+    colour: 0xd7e3ec,
     bulletProof: true,
   },
   {
