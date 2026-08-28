@@ -149,15 +149,33 @@ describe('falling: a timer you answer or lose a heart', () => {
 });
 
 describe('veil: the lane lies to you', () => {
-  it('smoke hides what is behind it, and hidden ghosts cannot be hit', () => {
+  it('smoke hides the approach but never the arrival', () => {
+    /*
+     * A hidden ghost is not a legal target, so a veil that reached into the
+     * strike box would be asking the player to answer something the game
+     * refuses to show them. It hides what is walking in — you cannot count
+     * what is coming — and lets go the moment a ghost is close enough to hit.
+     */
     const a = arena(3);
-    a.spawnObstacle('incense', 1, 30);
-    const e = a.spawnEnemy('sheet', 1, 60);
+    a.spawnObstacle('incense', 1, 120);
+    const far = a.spawnEnemy('sheet', 1, 150);
+    const near = a.spawnEnemy('sheet', 1, 40);
+    a.update(1 / 120);
+    expect(far.hidden, 'the approach is hidden').toBe(true);
+    expect(near.hidden, 'the arrival is not').toBe(false);
+    a.strike(1);
+    expect(near.dead, 'and the one in the box can be answered').toBe(true);
+  });
+
+  it('a hidden ghost cannot be hit, and swinging at it is a whiff', () => {
+    const a = arena(3);
+    a.spawnObstacle('incense', 1, 120);
+    const e = a.spawnEnemy('sheet', 1, 150);
     a.update(1 / 120);
     expect(e.hidden).toBe(true);
     a.strike(1);
-    expect(e.dead, 'you cannot hit what you cannot see').toBe(false);
-    expect(a.stun, 'and swinging at it is a whiff').toBeGreaterThan(0);
+    expect(e.dead).toBe(false);
+    expect(a.stun).toBeGreaterThan(0);
   });
 
   it('a mirror puts a ghost there that is not', () => {

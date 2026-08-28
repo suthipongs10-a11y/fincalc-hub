@@ -153,20 +153,40 @@ describe('roles', () => {
     expect(e.side).toBe(-1);
   });
 
-  it('a shield cannot be hit bare-handed', () => {
+  it('a bare strike chips a shield instead of hurting what is behind it', () => {
+    /*
+     * The shield used to be an absolute — no weapon, no kill. Measured, that
+     * was not a puzzle: a shield arriving while you happen to hold no weapon
+     * is a heart taken with no move available, and it cost 27 of the 27 hearts
+     * lost on the stage that introduces them. Chipping keeps the lesson that a
+     * shield is expensive and removes the dead end.
+     */
     const a = arena();
     const e = a.spawnEnemy('shieldghost', 1, 30);
+    const plates = e.shield;
+    expect(plates).toBeGreaterThan(0);
+
     a.strike(1);
-    expect(e.hp).toBe(2);
-    expect(a.stun).toBeGreaterThan(0);
+    expect(e.shield, 'the plate takes it').toBe(plates - 1);
+    expect(e.hp, 'the ghost does not').toBe(e.kind.hp);
+    expect(a.stun, 'and it still counts as a landed strike').toBeLessThanOrEqual(0);
+    expect(a.combo).toBe(1);
+
+    // Knock the plates off, then it is an ordinary ghost.
+    for (let i = 0; i < plates; i++) {
+      e.x = 30;
+      a.strike(1);
+    }
+    expect(e.shield).toBe(0);
+    expect(e.dead).toBe(true);
   });
 
-  it('a weapon gets through a shield', () => {
+  it('a weapon goes straight through a shield', () => {
     const a = arena();
     a.weapon = { kind: 'blade', uses: 3 };
     const e = a.spawnEnemy('shieldghost', 1, 30);
     a.strike(1);
-    expect(e.dead).toBe(true);
+    expect(e.dead, 'the proper answer still bypasses the plate outright').toBe(true);
   });
 
   it('an armed ghost leaves its weapon behind', () => {

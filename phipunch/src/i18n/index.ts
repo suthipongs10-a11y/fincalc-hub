@@ -21,7 +21,9 @@ export function initLang(): Lang {
     saved = null;
   }
   if (saved === 'th' || saved === 'en') current = saved;
-  else if (typeof navigator !== 'undefined' && !navigator.language?.startsWith('th')) current = 'en';
+  // No sniffing the browser locale. CLAUDE.md §1 makes Thai the default
+  // outright, and guessing from `navigator.language` meant the game opened in
+  // English on the owner's own machine and on every artifact build.
   return current;
 }
 
