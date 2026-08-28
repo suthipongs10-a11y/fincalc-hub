@@ -114,7 +114,7 @@ export const T = {
   STOMP_BOUNCE: 420, INV_TIME: 1.5,
   HEARTS_START: 3, HEARTS_MAX: 6, BONUS_HEART_STACK: 4,
   COMBO: { gems: 8, ammo: 15, heart: 25 },
-  WATER: { base: 28, perM: 0.4, maxBonus: 80, rubberGap: 0.85, rubberK: 0.4 },
+  WATER: { base: 26, perM: 0.32, maxBonus: 70, rubberGap: 1.05, rubberK: 0.25 },
   ZONE_M: 120,
   GEN: { rowsPerLayer: 4, bigClusterEvery: [6, 10], veinLen: [2, 5], qEvery: 2, hiddenEvery: 6, tntEvery: 3 },
   JUICE: { hitStopMs: { soft: 0, hard: 40, crystal: 60, boss: 120 }, shake: [0, 0.15, 0.35], slowMoS: 0.25, debrisMin: 6, debrisLife: 0.6 },

@@ -74,9 +74,27 @@ describe('the port matches prototype v3', () => {
     expect(T.STOMP_BOUNCE).toBe(P.STOMP_BOUNCE);
   });
 
-  it('uses the same depth scale and water base', () => {
+  it('uses the same depth scale', () => {
     expect(T.PX_PER_M).toBe(P.PX_PER_M);
-    expect(T.WATER.base).toBe(P.WATER_BASE);
+  });
+
+  /*
+   * The water is the one place the port deliberately leaves the prototype, and
+   * it is here rather than deleted so the gap stays a decision instead of
+   * becoming drift. The owner played the built game and asked for it: "น้ำไม่
+   * ต้องเร่งให้ลงมาไวขนาดนี้ก็ได้ครับ". Every number below is slower than v3
+   * and the shape of the rule is untouched — a floor that grows with depth,
+   * plus a rubber band on a player who is far ahead.
+   */
+  it('runs the water slower than the prototype, on purpose', () => {
+    expect(T.WATER.base).toBeLessThan(P.WATER_BASE);
+    expect(T.WATER.perM).toBeLessThan(0.4);
+    expect(T.WATER.maxBonus).toBeLessThan(80);
+    // More slack before the chase starts, and a gentler pull once it does.
+    expect(T.WATER.rubberGap).toBeGreaterThan(0.85);
+    expect(T.WATER.rubberK).toBeLessThan(0.4);
+    // Still a threat, though: the floor is most of what v3 had.
+    expect(T.WATER.base).toBeGreaterThan(P.WATER_BASE * 0.8);
   });
 
   it('carries the numbers the prototype writes inline', () => {
@@ -84,13 +102,12 @@ describe('the port matches prototype v3', () => {
     // expressions they appear in rather than against a constant.
     expect(SRC).toContain('P.inv=1.5');
     expect(T.INV_TIME).toBe(1.5);
+    // The water expressions are still matched, because the prototype is still
+    // where the RULE comes from — only the four constants in it were slowed,
+    // and the test above is what holds that.
     expect(SRC).toContain('Math.min(80, maxD*.4)');
-    expect(T.WATER.maxBonus).toBe(80);
-    expect(T.WATER.perM).toBe(0.4);
     expect(SRC).toContain('gap > H*.85');
-    expect(T.WATER.rubberGap).toBe(0.85);
     expect(SRC).toContain('(gap-H*.85)*.4');
-    expect(T.WATER.rubberK).toBe(0.4);
     expect(SRC).toContain('r % 4');
     expect(T.GEN.rowsPerLayer).toBe(4);
   });

@@ -60,7 +60,7 @@ export const T = {
    * than `rubberGap` screens ahead it closes the gap at `rubberK` of the
    * surplus, so running away is possible but never permanent.
    */
-  WATER: { base: 28, perM: 0.4, maxBonus: 80, rubberGap: 0.85, rubberK: 0.4 },
+  WATER: { base: 26, perM: 0.32, maxBonus: 70, rubberGap: 1.05, rubberK: 0.25 },
 
   /** Metres per zone, between rest rooms. */
   ZONE_M: 120,

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
 import { SpriteBatch } from './pixel/SpriteBatch';
+import { shade } from '@/config/colour';
 
 /**
  * Everything that moves: the player, the enemies, loose items, shots.
@@ -29,6 +30,15 @@ const MAX_CHUNKS = 24;
 
 /** How much bigger the player is drawn than the box it collides with. */
 const PLAYER_SCALE = 1.25;
+
+/** The rim light around the player: a miner's lamp colour, and how far it reaches. */
+const RIM = 0xffd76a;
+const RIM_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [-2, 0],
+  [2, 0],
+  [0, -2],
+  [0, 2],
+];
 
 /** Enraged enemies are repainted, because they are a different threat now. */
 const ANGRY = 0xff2d55;
@@ -115,12 +125,30 @@ export class ActorRenderer {
     const size = Math.max(p.w, p.h) * PLAYER_SCALE;
     const cx = p.x + p.w / 2;
     const feet = p.y + p.h;
-    this.sprites.add('player', cx, feet - (size * squash) / 2, size, {
-      ...blink,
-      flip: p.face < 0,
-      sx: 1 / squash,
-      sy: squash,
-    });
+    const cy = feet - (size * squash) / 2;
+    const shape = { flip: p.face < 0, sx: 1 / squash, sy: squash };
+
+    /*
+     * A lamp-lit rim, so the one thing you steer is never one of the crowd.
+     *
+     * Four copies of the sprite, offset a couple of pixels each way and filled
+     * with flat light, drawn under the real one. That is the pixel-art way to
+     * outline a shape — dilate the silhouette — and it beats scaling a copy up,
+     * which thickens the rim at the extremities and leaves none in the notches
+     * between an arm and a body. It breathes, slowly, so it reads as a lamp
+     * rather than as a sticker.
+     */
+    const pulse = 0.5 + Math.sin(run.time * 3.4) * 0.5;
+    const rim = shade(RIM, pulse * 0.35);
+    for (const [dx, dy] of RIM_OFFSETS) {
+      this.sprites.add('player', cx + dx, cy + dy, size, {
+        ...shape,
+        tint: rim,
+        mix: 1,
+      });
+    }
+
+    this.sprites.add('player', cx, cy, size, { ...shape, ...blink });
 
     if (p.shooting) {
       const flicker = 0.8 + Math.sin(run.time * 60) * 0.2;

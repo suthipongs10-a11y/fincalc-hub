@@ -98,6 +98,21 @@ export class SpriteBatch {
       fragmentShader: FRAG,
       depthTest: true,
       depthWrite: false,
+      /*
+       * Both sides, and this line is load-bearing.
+       *
+       * A sprite is mirrored by giving its instance a negative x scale, which
+       * reverses the winding of its two triangles — and a front-side material
+       * culls exactly that. So every sprite facing LEFT was drawn and then
+       * thrown away by the GPU: the player vanished the moment they turned
+       * round, and so did half the enemies. That is the whole of the owner's
+       * "อยู่ดีๆตัวหาย", and it survived two rounds of looking for it because
+       * every screenshot happened to catch things facing right.
+       *
+       * A quad has no inside, so drawing both faces costs nothing: the same
+       * fragments are shaded either way.
+       */
+      side: THREE.DoubleSide,
     });
 
     const geo = new THREE.PlaneGeometry(1, 1);
