@@ -1,0 +1,96 @@
+# CI for the Sky Climber game (sky-climber/).
+#
+# A second file rather than a second job in an existing one, for the same
+# reason the shardfall workflow is its own file: each game in this repo is a
+# separate project that is meant to be liftable into its own repository in one
+# move, and a shared workflow would have to be untangled first.
+#
+# It watches `arcade-kit/**` too, and here that is not precautionary — this game
+# imports the kit through the `@kit/*` alias, so a change in the kit really can
+# break it.
+name: sky-climber ci
+
+on:
+  push:
+    paths:
+      - 'sky-climber/**'
+      - 'arcade-kit/**'
+      - '.github/workflows/sky-climber-ci.yml'
+  pull_request:
+    paths:
+      - 'sky-climber/**'
+      - 'arcade-kit/**'
+      - '.github/workflows/sky-climber-ci.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: sky-climber
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: sky-climber/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # 200 headless runs. The gate is that no generated platform is unreachable
+      # by a legal jump — a bug that ends a run the player had every right to
+      # survive, and that no screenshot would ever show.
+      - name: Bot play (reachability gate)
+        run: npm run bot
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Unlike shardfall's, this game's smoke script does not start its own
+      # server — it expects one already up on 5199, which is how it is
+      # documented and run locally. Backgrounded here, and waited for, so the
+      # gates below fail on the game rather than on a race with vite.
+      - name: Start dev server
+        run: |
+          npm run dev -- --port 5199 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5199/ > /dev/null && exit 0
+            sleep 1
+          done
+          echo "dev server never came up on 5199"; cat /tmp/vite.log; exit 1
+
+      # Boots the game in a real browser and plays it: Title → play → die →
+      # summary. Catches the class of bug unit tests cannot see — a
+      # mis-registered scene, a dead hit area, a renderer throwing on frame one.
+      # Both renderers, because either can be the one that breaks.
+      - name: Smoke (3D renderer)
+        run: npm run smoke
+
+      - name: Smoke (2.5D renderer)
+        run: npm run smoke:2d
+
+      # The play plane must project 1:1, and everything gameplay must sit on it.
+      - name: Projection guard
+        run: npm run check:3d
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sky-climber-smoke-screenshots
+          path: sky-climber/.smoke/
+          if-no-files-found: ignore
+          retention-days: 7
