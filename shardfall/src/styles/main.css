@@ -1,0 +1,233 @@
+/*
+ * The whole UI is HTML on top of the canvas — CLAUDE.md section 4 keeps UI out
+ * of three.js entirely. Text stays crisp and selectable-by-a-screen-reader,
+ * and none of it costs a draw call against the section 3 budget.
+ *
+ * Everything is sized in the logical 360x640 space. #frame carries a single
+ * transform: scale(), so no stylesheet ever needs a media query for phone
+ * size, and UI cannot drift away from what the renderer draws.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #08060c;
+  --ink: #f2ecff;
+  --ink-dim: #a498c4;
+  --shard: #7c5cff;
+  --shard-lit: #b39bff;
+  --warn: #ff5c7c;
+  --ok: #5cffb0;
+
+  --font: system-ui, -apple-system, "Noto Sans Thai", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* The logical stage. --s is written by main.ts on every resize. */
+#frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 360px;
+  height: 640px;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  transform-origin: center center;
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* The overlay covers the stage but lets touches through to the canvas; each
+   interactive control opts back in. Once gameplay exists in M1 this is what
+   stops the HUD from eating a jump input. */
+#ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui button {
+  pointer-events: auto;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- title --- */
+
+.title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(120% 80% at 50% 12%, #1b1030 0%, rgba(8, 6, 12, 0.92) 62%);
+  transition: opacity 0.25s ease;
+}
+
+.title[hidden] {
+  display: none;
+}
+
+.title.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title__mark {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 10px;
+}
+
+.title__name {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  color: var(--ink);
+  text-shadow: 0 0 24px rgba(124, 92, 255, 0.55);
+}
+
+.title__tagline {
+  margin: 0 0 22px;
+  font-size: 15px;
+  color: var(--ink-dim);
+}
+
+.title__play {
+  min-width: 190px;
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #140b28;
+  background: linear-gradient(180deg, var(--shard-lit), var(--shard));
+  box-shadow: 0 8px 22px rgba(124, 92, 255, 0.4);
+}
+
+.title__play:active {
+  transform: translateY(2px);
+  box-shadow: 0 4px 12px rgba(124, 92, 255, 0.4);
+}
+
+.title__howto {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+  max-width: 300px;
+}
+
+.title__langs {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.title__langs-label {
+  font-size: 11px;
+  color: var(--ink-dim);
+  margin-right: 2px;
+}
+
+.lang {
+  min-width: 40px;
+  padding: 6px 10px;
+  border: 1px solid rgba(179, 155, 255, 0.35);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lang[aria-pressed='true'] {
+  border-color: var(--shard-lit);
+  background: rgba(124, 92, 255, 0.22);
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- debug --- */
+
+.debug {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  /* Above every screen. A meter you cannot read while the title, the pause menu
+     or the shop is up is a meter that stops getting read. */
+  z-index: 10;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(8, 6, 12, 0.72);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.debug__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.debug__row.is-over {
+  color: var(--warn);
+}
+
+.debug__verdict {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--ok);
+}
+
+.debug__verdict.is-over {
+  color: var(--warn);
+}

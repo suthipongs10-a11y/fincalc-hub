@@ -1,0 +1,193 @@
+/**
+ * The M0 gate, automated.
+ *
+ * CLAUDE.md's gate for M0 is "`npm run dev` brings up a Title you can switch
+ * between two languages, `npm test` passes". The unit tests cover the tables;
+ * this covers the half of the gate a table cannot: that the page actually
+ * boots, that three.js gets a live WebGL context, that every visible string
+ * really does come from the language file, and that the `?debug=1` overlay
+ * reports numbers inside the section 3 budget.
+ *
+ * It starts and stops its own dev server, so it is one command locally and in
+ * CI: `npm run smoke`.
+ */
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const PORT = Number(process.env.SMOKE_PORT ?? 5177);
+const BASE = `http://localhost:${PORT}/`;
+const SHOTS = process.env.SHOTS_DIR ?? './.smoke';
+const BUDGET = { drawCalls: 60, tris: 50000 };
+
+const th = JSON.parse(readFileSync(new URL('../src/i18n/th.json', import.meta.url), 'utf8'));
+const en = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url), 'utf8'));
+
+const errors = [];
+const fail = (msg) => errors.push(msg);
+const eq = (got, want, what) => {
+  if (got !== want) fail(`${what}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+};
+
+mkdirSync(SHOTS, { recursive: true });
+
+// --- dev server -------------------------------------------------------------
+
+// The local binary, not `npx`: npx wraps vite in a second process, and killing
+// the wrapper leaves the server holding the port — the next run then silently
+// tests against a stale server instead of the one it started.
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = spawn(`${root}node_modules/.bin/vite`, ['--port', String(PORT), '--strictPort'], {
+  cwd: root,
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let serverLog = '';
+server.stdout.on('data', (d) => (serverLog += d));
+server.stderr.on('data', (d) => (serverLog += d));
+
+const waitForServer = async () => {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const res = await fetch(BASE);
+      if (res.ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`dev server never came up on ${PORT}\n${serverLog}`);
+};
+
+const stop = () => server.kill('SIGTERM');
+// Belt and braces: a thrown error above must not leave a server running.
+process.on('exit', stop);
+
+try {
+  await waitForServer();
+
+  // Prefer a Chromium already on the machine over the one Playwright expects to
+  // have downloaded: CI installs its own, but a sandbox usually ships one at a
+  // fixed path and no network to fetch another.
+  const preinstalled = `${process.env.PLAYWRIGHT_BROWSERS_PATH ?? ''}/chromium`;
+  const exe =
+    process.env.CHROMIUM_PATH ??
+    (process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(preinstalled) ? preinstalled : null);
+  const browser = await chromium.launch({
+    ...(exe ? { executablePath: exe } : {}),
+    // Running as root in a container, and software GL: without these the
+    // renderer either refuses to start or comes up with no WebGL at all.
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 780 },
+    deviceScaleFactor: 2,
+  });
+  page.on('console', (m) => m.type() === 'error' && fail(`console: ${m.text()}`));
+  page.on('pageerror', (e) => fail(`pageerror: ${e.message}`));
+
+  // --- boots, with a live WebGL context -------------------------------------
+
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForSelector('canvas#stage', { timeout: 15000 });
+  await page.waitForTimeout(800);
+
+  const gl = await page.evaluate(() => {
+    const c = document.getElementById('stage');
+    const ctx = c.getContext('webgl2') ?? c.getContext('webgl');
+    return { w: c.width, h: c.height, live: !!ctx && !ctx.isContextLost() };
+  });
+  if (!gl.live) fail('no live WebGL context on #stage');
+  if (gl.w < 100 || gl.h < 100) fail(`canvas buffer too small: ${gl.w}x${gl.h}`);
+
+  // --- the Title, in Thai by default ----------------------------------------
+
+  const name = () => page.locator('h1.title__name').textContent();
+  const tagline = () => page.locator('.title__tagline').textContent();
+  const pressed = () =>
+    page.locator('.lang[aria-pressed="true"]').first().getAttribute('data-lang');
+
+  eq(await name(), th['game.title'], 'title on boot');
+  eq(await tagline(), th['game.subtitle'], 'tagline on boot');
+  eq(await pressed(), 'th', 'language button on boot');
+  eq(
+    await page.locator('.title__howto li').first().textContent(),
+    th['title.howto.move'],
+    'how-to line on boot'
+  );
+  await page.screenshot({ path: `${SHOTS}/1-title-th.png` });
+
+  // --- switching languages ---------------------------------------------------
+
+  await page.locator('.lang[data-lang="en"]').click();
+  eq(await name(), en['game.title'], 'title after switching to en');
+  eq(await tagline(), en['game.subtitle'], 'tagline after switching to en');
+  eq(await pressed(), 'en', 'language button after switching to en');
+  eq(
+    await page.locator('.title__howto li').first().textContent(),
+    en['title.howto.move'],
+    'how-to line after switching to en'
+  );
+  eq(await page.evaluate(() => document.documentElement.lang), 'en', 'html lang attribute');
+  await page.screenshot({ path: `${SHOTS}/2-title-en.png` });
+
+  // The choice has to survive a reload or it is a toggle, not a setting.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('h1.title__name');
+  eq(await name(), en['game.title'], 'title after reload');
+
+  await page.locator('.lang[data-lang="th"]').click();
+  eq(await name(), th['game.title'], 'title after switching back to th');
+
+  // --- play hands over to the scene -----------------------------------------
+
+  await page.locator('.title__play').click();
+  // `attached`, not the default `visible` — the thing being asserted is that
+  // the title is now hidden.
+  await page.waitForSelector('.title[hidden]', { state: 'attached', timeout: 3000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/3-scene.png` });
+
+  // --- ?debug=1 reports inside the section 3 budget --------------------------
+
+  await page.goto(`${BASE}?debug=1`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.debug', { timeout: 5000 });
+  await page.waitForTimeout(1500);
+
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('.debug__row')].map((r) => [
+      r.children[0].textContent,
+      r.children[1].textContent,
+    ])
+  );
+  const read = (label) => rows.find(([l]) => l === label)?.[1];
+  const fps = Number(read(th['debug.fps']));
+  const calls = Number(read(th['debug.drawCalls']));
+  const tris = Number(read(th['debug.triangles']));
+  const pool = read(th['debug.pool']);
+
+  if (!(fps > 0)) fail(`debug overlay reported no fps (rows: ${JSON.stringify(rows)})`);
+  if (!(calls > 0)) fail('debug overlay reported no draw calls — is anything being drawn?');
+  if (calls > BUDGET.drawCalls) fail(`draw calls ${calls} over budget ${BUDGET.drawCalls}`);
+  if (tris > BUDGET.tris) fail(`triangles ${tris} over budget ${BUDGET.tris}`);
+  await page.screenshot({ path: `${SHOTS}/4-debug.png` });
+
+  console.log(
+    `measured: fps ${Math.round(fps)} · draw calls ${calls}/${BUDGET.drawCalls} · ` +
+      `triangles ${tris}/${BUDGET.tris} · pool ${pool}` +
+      `\n(headless chromium/swiftshader — fps here is not a device figure)`
+  );
+
+  await browser.close();
+} catch (e) {
+  fail(String(e && e.stack ? e.stack : e));
+} finally {
+  stop();
+}
+
+if (errors.length) {
+  console.error(`\nsmoke FAILED (${errors.length}):`);
+  for (const e of errors) console.error('  - ' + e);
+  process.exit(1);
+}
+console.log('\nsmoke OK — M0 gate: Title boots, both languages switch, debug within budget');

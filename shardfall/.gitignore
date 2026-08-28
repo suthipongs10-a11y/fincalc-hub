@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-ssr/
+.smoke/
+android/
+ios/
+*.local
+.DS_Store

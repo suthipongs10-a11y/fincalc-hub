@@ -1,0 +1,20 @@
+{
+  "game.title": "Shardfall",
+  "game.subtitle": "Fall as deep as you dare",
+  "title.play": "Play",
+  "title.language": "Language",
+  "title.howto.move": "Tap on the ground to jump · hold in the air to fire downward",
+  "title.howto.fall": "Let go to drop fast · tap the left or right edge to steer (centre holds still)",
+  "title.howto.ammo": "Ammo refills when you land or stomp an enemy",
+  "title.howto.combo": "Stomp again before you land to build a combo",
+  "title.howto.water": "Spiked enemies must be shot · the water chases from above",
+  "hud.depth": "m",
+  "hud.best": "Best",
+  "debug.title": "Debug",
+  "debug.fps": "FPS",
+  "debug.drawCalls": "draw calls",
+  "debug.triangles": "triangles",
+  "debug.pool": "pool",
+  "debug.budgetOk": "within budget",
+  "debug.budgetOver": "over budget"
+}

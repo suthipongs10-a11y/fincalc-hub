@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ขุดลง v3</title>
+<style>
+  html, body { margin:0; height:100%; background:#08060c; overflow:hidden; overscroll-behavior:none; }
+  body { display:grid; place-items:center; }
+  canvas { touch-action:none; image-rendering:pixelated; display:block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+'use strict';
+const W = 360, H = 640, T = 24, COLS = 15;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let scale = 1;
+function resize(){
+  scale = Math.min(innerWidth / W, innerHeight / H);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W*scale*dpr); cv.height = Math.round(H*scale*dpr);
+  cv.style.width = Math.round(W*scale)+'px'; cv.style.height = Math.round(H*scale)+'px';
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0); ctx.imageSmoothingEnabled = false;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- tuning ----------
+const G = 1700, FALL_MAX = 760;
+const HOVER_VY = 70;          // ความเร็วตกตอนยิง
+const SHOOT_KICK = -170;      // เด้งขึ้นนิดตอนเริ่มยิง
+const MOVE_SPD = 190;
+const JUMP_VY = -430;
+// ---------- ปืน (ตัวอย่างสำหรับ cash shop) ----------
+const GUNS = {
+  pistol:  { name:'ปืนพก',    rate:9,  ammo:8,  spd:900,  n:1, spread:0,   dmg:1, pierce:0, col:'#fff59d', life:9 },
+  shotgun: { name:'ลูกซอง',   rate:3.5,ammo:5,  spd:760,  n:5, spread:110, dmg:1, pierce:0, col:'#ffab40', life:.28 },
+  smg:     { name:'กลเบา',    rate:18, ammo:18, spd:1000, n:1, spread:25,  dmg:1, pierce:0, col:'#80d8ff', life:9 },
+  laser:   { name:'เลเซอร์',  rate:1.6,ammo:3,  spd:2400, n:1, spread:0,   dmg:3, pierce:5, col:'#ff4081', life:9 },
+};
+const GUN_KEYS = Object.keys(GUNS);
+let gunKey = 'pistol';
+const gun = () => GUNS[gunKey];
+const STOMP_BOUNCE = 420;
+const WATER_BASE = 28;
+const PX_PER_M = 10;
+
+// ---------- audio ----------
+let AC=null; function beep(f,d,type='square',vol=.07){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const o=AC.createOscillator(),g=AC.createGain(); o.type=type;o.frequency.value=f; g.gain.setValueAtTime(vol,AC.currentTime); g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+d);}catch(e){} }
+const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+// ---------- biomes ----------
+const BIOMES = [
+  { name:'ชั้นดิน',  from:0,   bg0:'#3a2617', bg1:'#1d120a', dirt:'#8b5a2b', dirtDark:'#5e3b1a', stone:'#6b6b6b', enemy:'#4caf50' },
+  { name:'ถ้ำน้ำแข็ง', from:70, bg0:'#16324a', bg1:'#06111c', dirt:'#7fb3d5', dirtDark:'#4a7fa3', stone:'#9aa7b5', enemy:'#ff8a65' },
+  { name:'ใต้พิภพ',  from:160, bg0:'#3a0a0a', bg1:'#120202', dirt:'#7a2e2e', dirtDark:'#4a1616', stone:'#3d3d3d', enemy:'#b388ff' },
+];
+const biomeAt = m => { let b=BIOMES[0]; for (const x of BIOMES) if (m>=x.from) b=x; return b; };
+
+// ---------- state ----------
+let state='title', best=0, bestGems=0;
+let P, rows, maxRow, enemies, bullets, gems, particles, msgs, camY, waterY, maxD, shake, tPlay, gemCount, fireT;
+const input = { down:false, px:W/2, keyL:false, keyR:false, keyS:false };
+// tiles: 0 ว่าง 1 ดิน 2 หิน 3 ดินมีเพชร 4 กล่อง ?
+function tile(c,r){ if (c<=0||c>=COLS-1) return 2; const row=rows.get(r); return row?row[c]:0; }
+function setTile(c,r,v){ const row=rows.get(r); if(row) row[c]=v; }
+
+function genRow(r){
+  const meters = r*T/PX_PER_M, diff = clamp(meters/200, 0, 1);
+  const row = new Array(COLS).fill(0); row[0]=2; row[COLS-1]=2;
+  const phase = r % 4;                     // 4 แถวต่อ 1 ชั้น: พื้น + โล่ง 3
+  if (r < 3){ rows.set(r,row); return; }
+  if (r === 3){ for (let c=1;c<COLS-1;c++) row[c]=1; rows.set(r,row); return; }
+  if (phase === 3){
+    // แถวพื้น: ดินเต็ม เว้นช่อง 1–2 ช่อง
+    for (let c=1;c<COLS-1;c++) row[c] = Math.random() < 0.10+0.18*diff ? 2 : (Math.random()<0.10 ? 3 : 1);
+    const gaps = Math.random() < .5 ? 1 : 2;
+    for (let g=0; g<gaps; g++){ const gw = Math.random() < .5+diff*.3 ? 2 : 3; const gx = Math.floor(rnd(1, COLS-1-gw)); for (let c=gx;c<gx+gw;c++) row[c]=0; }
+    if (Math.random() < .12) { const c = Math.floor(rnd(1,COLS-1)); if (row[c]===1) row[c]=4; }
+    // ศัตรูบนพื้น
+    const eChance = clamp(.25 + diff*.5, 0, .8);
+    if (Math.random() < eChance){
+      const c = Math.floor(rnd(1, COLS-1));
+      if (row[c] !== 0){ const spiky = Math.random() < .2 + diff*.3; enemies.push({ kind: spiky?'spiky':'walker', x:c*T+2, y:r*T-T, w:20, h:20, vx:(Math.random()<.5?-1:1)*(50+60*diff), vy:0, hp: spiky?2:1, alive:true }); }
+    }
+  } else {
+    // แถวโล่ง: บางทีมีหิ้ง / ค้างคาว
+    if (Math.random() < .25){ const side = Math.random()<.5; const len = Math.floor(rnd(2,5)); for (let i=0;i<len;i++) row[side ? 1+i : COLS-2-i] = Math.random()<.15?2:1; }
+    if (phase === 1 && Math.random() < .15 + diff*.35) enemies.push({ kind:'bat', x:rnd(T*2, W-T*3), y:r*T+2, w:20, h:14, vx:(Math.random()<.5?-1:1)*(90+70*diff), vy:0, hp:1, alive:true, ph:rnd(0,6.28), by:r*T+2 });
+  }
+  rows.set(r,row);
+}
+function genTo(r){ while (maxRow < r){ maxRow++; genRow(maxRow); } }
+
+function reset(){
+  P = { x:W/2-10, y:T*3-24, w:20, h:24, vx:0, vy:0, ground:false, hearts:3, inv:0, ammo:gun().ammo, combo:0, shooting:false, face:1, wide:0, squash:1 };
+  rows = new Map(); maxRow = -1; enemies=[]; bullets=[]; gems=[]; particles=[]; msgs=[];
+  camY = 0; waterY = -H*0.6; maxD = 0; shake=0; tPlay=0; gemCount=0; fireT=0;
+  genTo(Math.ceil(H/T)+6);
+}
+
+// ---------- input ----------
+function ptr(e){ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/scale, (e.clientY-r.top)/scale]; }
+const GUN_BOX = { y: H*.66, w: 78, h: 54, gap: 6 };
+function gunBoxAt(x,y){ const total = GUN_KEYS.length*GUN_BOX.w + (GUN_KEYS.length-1)*GUN_BOX.gap; const x0=(W-total)/2; if (y<GUN_BOX.y||y>GUN_BOX.y+GUN_BOX.h) return null; const i=Math.floor((x-x0)/(GUN_BOX.w+GUN_BOX.gap)); return GUN_KEYS[i]||null; }
+function press(x,y){
+  if (state!=='play'){
+    if (state==='over'&&tPlay<.6) return;
+    const g = (x!==undefined) ? gunBoxAt(x,y) : null;
+    if (g){ gunKey=g; beep(500,.06); return; }
+    state='play'; reset(); beep(660,.08); return; }
+  input.down=true; if (x!==undefined) input.px=x;
+  if (P.ground){ P.vy = JUMP_VY; P.ground=false; P.squash=1.3; beep(330,.08); }
+  else startShoot(); }
+function startShoot(){ if (!P.ground && P.ammo>0 && !P.kicked && P.vy>SHOOT_KICK){ P.vy = SHOOT_KICK; P.kicked = true; } }
+cv.addEventListener('pointerdown', e=>{ e.preventDefault(); cv.setPointerCapture(e.pointerId); const [x,y]=ptr(e); press(x,y); });
+cv.addEventListener('pointermove', e=>{ if (input.down) input.px = ptr(e)[0]; });
+cv.addEventListener('pointerup', e=>{ e.preventDefault(); input.down=false; });
+cv.addEventListener('pointercancel', ()=>{ input.down=false; });
+addEventListener('keydown', e=>{ if(e.repeat) return; if(e.code==='ArrowLeft')input.keyL=true; if(e.code==='ArrowRight')input.keyR=true; if(e.code==='Space'||e.code==='ArrowDown'){ e.preventDefault(); input.keyS=true; press(); } if(e.key>='1'&&e.key<='4'&&state!=='play') gunKey=GUN_KEYS[+e.key-1]; });
+addEventListener('keyup', e=>{ if(e.code==='ArrowLeft')input.keyL=false; if(e.code==='ArrowRight')input.keyR=false; if(e.code==='Space'||e.code==='ArrowDown'){ input.keyS=false; input.down=false; } });
+
+// ---------- helpers ----------
+function burst(x,y,col,n,spd=200){ for(let i=0;i<n;i++) particles.push({ x,y,vx:rnd(-spd,spd),vy:rnd(-spd,-40),t:rnd(.3,.6),col }); }
+function msg(x,y,s){ msgs.push({x,y,t:.9,s}); }
+function breakTile(c,r){
+  const t = tile(c,r); if (t===0||t===2) return false;
+  const b = biomeAt(r*T/PX_PER_M);
+  setTile(c,r,0); burst(c*T+T/2, r*T+T/2, b.dirtDark, 6, 120);
+  if (t===3){ gems.push({ x:c*T+T/2, y:r*T+T/2, vy:-120, kind:'gem' }); }
+  if (t===4){ const k = Math.random()<.45?'heart':Math.random()<.5?'wide':'ammo'; gems.push({ x:c*T+T/2, y:r*T+T/2, vy:-200, kind:k }); beep(880,.1); }
+  beep(180,.05,'triangle',.05);
+  return true;
+}
+function hurt(kx){
+  if (P.inv>0) return;
+  P.hearts--; P.inv=1.5; P.vy=-300; P.vx=kx; P.combo=0; shake=.35;
+  beep(120,.25,'sawtooth',.12); msg(P.x,P.y-10,'โดน!');
+  if (P.hearts<=0) gameOver();
+}
+function gameOver(){ state='over'; tPlay=0; shake=.4; beep(90,.5,'sawtooth',.12); }
+function overlap(a,b){ return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y; }
+
+// ---------- update ----------
+function update(dt){
+  tPlay+=dt; if (state!=='play') return;
+
+  // horizontal intent
+  let mx = 0;
+  if (input.down){ const rel = input.px/W; mx = rel<.36?-1:rel>.64?1:0; }
+  if (input.keyL) mx=-1; if (input.keyR) mx=1;
+  if (mx) P.face = mx;
+  const targetVx = mx*MOVE_SPD;
+  P.vx += (targetVx-P.vx)*Math.min(1, dt*(P.ground?18:10));
+
+  // shooting (gunboots)
+  P.shooting = input.down && !P.ground && P.ammo>0;
+  if (P.shooting){
+    const g = gun();
+    P.vy += G*dt; if (P.vy > HOVER_VY) P.vy = HOVER_VY;
+    fireT -= dt;
+    if (fireT<=0){ fireT = 1/g.rate; P.ammo--;
+      for (let i=0;i<g.n;i++){ const sp = g.n>1 ? (i-(g.n-1)/2)/((g.n-1)/2)*g.spread : rnd(-g.spread,g.spread); bullets.push({ x:P.x+P.w/2, y:P.y+P.h, vx:sp, vy:g.spd, dmg:g.dmg, pierce:g.pierce, life:g.life, col:g.col }); }
+      if (g.n>1) shake = Math.max(shake,.08);
+      beep(gunKey==='laser'?1200:gunKey==='shotgun'?220:700, gunKey==='laser'?.15:.04, gunKey==='shotgun'?'sawtooth':'square', .05); }
+  } else { P.vy += G*dt; }
+  P.vy = Math.min(P.vy, FALL_MAX);
+
+  // move X + resolve
+  P.x += P.vx*dt;
+  { const r0=Math.floor(P.y/T), r1=Math.floor((P.y+P.h-1)/T);
+    if (P.vx<0){ const c=Math.floor(P.x/T); for(let r=r0;r<=r1;r++) if(tile(c,r)){ P.x=(c+1)*T; P.vx=0; break; } }
+    else { const c=Math.floor((P.x+P.w-1)/T); for(let r=r0;r<=r1;r++) if(tile(c,r)){ P.x=c*T-P.w; P.vx=0; break; } } }
+  // move Y + resolve
+  const wasGround = P.ground; P.ground=false;
+  P.y += P.vy*dt;
+  { const c0=Math.floor(P.x/T), c1=Math.floor((P.x+P.w-1)/T);
+    if (P.vy>=0){ const r=Math.floor((P.y+P.h-1)/T); for(let c=c0;c<=c1;c++) if(tile(c,r)){ P.y=r*T-P.h; P.vy=0; P.ground=true; break; } }
+    else { const r=Math.floor(P.y/T); for(let c=c0;c<=c1;c++) if(tile(c,r)){ P.y=(r+1)*T; P.vy=0; break; } } }
+  if (P.ground && !wasGround){
+    if (P.combo>1) msg(P.x-10, P.y-14, 'คอมโบ x'+P.combo+' +'+P.combo*5), gemCount+=P.combo*5;
+    P.combo=0; P.ammo=gun().ammo; P.squash=.7; P.kicked=false; beep(150,.06,'triangle',.05);
+  }
+  P.squash += (1-P.squash)*Math.min(1,dt*12);
+  if (P.inv>0) P.inv-=dt; if (P.wide>0) P.wide-=dt;
+
+  // bullets
+  for (const b of bullets){
+    b.life -= dt; if (b.life<=0){ b.dead=true; continue; }
+    const steps = Math.ceil(b.vy*dt/12);          // กัน tunneling ตอนกระสุนเร็ว
+    for (let s=0; s<steps && !b.dead; s++){
+      b.x += b.vx*dt/steps; b.y += b.vy*dt/steps;
+      const c=Math.floor(b.x/T), r=Math.floor(b.y/T), t=tile(c,r);
+      if (t){ if (t!==2){ breakTile(c,r); if (b.pierce>0){ b.pierce--; continue; } } else burst(b.x,b.y,'#ccc',3,80); b.dead=true; break; }
+      for (const e of enemies) if (e.alive && !(b.hit&&b.hit.has(e)) && b.x>e.x && b.x<e.x+e.w && b.y>e.y && b.y<e.y+e.h){
+        e.hp -= b.dmg; burst(b.x,b.y,'#fff',3,80);
+        if (e.hp<=0){ e.alive=false; burst(e.x+e.w/2,e.y+e.h/2,'#ffd23f',10); beep(420,.1); gemCount+=2; }
+        if (b.pierce>0){ b.pierce--; (b.hit=b.hit||new Set()).add(e); } else b.dead=true; break; }
+    }
+    if (b.y > camY+H+60) b.dead=true;
+  }
+  bullets = bullets.filter(b=>!b.dead);
+
+  // enemies
+  for (const e of enemies){
+    if (!e.alive) continue;
+    if (e.kind==='bat'){
+      e.x += e.vx*dt; if (e.x<T){e.x=T;e.vx=Math.abs(e.vx);} if (e.x+e.w>W-T){e.x=W-T-e.w;e.vx=-Math.abs(e.vx);}
+      e.y = e.by + Math.sin(tPlay*3+e.ph)*14;
+    } else {
+      e.vy += G*dt; e.y += e.vy*dt;
+      const r=Math.floor((e.y+e.h)/T), c0=Math.floor(e.x/T), c1=Math.floor((e.x+e.w-1)/T);
+      let g=false; for(let c=c0;c<=c1;c++) if(tile(c,r)){ e.y=r*T-e.h; e.vy=0; g=true; break; }
+      if (g){
+        const nx = e.x + e.vx*dt; const fc = e.vx>0 ? Math.floor((nx+e.w)/T) : Math.floor(nx/T);
+        const rr = Math.floor((e.y+e.h/2)/T);
+        if (tile(fc, rr) || !tile(fc, r)) e.vx = -e.vx; else e.x = nx;
+      }
+      if (e.y > waterY + 2000) e.alive=false;
+    }
+    // player collision
+    if (P.inv<=0 && overlap(P,e)){
+      const fromTop = P.vy>0 && (P.y+P.h) - e.y < 14;
+      if (fromTop && e.kind!=='spiky'){
+        e.alive=false; P.vy=-STOMP_BOUNCE; P.combo++; P.ammo=gun().ammo; P.kicked=false; P.squash=1.4; shake=.15;
+        burst(e.x+e.w/2,e.y+e.h/2,'#ffd23f',12); beep(520+P.combo*80,.15,'square',.1);
+        msg(e.x,e.y,P.combo>1?'x'+P.combo:'เหยียบ!'); gemCount+=2;
+      } else if (fromTop && e.kind==='spiky'){ hurt(P.vx<0?200:-200); msg(e.x,e.y-20,'หนาม! ต้องยิง'); }
+      else hurt((P.x<e.x?-1:1)*220);
+    }
+  }
+  enemies = enemies.filter(e=>e.alive);
+
+  // gems / items
+  for (const g of gems){
+    g.vy += 900*dt; g.y += g.vy*dt;
+    const r=Math.floor((g.y+6)/T), c=Math.floor(g.x/T); if (tile(c,r)){ g.y=r*T-6; g.vy=0; }
+    if (Math.hypot(P.x+P.w/2-g.x, P.y+P.h/2-g.y) < 22){
+      g.got=true;
+      if (g.kind==='gem'){ gemCount++; beep(1000,.08,'sine',.06); }
+      if (g.kind==='heart'){ P.hearts=Math.min(3,P.hearts+1); msg(g.x-10,g.y,'+1 ♥'); beep(900,.15,'sine'); }
+      if (g.kind==='wide'){ const others=GUN_KEYS.filter(k=>k!==gunKey); gunKey=others[Math.floor(Math.random()*others.length)]; P.ammo=gun().ammo; msg(g.x-30,g.y,'ได้ปืน: '+gun().name); beep(600,.1); beep(900,.1); }
+      if (g.kind==='ammo'){ P.ammo=gun().ammo; msg(g.x-20,g.y,'เติมกระสุน'); beep(700,.1); }
+    }
+  }
+  gems = gems.filter(g=>!g.got && g.y < camY+H+200);
+
+  // camera / depth
+  camY += ((P.y - H*.42) - camY)*Math.min(1, dt*7);
+  maxD = Math.max(maxD, (P.y+P.h - T*3)/PX_PER_M);
+  best = Math.max(best, maxD); bestGems = Math.max(bestGems, gemCount);
+
+  // water chases from above
+  let ws = WATER_BASE + Math.min(80, maxD*.4);
+  const gap = P.y - waterY; if (gap > H*.85) ws += (gap-H*.85)*.4;
+  waterY += ws*dt;
+  if (waterY > P.y + 8) gameOver();
+
+  genTo(Math.ceil((camY+H)/T)+6);
+  for (const r of [...rows.keys()]) if (r*T < waterY - 300) rows.delete(r);
+
+  for (const q of particles){ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=900*dt; q.t-=dt; }
+  particles = particles.filter(q=>q.t>0);
+  for (const m of msgs){ m.t-=dt; m.y-=30*dt; } msgs = msgs.filter(m=>m.t>0);
+  if (shake>0) shake-=dt;
+}
+
+// ---------- draw ----------
+function draw(){
+  const meters = P ? (P.y+P.h-T*3)/PX_PER_M : 0;
+  const b = biomeAt(Math.max(0,meters));
+  const grad = ctx.createLinearGradient(0,0,0,H); grad.addColorStop(0,b.bg0); grad.addColorStop(1,b.bg1);
+  ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if (shake>0) ctx.translate(rnd(-5,5)*shake*3, rnd(-5,5)*shake*3);
+  ctx.translate(0,-camY);
+
+  // tiles
+  const r0 = Math.floor(camY/T)-1, r1 = Math.floor((camY+H)/T)+1;
+  for (let r=r0;r<=r1;r++){
+    const rb = biomeAt(Math.max(0,r*T/PX_PER_M));
+    for (let c=0;c<COLS;c++){
+      const t = tile(c,r); if (!t) continue;
+      const x=c*T, y=r*T;
+      if (t===2){ ctx.fillStyle=rb.stone; ctx.fillRect(x,y,T,T); ctx.fillStyle='rgba(255,255,255,.12)'; ctx.fillRect(x+3,y+3,T-6,4); ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(x,y+T-4,T,4); }
+      else if (t===4){ ctx.fillStyle='#ffb300'; ctx.fillRect(x,y,T,T); ctx.fillStyle='#000'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center'; ctx.fillText('?',x+T/2,y+18); ctx.textAlign='left'; }
+      else { ctx.fillStyle=rb.dirt; ctx.fillRect(x,y,T,T); ctx.fillStyle=rb.dirtDark; ctx.fillRect(x+((c*7+r*3)%5),y+((c*3+r*5)%6),4,4); ctx.fillRect(x+12+((c+r)%7),y+14,3,3); ctx.fillStyle='rgba(0,0,0,.15)'; ctx.fillRect(x,y+T-3,T,3);
+        if (t===3){ ctx.fillStyle = Math.floor(tPlay*6+c)%2?'#7ff6ff':'#ffffff'; ctx.beginPath(); ctx.moveTo(x+12,y+5); ctx.lineTo(x+19,y+12); ctx.lineTo(x+12,y+19); ctx.lineTo(x+5,y+12); ctx.closePath(); ctx.fill(); } }
+    }
+  }
+  // gems / items
+  for (const g of gems){
+    if (g.kind==='gem'){ ctx.fillStyle='#7ff6ff'; ctx.beginPath(); ctx.moveTo(g.x,g.y-7); ctx.lineTo(g.x+6,g.y); ctx.lineTo(g.x,g.y+7); ctx.lineTo(g.x-6,g.y); ctx.closePath(); ctx.fill(); }
+    if (g.kind==='heart'){ ctx.fillStyle='#ff4d6d'; ctx.font='18px sans-serif'; ctx.textAlign='center'; ctx.fillText('♥',g.x,g.y+6); ctx.textAlign='left'; }
+    if (g.kind==='wide'){ ctx.fillStyle='#ff7043'; ctx.fillRect(g.x-8,g.y-8,16,16); ctx.fillStyle='#fff'; ctx.fillRect(g.x-6,g.y-1,12,2); ctx.fillRect(g.x-1,g.y-6,2,12); }
+    if (g.kind==='ammo'){ ctx.fillStyle='#ffd23f'; ctx.fillRect(g.x-5,g.y-8,10,16); ctx.fillStyle='#e65100'; ctx.fillRect(g.x-5,g.y-8,10,5); }
+  }
+  // bullets
+  for (const bl of bullets){ ctx.fillStyle=bl.col; if (bl.dmg>=3){ ctx.fillRect(bl.x-3, bl.y-40, 6, 44); ctx.fillStyle='#fff'; ctx.fillRect(bl.x-1, bl.y-40, 2, 44); } else ctx.fillRect(bl.x-2, bl.y-8, 4, 10); }
+  // enemies
+  for (const e of enemies){
+    if (e.kind==='bat'){ ctx.fillStyle='#6d4c9c'; const f=Math.sin(tPlay*18)*4; ctx.fillRect(e.x+4,e.y+2,12,10); ctx.fillRect(e.x-4,e.y+4+f,9,4); ctx.fillRect(e.x+e.w-5,e.y+4+f,9,4); ctx.fillStyle='#ff5252'; ctx.fillRect(e.x+7,e.y+5,2,2); ctx.fillRect(e.x+11,e.y+5,2,2); }
+    else if (e.kind==='spiky'){ ctx.fillStyle='#e53935'; ctx.fillRect(e.x,e.y+6,e.w,e.h-6); ctx.beginPath(); for(let i=0;i<4;i++){ ctx.moveTo(e.x+i*5,e.y+6); ctx.lineTo(e.x+i*5+2.5,e.y-2); ctx.lineTo(e.x+i*5+5,e.y+6);} ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(e.x+(e.vx>0?12:4),e.y+10,5,5); ctx.fillStyle='#000'; ctx.fillRect(e.x+(e.vx>0?14:5),e.y+12,2,2); }
+    else { ctx.fillStyle=b.enemy; ctx.fillRect(e.x,e.y,e.w,e.h); ctx.fillStyle='#fff'; ctx.fillRect(e.x+(e.vx>0?11:4),e.y+4,6,6); ctx.fillStyle='#000'; ctx.fillRect(e.x+(e.vx>0?14:4),e.y+6,3,3); const w=Math.sin(tPlay*14+e.x)*2; ctx.fillStyle=b.enemy; ctx.fillRect(e.x+2,e.y+e.h,5,3+w); ctx.fillRect(e.x+13,e.y+e.h,5,3-w); }
+  }
+  // player
+  if (!(P.inv>0 && Math.floor(P.inv*12)%2===0)){
+    ctx.save(); ctx.translate(P.x+P.w/2, P.y+P.h); ctx.scale(1/P.squash, P.squash);
+    if (P.shooting){ ctx.fillStyle='rgba(255,220,80,.6)'; ctx.fillRect(-7, 0, 14, 10+rnd(0,8)); }
+    ctx.fillStyle = P.wide>0?'#ff7043':'#ffb74d'; ctx.fillRect(-10,-24,20,24);
+    ctx.fillStyle='#ffd7b5'; ctx.fillRect(-7,-20,14,10);
+    ctx.fillStyle='#222'; ctx.fillRect(P.face>0?2:-5,-18,3,3);
+    ctx.fillStyle='#ffee58'; ctx.fillRect(-11,-27,22,5);            // หมวกนิรภัย
+    ctx.fillStyle='#37474f'; ctx.fillRect(-9,-4,7,4); ctx.fillRect(2,-4,7,4);   // รองเท้าปืน
+    ctx.restore();
+  }
+  for (const q of particles){ ctx.fillStyle=q.col; ctx.fillRect(q.x-2,q.y-2,4,4); }
+  ctx.font='bold 14px sans-serif'; ctx.lineWidth=3; ctx.strokeStyle='#000'; ctx.fillStyle='#fff';
+  for (const m of msgs){ ctx.strokeText(m.s,m.x,m.y); ctx.fillText(m.s,m.x,m.y); }
+  // water (from top)
+  const wg = ctx.createLinearGradient(0,waterY-300,0,waterY); wg.addColorStop(0,'#0d47a1'); wg.addColorStop(1,'#42a5f5');
+  ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(0,waterY-2000); ctx.lineTo(0,waterY);
+  for (let x=0;x<=W;x+=12) ctx.lineTo(x, waterY + Math.sin(x*.06+tPlay*5)*5);
+  ctx.lineTo(W,waterY-2000); ctx.closePath(); ctx.globalAlpha=.85; ctx.fill(); ctx.globalAlpha=1;
+  ctx.restore();
+
+  // HUD
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(0,0,W,46);
+  ctx.fillStyle='#fff'; ctx.font='bold 22px ui-monospace, monospace'; ctx.fillText(Math.floor(Math.max(0,maxD))+' m', 12, 28);
+  ctx.font='12px sans-serif'; ctx.fillStyle='#7ff6ff'; ctx.fillText('◆ '+gemCount+'   ลึกสุด '+Math.floor(best)+' m · '+b.name, 12, 41);
+  ctx.textAlign='right'; ctx.font='20px sans-serif'; ctx.fillStyle='#ff4d6d'; ctx.fillText('♥'.repeat(Math.max(0,P.hearts))+'♡'.repeat(3-Math.max(0,P.hearts)), W-12, 26); ctx.textAlign='left';
+  { const A=gun().ammo, pw = A>10?5:6, gp = A>10?7:9; for (let i=0;i<A;i++){ ctx.fillStyle = i<P.ammo ? gun().col : 'rgba(255,255,255,.2)'; ctx.fillRect(W-12-(A-i)*gp, 33, pw, 9); }
+    ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='right'; ctx.fillText(gun().name, W-12-(A+1)*gp, 41); ctx.textAlign='left'; }
+  if (P.combo>1){ ctx.fillStyle='#ffd23f'; ctx.font='bold 18px sans-serif'; ctx.textAlign='center'; ctx.fillText('คอมโบ x'+P.combo, W/2, 70); ctx.textAlign='left'; }
+
+  if (state==='title'){ overlay('ขุดลง', ['แตะบนพื้น = กระโดด · แตะค้างกลางอากาศ = ยิงลง','ปล่อย = ตกเร็ว · ซ้าย/ขวาจอ = เลื่อน (กลาง = นิ่ง)','กระสุนเติมเมื่อแตะพื้นหรือเหยียบศัตรู','เหยียบติดกันก่อนแตะพื้น = คอมโบ','หนามแดงเหยียบไม่ได้ต้องยิง · น้ำไล่จากบน']); drawGunPicker(); }
+  else if (state==='over'){ overlay('จมแล้ว!', ['ลึก '+Math.floor(maxD)+' m · เพชร '+gemCount, 'สถิติ '+Math.floor(best)+' m · '+bestGems+' เพชร']); drawGunPicker(); }
+}
+function drawGunPicker(){
+  const total = GUN_KEYS.length*GUN_BOX.w + (GUN_KEYS.length-1)*GUN_BOX.gap, x0=(W-total)/2;
+  ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.textAlign='center'; ctx.fillText('เลือกปืน (ตัวอย่าง cash shop)', W/2, GUN_BOX.y-10);
+  GUN_KEYS.forEach((k,i)=>{ const g=GUNS[k], x=x0+i*(GUN_BOX.w+GUN_BOX.gap), y=GUN_BOX.y, sel=k===gunKey;
+    ctx.fillStyle = sel?'rgba(255,210,63,.25)':'rgba(255,255,255,.08)'; ctx.fillRect(x,y,GUN_BOX.w,GUN_BOX.h);
+    ctx.strokeStyle = sel?'#ffd23f':'rgba(255,255,255,.3)'; ctx.lineWidth=2; ctx.strokeRect(x,y,GUN_BOX.w,GUN_BOX.h);
+    ctx.fillStyle=g.col; ctx.fillRect(x+GUN_BOX.w/2-3, y+8, 6, 14);
+    ctx.fillStyle='#fff'; ctx.font='bold 13px sans-serif'; ctx.fillText(g.name, x+GUN_BOX.w/2, y+38);
+    ctx.font='10px sans-serif'; ctx.fillStyle='#bbb'; ctx.fillText(g.ammo+' นัด', x+GUN_BOX.w/2, y+50); });
+  ctx.fillStyle='#ffd23f'; ctx.font='15px sans-serif'; ctx.fillText(state==='over'&&tPlay<.6?'':'แตะที่ว่างเพื่อเริ่ม', W/2, GUN_BOX.y+GUN_BOX.h+30); ctx.textAlign='left';
+}
+function overlay(title, lines){
+  ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(0,0,W,H); ctx.textAlign='center';
+  ctx.fillStyle='#ffd23f'; ctx.font='bold 48px sans-serif'; ctx.fillText(title, W/2, H*.32);
+  ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; lines.forEach((l,i)=>ctx.fillText(l, W/2, H*.32+44+i*24)); ctx.textAlign='left';
+}
+
+reset();
+let last=performance.now();
+function loop(now){ const dt=Math.min(.033,(now-last)/1000); last=now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

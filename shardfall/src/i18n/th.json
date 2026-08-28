@@ -1,0 +1,20 @@
+{
+  "game.title": "ขุดลง",
+  "game.subtitle": "ตกลงไปให้ลึกที่สุด",
+  "title.play": "เริ่มเล่น",
+  "title.language": "ภาษา",
+  "title.howto.move": "แตะบนพื้น = กระโดด · แตะค้างกลางอากาศ = ยิงลง",
+  "title.howto.fall": "ปล่อย = ตกเร็ว · ซ้าย/ขวาจอ = เลื่อน (กลาง = นิ่ง)",
+  "title.howto.ammo": "กระสุนเติมเมื่อแตะพื้นหรือเหยียบศัตรู",
+  "title.howto.combo": "เหยียบติดกันก่อนแตะพื้น = คอมโบ",
+  "title.howto.water": "หนามเหยียบไม่ได้ต้องยิง · น้ำไล่จากบน",
+  "hud.depth": "ม.",
+  "hud.best": "ลึกสุด",
+  "debug.title": "ดีบัก",
+  "debug.fps": "เฟรม/วิ",
+  "debug.drawCalls": "draw calls",
+  "debug.triangles": "สามเหลี่ยม",
+  "debug.pool": "pool",
+  "debug.budgetOk": "อยู่ในงบ",
+  "debug.budgetOver": "เกินงบ"
+}
