@@ -13,6 +13,7 @@
     "bot": "tsx scripts/bot-play.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:2d": "RENDER_MODE=2d node scripts/smoke.mjs",
     "smoke:artifact": "node scripts/smoke-artifact.mjs",
     "check:3d": "node scripts/check-3d-plane.mjs",
     "artifact": "vite build --config vite.artifact.config.ts && node scripts/build-artifact.mjs"

@@ -57,6 +57,14 @@ export type SaveData = KitSave & SkyClimberSave;
 
 const DEFAULT_SKIN = 'puy';
 
+/**
+ * The 3D renderer is what a new player gets.
+ *
+ * 2.5D stays shipped and one tap away in Settings, so this is a default and
+ * not a removal.
+ */
+const DEFAULT_RENDER_3D = true;
+
 export const saveStore = createSaveStore<SkyClimberSave>({
   key: SAVE_KEY,
   version: SAVE_VERSION,
@@ -69,7 +77,7 @@ export const saveStore = createSaveStore<SkyClimberSave>({
       runs: 0, totalM: 0, stomps: 0, deathsByLava: 0, deathsByEnemy: 0,
       invitesSent: 0, sharesSent: 0,
     },
-    flags: { tutorialDone: false, render3d: false },
+    flags: { tutorialDone: false, render3d: DEFAULT_RENDER_3D },
   }),
   repair: (s) => {
     // The kit repairs what it owns; these are this game's own invariants.
@@ -86,8 +94,18 @@ export const saveStore = createSaveStore<SkyClimberSave>({
     // the player wearing something the shop no longer knows how to draw.
     if (!s.skins.owned.includes(s.skins.equipped)) s.skins.equipped = DEFAULT_SKIN;
 
-    // A save from before the 3D renderer existed has no flag for it.
-    s.flags.render3d = s.flags?.render3d === true;
+    // Graphics mode: honour a stored choice, default anything else.
+    //
+    // The merge is shallow, so a save written before this flag existed arrives
+    // with `flags` present and `render3d` absent — it does NOT inherit the
+    // default. Coercing with `=== true` used to be right when the default was
+    // off and would now quietly hold every existing player on 2.5D. Only an
+    // actual boolean counts as a choice.
+    if (typeof s.flags !== 'object' || !s.flags) {
+      s.flags = { tutorialDone: false, render3d: DEFAULT_RENDER_3D };
+    } else if (typeof s.flags.render3d !== 'boolean') {
+      s.flags.render3d = DEFAULT_RENDER_3D;
+    }
 
     carryLegacyAdCounters(s);
   },

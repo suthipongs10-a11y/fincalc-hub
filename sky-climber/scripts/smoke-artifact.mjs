@@ -61,6 +61,15 @@ await page.mouse.up();
 await page.waitForTimeout(1200);
 await page.screenshot({ path: `${SHOTS}/a2-playing.png` });
 
+// A fresh visitor has no save, so this run is on the shipped DEFAULT renderer.
+// The 3D one draws on a second canvas of its own, which makes "did the default
+// actually take effect in the BUILT file" something this can count rather than
+// assume - a production build has no `window.game` to ask.
+const canvases = await page.evaluate(() => document.querySelectorAll('canvas').length);
+if (canvases !== 2) {
+  errors.push(`a first-time player got ${canvases} canvas(es); the 3D default did not start`);
+}
+
 await browser.close();
 
 // The webfont and favicon are fetched from the network; a machine without one

@@ -41,6 +41,7 @@ const OLD_SAVE = {
     runs: 61, totalM: 39000, stomps: 210, deathsByLava: 22, deathsByEnemy: 30,
     adsWatched: 7, invitesSent: 1, sharesSent: 3,
   },
+  // No `render3d`: this save predates the 3D renderer entirely.
   flags: { tutorialDone: true, interstitialCounter: 2, runsFinished: 61 },
 };
 
@@ -93,6 +94,13 @@ describe('upgrading a save written before the kit split', () => {
     expect(adsWatched()).toBe(7);
   });
 
+  it('moves a player who never chose a graphics mode onto the new default', () => {
+    // The merge is shallow, so a `flags` block without the key does not inherit
+    // the default — it has to be filled in, or every existing player silently
+    // stays on the old renderer after it stops being the default.
+    expect(loadSave().flags.render3d).toBe(true);
+  });
+
   it('does not show an interstitial early to a returning player', () => {
     // Counter was at 2 of 3, so the next finished run is the one that shows it,
     // exactly as it would have before the split.
@@ -127,5 +135,33 @@ describe('reading a leaderboard written before the score rename', () => {
     runMigrations();
     const rows = await new LocalLeaderboard().top('allTime');
     expect(rows.map((r) => r.score)).toEqual([1840, 341]);
+  });
+
+});
+
+describe('the graphics-mode choice', () => {
+  const withFlags = (flags: Record<string, unknown>) => {
+    storage.set(SAVE_KEY, JSON.stringify({ ...OLD_SAVE, flags }));
+    clearSaveCache();
+    return loadSave();
+  };
+
+  it('keeps a player who turned 3D off on 2.5D', () => {
+    // A default must never overrule someone who already answered the question.
+    expect(withFlags({ tutorialDone: true, render3d: false }).flags.render3d).toBe(false);
+  });
+
+  it('keeps a player who turned 3D on', () => {
+    expect(withFlags({ tutorialDone: true, render3d: true }).flags.render3d).toBe(true);
+  });
+
+  it('defaults a value that is not a boolean at all', () => {
+    expect(withFlags({ tutorialDone: true, render3d: 'yes' }).flags.render3d).toBe(true);
+  });
+
+  it('survives a save with no flags block', () => {
+    const s = withFlags(undefined as unknown as Record<string, unknown>);
+    expect(s.flags.render3d).toBe(true);
+    expect(s.flags.tutorialDone).toBe(false);
   });
 });

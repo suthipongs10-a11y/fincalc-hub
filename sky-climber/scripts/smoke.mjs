@@ -21,7 +21,24 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199/';
+
+/**
+ * Which renderer to exercise. Defaults to the one a new player gets, but both
+ * ship, so both have to be run: with 3D as the default, leaving this implicit
+ * would quietly drop every bit of browser coverage 2.5D had.
+ *
+ *   RENDER_MODE=2d npm run smoke
+ */
+const MODE = process.env.RENDER_MODE === '2d' ? '2d' : '3d';
 await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForSelector('canvas', { timeout: 15000 });
+await page.evaluate((wants3d) => {
+  const k = 'skyclimber.save.v2';
+  const s = JSON.parse(localStorage.getItem(k) ?? '{}');
+  s.flags = { ...(s.flags ?? {}), render3d: wants3d };
+  localStorage.setItem(k, JSON.stringify(s));
+}, MODE === '3d');
+await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('canvas', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${SHOTS}/1-title.png` });
@@ -165,4 +182,4 @@ if (real.length) {
   console.error('SMOKE FAILED:\n' + real.slice(0, 10).join('\n'));
   process.exit(1);
 }
-console.log(`smoke OK - screenshots in ${SHOTS}`);
+console.log(`smoke OK (${MODE}) - screenshots in ${SHOTS}`);
