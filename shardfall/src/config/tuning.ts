@@ -310,7 +310,16 @@ export const ENEMY = {
  * `items.ts` says what an upgrade IS and this says how strong it is.
  */
 export const ZONE = {
-  /** A shop discount, and one zone sooner, for the frequent-rest upgrade. */
+  /**
+   * The regular-customer discount.
+   *
+   * The card GDD sketches is "rest rooms more often", and it cannot be built:
+   * where the rest rooms are is a pure function of the layer, which is what
+   * makes one seed the same cave for everyone. An upgrade that moved them
+   * would make the level depend on how the run was played, and the Daily Dive
+   * would stop meaning anything. So the card buys what going to the shop more
+   * often would have bought — a discount, and a fourth card to choose from.
+   */
   restDiscount: 0.1,
 
   /** Exploding dirt clears this radius in cells. */
@@ -338,4 +347,90 @@ export const ZONE = {
   slowWater: 0.15,
   /** A collector doubles crystals and costs a heart of headroom. */
   collectorMult: 2,
+} as const;
+
+/**
+ * Boss fights.
+ *
+ * They happen while the player is still falling, so every number here is about
+ * keeping the boss on screen without taking control of the descent away.
+ */
+export const BOSS = {
+  /**
+   * The fight starts this many metres before the zone's rest room.
+   *
+   * Long, because the whole fight has to fit inside the fall. The first
+   * version was 26 m and had the boss guard the rest room so the fight could
+   * last — which put the player on an unbreakable floor with a boss sweeping
+   * through the only place to stand, and cost 96 runs in 100. Falling is where
+   * this game works; the fight belongs there.
+   */
+  bandM: 70,
+  /** How hard a boss holds its distance from the player, in px/s. */
+  follow: 200,
+  /**
+   * How far above or below the player a boss holds station.
+   *
+   * Deliberately less than one layer (rowsPerLayer * TILE = 96 px). At 150 the
+   * boss sat a whole floor away and every pistol shot died in the ground
+   * between them — the fight was unwinnable and nothing about it looked wrong.
+   * Inside a layer, the boss shares the open band the player is falling
+   * through.
+   */
+  offsetY: 74,
+
+  /**
+   * How far across the shaft the centipede sweeps.
+   *
+   * Bounded so the body never reaches either wall. The body reaches
+   * 2 * segmentGap + half a segment either side of its centre, so the lane
+   * left at each wall is W/2 - TILE - (sweepAmp + 71) — at 40 that is 45 px,
+   * a bit over two player widths, and it is there at every phase of the
+   * sweep.
+   *
+   * Sweeping the full width left nowhere to stand and every single bot run
+   * died at the first boss. Measured across 300 bot runs per value: at 120
+   * the bot beat 61 bosses and averaged 299 m, at 40 it beat 85 and averaged
+   * 357 m. With lanes at the edges the fight is "dart in, shoot, get out"
+   * instead of "be somewhere the body is not, which is nowhere".
+   */
+  sweepAmp: 40,
+  /** Centipede: how far the body undulates, and how fast. */
+  waveAmp: 34,
+  waveRate: 1.7,
+  segmentGap: 30,
+  /** How far the soft joints hang below the armoured plates. */
+  jointDrop: 16,
+
+  /** Digger: seconds between bombs, and between dives. */
+  bombEvery: 2.2,
+  /** Sideways throw on a dropped bomb, so it lands clear of the player. */
+  bombThrow: 150,
+  /** A bomb cannot be set off for this long, so it cannot go off in your face. */
+  bombArm: 0.45,
+  /**
+   * How long a dropped bomb lies there before going off by itself.
+   *
+   * Longer than the dive cycle on purpose. At 2.4 s every bomb burned out
+   * before the digger came down to where it lay, so the one thing that can
+   * hurt it and the boss were never in the same place at the same time.
+   */
+  bombFuse: 7.5,
+  diveEvery: 2.8,
+  // Long enough to be an opening rather than a glimpse: the digger is only
+  // vulnerable while it is down here, and at 1.4 s the window closed before a
+  // pistol could empty into it.
+  diveSeconds: 2.2,
+  /** A blast within this many px of the digger hurts it. */
+  blastReach: 70,
+
+  /** Naga: phases at these fractions of its health, and what each one adds. */
+  phaseAt: [0.66, 0.33],
+  summonEvery: 3.2,
+  phaseSpeed: 1.35,
+
+  /** Crystals burst out over this long, so the screen fills rather than pops. */
+  rewardSpread: 0.9,
+  /** A boss taking a hit stops the world briefly, like a crystal does. */
+  hitStop: 'boss',
 } as const;

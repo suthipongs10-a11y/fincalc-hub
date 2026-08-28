@@ -1,4 +1,5 @@
-import { T } from '@/config/tuning';
+import { T, BOSS } from '@/config/tuning';
+import { bossForZone } from '@/config/bosses';
 
 /**
  * Zones, and the rest rooms between them.
@@ -43,6 +44,20 @@ export function zoneOfLayer(layer: number): number {
 export function isRestLayer(layer: number): boolean {
   if (layer <= 0) return false;
   return zoneOfLayer(layer) > zoneOfLayer(layer - 1);
+}
+
+/**
+ * Is this layer inside a boss arena?
+ *
+ * The last stretch of the zones that have a boss. The generator opens these
+ * out — a fight against something that follows you needs somewhere to fall,
+ * and a boss threading between shelves is a boss the player never sees.
+ */
+export function isBossLayer(layer: number): boolean {
+  const zone = zoneOfLayer(layer);
+  if (!bossForZone(zone)) return false;
+  const untilRest = (zone + 1) * T.ZONE_M - layerDepthM(layer);
+  return untilRest >= 0 && untilRest <= BOSS.bandM;
 }
 
 /** Metres remaining until the next rest room, from a depth. */

@@ -4,6 +4,7 @@ import { ENEMIES } from '@/config/enemies';
 import { BIOMES } from '@/config/biomes';
 import { GUNS, GUN_KEYS } from '@/config/guns';
 import { STOCK, UPGRADES } from '@/config/items';
+import { BOSSES } from '@/config/bosses';
 import thRaw from '@/i18n/th.json';
 import enRaw from '@/i18n/en.json';
 
@@ -85,6 +86,13 @@ describe('the tables cover the game', () => {
       expect(en[item.name], item.id).toBeTruthy();
       expect(th[item.desc], item.id).toBeTruthy();
       expect(en[item.desc], item.id).toBeTruthy();
+    }
+  });
+
+  it('names all three bosses', () => {
+    for (const b of BOSSES) {
+      expect(th[b.name], b.key).toBeTruthy();
+      expect(en[b.name], b.key).toBeTruthy();
     }
   });
 

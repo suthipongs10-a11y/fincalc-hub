@@ -15,7 +15,7 @@
 export type UpgradeId =
   | 'blastdirt' | 'stompblast' | 'casings' | 'crystalammo'
   | 'drone' | 'jumpblast' | 'rockproof' | 'collector'
-  | 'frequentrest' | 'bloodmoney' | 'spikearmor' | 'oreeye'
+  | 'regular' | 'bloodmoney' | 'spikearmor' | 'oreeye'
   | 'crystalshot' | 'slowwater' | 'twinguns' | 'comborun';
 
 export interface Upgrade {
@@ -43,7 +43,9 @@ export const UPGRADES: Upgrade[] = [
     id: 'collector', name: 'up.collector.name', desc: 'up.collector.desc',
     tradeoff: 'up.collector.cost',
   },
-  { id: 'frequentrest', name: 'up.frequentrest.name', desc: 'up.frequentrest.desc' },
+  // Not "rest rooms more often": see ZONE.restDiscount for why that one
+  // cannot exist. This buys what it would have bought.
+  { id: 'regular', name: 'up.regular.name', desc: 'up.regular.desc' },
   { id: 'bloodmoney', name: 'up.bloodmoney.name', desc: 'up.bloodmoney.desc' },
   { id: 'spikearmor', name: 'up.spikearmor.name', desc: 'up.spikearmor.desc' },
   { id: 'oreeye', name: 'up.oreeye.name', desc: 'up.oreeye.desc' },

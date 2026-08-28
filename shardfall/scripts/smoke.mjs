@@ -254,8 +254,44 @@ try {
   });
   if (!(end.depth > 5)) fail(`debug run only reached ${end.depth?.toFixed(2)} m`);
 
+  // --- and again on the heaviest screen the game has: a boss fight ----------
+  //
+  // A boss is a body of segments, its bombs or its summons, and whatever the
+  // biome was already spawning, all at once — 120 m past where this scripted
+  // player would ever reach on its own. CLAUDE.md section 7 asks for the debug
+  // numbers every time something new goes on screen, so the M3 additions are
+  // measured where they cost the most rather than where they are cheapest.
+  await page.evaluate(() => window.__shardfall?.toBoss(1));
+  await page.mouse.move(195, 420);
+  await page.mouse.down();
+  let bossCalls = 0;
+  let bossTris = 0;
+  let bossDebris = 0;
+  let sawBoss = false;
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(120);
+    const now = await page.evaluate(() => ({
+      rows: [...document.querySelectorAll('.debug__row')].map((r) => r.children[1].textContent),
+      boss: !!window.__shardfall?.run?.boss,
+    }));
+    const [, calls, tris, pool] = now.rows;
+    sawBoss = sawBoss || now.boss;
+    bossCalls = Math.max(bossCalls, Number(calls));
+    bossTris = Math.max(bossTris, Number(tris));
+    bossDebris = Math.max(bossDebris, Number(String(pool).split('/')[0]));
+  }
+  await page.mouse.up();
+  await page.screenshot({ path: `${SHOTS}/5-boss.png` });
+
+  if (!sawBoss) fail('dropped into the boss band and no boss ever turned up');
+  if (bossCalls > BUDGET.drawCalls) fail(`draw calls peaked at ${bossCalls} in a boss fight, budget ${BUDGET.drawCalls}`);
+  if (bossTris > BUDGET.tris) fail(`triangles peaked at ${bossTris} in a boss fight, budget ${BUDGET.tris}`);
+  if (bossDebris > BUDGET.debris) fail(`debris peaked at ${bossDebris} in a boss fight, budget ${BUDGET.debris}`);
+
   console.log(
-    `peak while digging: draw calls ${peakCalls}/${BUDGET.drawCalls} · ` +
+    `peak in a boss fight: draw calls ${bossCalls}/${BUDGET.drawCalls} · ` +
+      `triangles ${bossTris}/${BUDGET.tris} · debris ${bossDebris}/${BUDGET.debris}\n` +
+      `peak while digging: draw calls ${peakCalls}/${BUDGET.drawCalls} · ` +
       `triangles ${peakTris}/${BUDGET.tris} · debris ${peakDebris}/${BUDGET.debris}` +
       `\nat the end:        fps ${Math.round(fps)} · draw calls ${calls} · ` +
       `triangles ${tris} · pool ${pool}` +

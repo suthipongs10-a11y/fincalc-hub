@@ -21,9 +21,11 @@ import { isRestLayer } from '@/core/Zone';
 
 const RUNS = Number(process.argv[2] ?? 1000);
 /** Simulated seconds before a run is cut short. Real runs drown long before. */
-const MAX_SECONDS = 90;
+const MAX_SECONDS = 240;
 /** No progress for this long, while alive, means the bot is stuck. */
 const STUCK_SECONDS = 12;
+/** A boss fight longer than this is a boss that cannot be beaten. */
+const BOSS_LIMIT_SECONDS = 150;
 
 const FLOOR_PHASE = T.GEN.rowsPerLayer - 1;
 
@@ -76,8 +78,45 @@ function blocked(run: Run, dirX: number): boolean {
   return run.grid.tile(ahead, bodyRow) !== EMPTY;
 }
 
+/**
+ * Fighting a boss.
+ *
+ * A boss follows the player down and keeps station where the shots have to go,
+ * so a bot that ignores them fights them badly rather than not at all — which
+ * is how the first version, which just kept digging, lost every run at the
+ * first one. Running the same policy across a thousand random runs is far
+ * better coverage of the three fights than three scripted ones.
+ */
+function fightBoss(run: Run, boss: NonNullable<Run['boss']>): StepInput {
+  const p = run.player;
+  const centre = p.x + p.w / 2;
+
+  let targetX = centre;
+  const bomb = run.bombs
+    .filter((b) => b.arming <= 0 && b.y - (p.y + p.h) > 70)
+    .filter((b) => Math.hypot(boss.x + boss.w / 2 - b.x, boss.y + boss.h / 2 - b.y) < 70)
+    .sort((a, b) => a.y - b.y)[0];
+
+  const joints = boss.segments.filter((s) => s.alive && !s.armored);
+  if (bomb) targetX = bomb.x;
+  else if (boss.diving > 0 && boss.y > p.y + p.h) targetX = boss.x + boss.w / 2;
+  else if (joints.length > 0) {
+    targetX = joints.reduce((a, b) =>
+      Math.abs(b.x - centre) < Math.abs(a.x - centre) ? b : a
+    ).x;
+  } else if (run.bombs.length > 0) targetX = run.bombs[0].x;
+  else targetX = boss.x + boss.w / 2;
+
+  return {
+    hold: !p.ground && p.ammo > 0,
+    dirX: Math.abs(targetX - centre) > 3 ? Math.sign(targetX - centre) : 0,
+    press: p.ground,
+  };
+}
+
 function decide(run: Run): StepInput {
   const p = run.player;
+  if (run.boss?.alive) return fightBoss(run, run.boss);
   // In a rest room: take a card, spend what it can afford, and carry on.
   if (run.phase === 'resting') {
     if (run.offer.length > 0) run.chooseUpgrade(run.offer[0]);
@@ -127,6 +166,8 @@ function decide(run: Run): StepInput {
   return { hold: true, dirX, press: false };
 }
 
+let bossesBeaten = 0;
+
 interface Report {
   depth: number;
   gems: number;
@@ -139,6 +180,7 @@ interface Report {
 
 const blockedLayers: Array<{ seed: number; row: number }> = [];
 const stuckRuns: Array<{ seed: number; depth: number }> = [];
+const endlessFights: Array<{ seed: number; key: string; depth: number }> = [];
 let rowsChecked = 0;
 let freeGapRows = 0;
 
@@ -174,18 +216,34 @@ function playOne(seed: number): Report {
   let bestDepth = 0;
   let lastGain = 0;
   let stuck = false;
+  let bossSteps = 0;
+  const maxBossSteps = Math.round(BOSS_LIMIT_SECONDS / Run.DT);
 
   for (let i = 0; i < steps && run.state === 'playing'; i++) {
     run.step(decide(run));
 
-    for (const e of run.drain()) if (e.t === 'pickup') pickups[e.kind] = (pickups[e.kind] ?? 0) + 1;
+    for (const e of run.drain()) {
+      if (e.t === 'pickup') pickups[e.kind] = (pickups[e.kind] ?? 0) + 1;
+      if (e.t === 'bossDown') bossesBeaten++;
+    }
 
     if (run.grid.maxRow > audited) {
       auditFloors(run, audited + 1, run.grid.maxRow, seed);
       audited = run.grid.maxRow;
     }
 
-    if (run.depth > bestDepth + 0.5) {
+    // A boss fight makes little depth progress by design — the bot turns
+    // around to fight rather than digging on — so the stall detector has to
+    // know the difference between a fight and a wall. A fight that never ends
+    // is still a failure, just a different one.
+    if (run.boss?.alive) {
+      bossSteps++;
+      lastGain = i;
+      if (bossSteps > maxBossSteps) {
+        endlessFights.push({ seed, key: run.boss.key, depth: run.depth });
+        break;
+      }
+    } else if (run.depth > bestDepth + 0.5) {
       bestDepth = run.depth;
       lastGain = i;
     } else if (i - lastGain > stuckSteps) {
@@ -239,11 +297,25 @@ console.log(`run length mean ${f(mean(nums((r) => r.seconds)))} s`);
 console.log(`per run    ${f(mean(nums((r) => r.gems)))} crystals · ` +
   `${f(mean(nums((r) => r.dug)))} blocks dug · best combo ${f(mean(nums((r) => r.combo)))}`);
 console.log(`ended by   ${Object.entries(ends).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+console.log(`bosses     ${bossesBeaten} beaten across ${RUNS} runs`);
 console.log(`drops/run  ${Object.entries(totalPickups)
   .map(([k, v]) => `${k} ${f(v / RUNS, 2)}`)
   .join(' · ')}`);
 
-console.log(`\nreachability — ${rowsChecked.toLocaleString()} floor rows audited · ` +
+/*
+ * The M3 gate, measured rather than judged: "an ordinary player reaches 120 m
+ * within 10 runs". The bot is a fair stand-in for an ordinary player — it
+ * digs, it dodges what it sees coming, and it dies to what it does not — so
+ * the gate becomes a probability. Ten runs all falling short has to be a
+ * genuinely unlucky evening, which is where the 1% comes from.
+ */
+const GATE_M = 120;
+const reached = reports.filter((r) => r.depth >= GATE_M).length / RUNS;
+const allTenShort = (1 - reached) ** 10;
+console.log(`\nM3 gate    ${(reached * 100).toFixed(1)}% of runs reach ${GATE_M} m · ` +
+  `10 runs all falling short: ${(allTenShort * 100).toFixed(3)}%`);
+
+console.log(`reachability — ${rowsChecked.toLocaleString()} floor rows audited · ` +
   `${((freeGapRows / rowsChecked) * 100).toFixed(1)}% had a free gap ` +
   `(the rest are dirt clusters, which must be dug)`);
 if (blockedLayers.length) {
@@ -254,5 +326,18 @@ if (stuckRuns.length) {
   console.error(`FAIL: ${stuckRuns.length} run(s) stopped making progress`);
   for (const s of stuckRuns.slice(0, 5)) console.error(`  seed ${s.seed} at ${f(s.depth)} m`);
 }
-if (blockedLayers.length || stuckRuns.length) process.exit(1);
+if (endlessFights.length) {
+  console.error(`FAIL: ${endlessFights.length} boss fight(s) never ended`);
+  for (const b of endlessFights.slice(0, 5)) {
+    console.error(`  seed ${b.seed} · ${b.key} at ${f(b.depth)} m`);
+  }
+}
+if (allTenShort > 0.01) {
+  console.error(`FAIL: only ${(reached * 100).toFixed(1)}% of runs reach ${GATE_M} m — ` +
+    `an ordinary player would miss it ten times running once in ` +
+    `${Math.round(1 / allTenShort)} evenings`);
+}
+if (blockedLayers.length || stuckRuns.length || endlessFights.length || allTenShort > 0.01) {
+  process.exit(1);
+}
 console.log('OK — every layer had a way down, and no run got stuck\n');

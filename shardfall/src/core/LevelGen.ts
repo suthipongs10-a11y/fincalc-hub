@@ -5,7 +5,7 @@ import {
 } from '@/config/materials';
 import { breakable } from '@/config/materials';
 import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
-import { isRestLayer } from './Zone';
+import { isBossLayer, isRestLayer } from './Zone';
 import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
 import { makeEnemy, type Enemy } from './Enemy';
@@ -131,6 +131,17 @@ export class LevelGen {
     const floorRow = L * PER_LAYER + FLOOR;
     const diff = difficultyAt(floorRow);
     const biome = biomeAtRow(floorRow);
+
+    // A boss arena: floor to stand on, a wide way down, and nothing else. A
+    // fight against something that follows you needs room to fall through.
+    if (isBossLayer(L)) {
+      this.fillFloor(rows[FLOOR], biome);
+      const width = 5;
+      const at = rng.int(1, T.COLS - 1 - width);
+      for (let c = at; c < at + width; c++) rows[FLOOR][c] = EMPTY;
+      this.ceiling = rows[FLOOR];
+      return { rows, spawns };
+    }
 
     // The seam between two biomes. Nothing else goes in it — a rest room with
     // an enemy in it is not a rest room.

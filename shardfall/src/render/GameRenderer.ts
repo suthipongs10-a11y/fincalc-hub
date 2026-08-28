@@ -157,6 +157,28 @@ export class GameRenderer {
           this.juice.burst(0xff2d55);
           this.juice.hitStop('hard');
           break;
+        case 'bossHit':
+          this.juice.shake(1);
+          this.juice.hitStop('hard');
+          this.debris.spawn(e.x, e.y, 8, 0xffffff, [1.6, 3]);
+          break;
+        case 'clang':
+          this.debris.spawn(e.x, e.y, 4, 0xd8d8d8, [1, 2]);
+          break;
+        case 'bossDown':
+          // GDD calls this the moment people record. It gets everything.
+          this.juice.shake(2);
+          this.juice.hitStop('boss');
+          this.juice.slowMo(0.6);
+          this.juice.burst(0xfff0a0);
+          this.juice.ring(e.x, e.y, 0xfff0a0);
+          this.debris.spawn(e.x, e.y, 40, 0xffd23f, [2, 5]);
+          this.floats?.add('!', e.x, e.y, 2, '#ffd23f');
+          break;
+        case 'shielded':
+          this.juice.burst(0x7ff6ff);
+          this.juice.shake(1);
+          break;
         case 'reward':
           // GDD section 3.2: the combo tiers are the moments worth slowing for.
           this.juice.slowMo();

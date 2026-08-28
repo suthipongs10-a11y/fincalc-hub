@@ -51,6 +51,14 @@ export type RunEvent =
   | { t: 'bought'; id: string; price: number }
   /** The floor opened and the descent continues. */
   | { t: 'dive'; zone: number }
+  /** A boss arrived. */
+  | { t: 'bossIn'; key: string; name: string }
+  /** A boss took damage, or a shot rang off its armour. */
+  | { t: 'bossHit'; x: number; y: number }
+  /** The player reached the rest room with the boss still up. It breaks off. */
+  | { t: 'bossFled'; key: string }
+  /** A boss died. The screen is about to fill with crystals. */
+  | { t: 'bossDown'; key: string; x: number; y: number; reward: number }
   /** A shield soaked a hit that would have cost a heart. */
   | { t: 'shielded'; x: number; y: number }
   | { t: 'gameover'; reason: 'water' | 'hearts' };

@@ -5,7 +5,7 @@ import { ENEMY_KEYS } from '@/config/enemies';
 import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, REST, TNT } from '@/config/materials';
 import { Grid } from '@/core/Grid';
 import { difficultyAt, hasFreeGap, isPassable, LevelGen } from '@/core/LevelGen';
-import { isRestLayer } from '@/core/Zone';
+import { isBossLayer, isRestLayer } from '@/core/Zone';
 import { Rng } from '@/core/Rng';
 import type { Enemy } from '@/core/Enemy';
 
@@ -174,11 +174,24 @@ describe('LevelGen', () => {
     rows.forEach((layer, L) => {
       if (L > 0 && isCluster(layer)) at.push(L);
     });
-    expect(at.length).toBeGreaterThan(30);
+    expect(at.length).toBeGreaterThan(20);
     for (let i = 1; i < at.length; i++) {
       const gap = at[i] - at[i - 1];
-      expect(gap).toBeGreaterThanOrEqual(T.GEN.bigClusterEvery[0]);
-      expect(gap).toBeLessThanOrEqual(T.GEN.bigClusterEvery[1]);
+      // The schedule counts layers, so the gap is never shorter than it.
+      expect(gap, `gap after layer ${at[i - 1]}`).toBeGreaterThanOrEqual(T.GEN.bigClusterEvery[0]);
+      // It can be longer, though, and that is not the schedule slipping: a
+      // rest room or a boss arena takes its layer for itself, so a cluster
+      // that came due inside one waits for the next layer that can hold it.
+      // A boss band is seven layers deep, which is longer than the schedule
+      // itself — subtract what could not have held a cluster and what is left
+      // is the interval being tested.
+      let skipped = 0;
+      for (let L = at[i - 1] + 1; L < at[i]; L++) {
+        if (isRestLayer(L) || isBossLayer(L)) skipped++;
+      }
+      expect(gap - skipped, `gap after layer ${at[i - 1]}`).toBeLessThanOrEqual(
+        T.GEN.bigClusterEvery[1]
+      );
     }
   });
 

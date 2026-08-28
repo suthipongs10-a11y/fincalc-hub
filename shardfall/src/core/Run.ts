@@ -1,4 +1,4 @@
-import { T, PROTO, PLACEMENT, RULES, ZONE } from '@/config/tuning';
+import { T, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
   BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
@@ -8,6 +8,11 @@ import {
   STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
 } from '@/config/items';
 import { zoneAtM } from './Zone';
+import { bossForZone } from '@/config/bosses';
+import {
+  blastBoss, bossParts, hitBoss, makeBoss, updateBoss, type Boss,
+} from './Boss';
+import { makeEnemy } from './Enemy';
 import { biomeAtM, loopAtM, loopSpeed, type Biome } from '@/config/biomes';
 import { Grid } from './Grid';
 import { LevelGen } from './LevelGen';
@@ -64,6 +69,18 @@ export interface Fuse {
   t: number;
 }
 
+/** Dynamite the ghost digger drops. Shooting one is the whole fight. */
+export interface Bomb {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fuse: number;
+  /** Seconds before a shot can set it off. Stops point-blank accidents. */
+  arming: number;
+  dead: boolean;
+}
+
 /** A piece of a big rock, on its way down onto whatever is beneath it. */
 export interface Chunk {
   x: number;
@@ -94,6 +111,13 @@ export class Run {
   items: Item[] = [];
   fuses: Fuse[] = [];
   chunks: Chunk[] = [];
+  bombs: Bomb[] = [];
+  /** The boss currently being fought, if any. */
+  boss: Boss | null = null;
+  /** Zones whose boss has already appeared. */
+  private bossDone = new Set<number>();
+  private bossReward = 0;
+  private bossProof = false;
   events: RunEvent[] = [];
 
   state: RunState = 'playing';
@@ -167,7 +191,7 @@ export class Run {
   priceFor(id: StockId): number {
     const item = STOCK.find((s) => s.id === id);
     if (!item) return Infinity;
-    return priceOf(item, this.zone, this.has('frequentrest') ? ZONE.restDiscount : 0);
+    return priceOf(item, this.zone, this.has('regular') ? ZONE.restDiscount : 0);
   }
 
   /** The biome the player is currently in. Read by the rules and the HUD. */
@@ -282,10 +306,21 @@ export class Run {
    * bang — GDD section 3.2 calls that the moment people record.
    */
   private explode(c: number, r: number): void {
-    const R = PLACEMENT.blastRadius;
-    const x = Run.cellX(c);
-    const y = Run.cellY(r);
     this.grid.set(c, r, EMPTY);
+    this.blastAt(Run.cellX(c), Run.cellY(r));
+  }
+
+  /**
+   * One blast, wherever it happens.
+   *
+   * Dynamite in the wall and dynamite dropped by the ghost digger have to do
+   * exactly the same thing, or the boss fight becomes a special case that
+   * behaves differently from the mechanic it is built on.
+   */
+  private blastAt(x: number, y: number): void {
+    const R = PLACEMENT.blastRadius;
+    const c = Math.floor(x / T.TILE);
+    const r = Math.floor(y / T.TILE);
 
     let cleared = 0;
     for (let dr = -R; dr <= R; dr++) {
@@ -308,6 +343,11 @@ export class Run {
       if (e.alive && Math.abs(e.x + e.w / 2 - x) < reach && Math.abs(e.y + e.h / 2 - y) < reach) {
         this.kill(e);
       }
+    }
+    // The one way into an armoured boss.
+    if (this.boss && blastBoss(this.boss, x, y, 1)) {
+      this.emit({ t: 'bossHit', x, y });
+      if (!this.boss.alive) this.bossDown();
     }
     // The fuse only means something if standing next to it is a mistake.
     if (Math.abs(this.px - x) < reach && Math.abs(this.py - y) < reach) {
@@ -392,6 +432,46 @@ export class Run {
     this.emit({ t: 'spark', x, y });
   };
 
+  /**
+   * A shot arriving somewhere that is not a block or an enemy.
+   *
+   * Dynamite in mid-air goes off, which is the ghost digger fight in one line.
+   * A boss takes the hit, rings off its plating, or is missed entirely — and
+   * the player has to be able to hear the difference or they cannot learn
+   * where the joints are.
+   */
+  private shootSpecial = (b: Bullet, x: number, y: number): boolean => {
+    for (const bomb of this.bombs) {
+      if (bomb.dead || bomb.arming > 0) continue;
+      if (Math.abs(bomb.x - x) < 12 && Math.abs(bomb.y - y) < 12) {
+        bomb.dead = true;
+        this.blastAt(bomb.x, bomb.y);
+        return true;
+      }
+    }
+
+    if (!this.boss) return false;
+    /*
+     * The digger is armoured except while it is down here digging.
+     *
+     * Making the blast the ONLY way in read well on paper and was unwinnable
+     * in practice: it needed the boss, a bomb and the player to line up inside
+     * seventy pixels, on a timer, while the boss was actively diving at the
+     * player. Exposing it during the dive is the readable version of the same
+     * idea — and its dynamite still hurts it, so the trick GDD describes stays
+     * the fast way rather than the only way.
+     */
+    const armoured = this.bossProof && this.boss.diving <= 0;
+    const result = hitBoss(this.boss, x, y, b.dmg, armoured);
+    if (result === null) return false;
+    if (result === 'clang') this.emit({ t: 'clang', x, y });
+    else {
+      this.emit({ t: 'bossHit', x, y });
+      if (!this.boss.alive) this.bossDown();
+    }
+    return true;
+  };
+
   /** What the enemies are allowed to know about the world. */
   private get enemyWorld() {
     return {
@@ -410,6 +490,7 @@ export class Run {
       breakTile: this.breakTile,
       damage: this.damage,
       spark: this.spark,
+      special: this.shootSpecial,
     };
   }
 
@@ -435,6 +516,158 @@ export class Run {
     if (p.hearts <= 0) this.gameOver('hearts');
   }
 
+  // -------------------------------------------------------------- boss ---
+
+  /**
+   * Bring the boss in for the last stretch of its zone.
+   *
+   * It arrives while the player is still falling, which is the shape GDD
+   * section 5 asks for — the descent never stops for it.
+   */
+  private stepBoss(dt: number): void {
+    const zone = this.zone;
+    if (!this.boss && !this.bossDone.has(zone)) {
+      const def = bossForZone(zone);
+      const untilRest = (zone + 1) * T.ZONE_M - this.depth;
+      if (def && untilRest <= BOSS.bandM) {
+        this.bossDone.add(zone);
+        this.boss = makeBoss(def, T.W / 2 - 27, this.player.y + BOSS.offsetY);
+        this.bossReward = def.reward;
+        this.bossProof = def.bulletProof === true;
+        this.emit({ t: 'bossIn', key: def.key, name: def.name });
+      }
+    }
+
+    const boss = this.boss;
+    if (!boss) return;
+
+    for (const action of updateBoss(boss, {
+      px: this.px,
+      py: this.py,
+      groundY: this.groundBelow(),
+      loopSpeed: loopSpeed(this.loop),
+    }, dt)) {
+      if (action.t === 'bomb') {
+        this.bombs.push({
+          x: action.x, y: action.y, vx: action.vx, vy: 0,
+          fuse: BOSS.bombFuse, arming: BOSS.bombArm, dead: false,
+        });
+        this.emit({ t: 'fuse', x: action.x, y: action.y, seconds: BOSS.bombFuse });
+      } else {
+        // It calls the biome's own enemies down, not a special boss minion.
+        const key = this.rng.play.pick(this.biome.enemies);
+        this.enemies.push(makeEnemy(key, action.x, action.y, this.rng.play.sign()));
+      }
+    }
+
+    /*
+     * A boss carves its way through the level.
+     *
+     * Not decoration — it is what makes the fight possible at all. A boss that
+     * holds station 150 px below the player has whole floors between them, and
+     * a pistol shot dies in the first block it touches: the first version of
+     * this fight was unwinnable for exactly that reason, and it took a
+     * diagnostic to see it rather than a play-through. Bedrock and the rest
+     * floor still stop it, so the arena keeps its shape.
+     */
+    for (const part of bossParts(boss)) {
+      const c0 = Math.floor(part.x / T.TILE);
+      const c1 = Math.floor((part.x + part.w) / T.TILE);
+      const r0 = Math.floor(part.y / T.TILE);
+      const r1 = Math.floor((part.y + part.h) / T.TILE);
+      for (let rr = r0; rr <= r1; rr++) {
+        for (let cc = c0; cc <= c1; cc++) {
+          if (breakable(this.grid.tile(cc, rr))) this.damageTile(cc, rr, 255);
+        }
+      }
+    }
+
+    // Touching it hurts, whichever part.
+    if (this.player.inv <= 0) {
+      for (const part of bossParts(boss)) {
+        if (overlaps(this.player, part as typeof this.player)) {
+          this.hurt(this.px < part.x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
+          break;
+        }
+      }
+    }
+
+    // Standing on the rest floor with the boss still up is the fight: the
+    // player has a floor to refill from and the water still coming.
+  }
+
+  /**
+   * Top of the nearest floor under the player.
+   *
+   * `restOnly` asks specifically for a rest-room floor, which is the one thing
+   * a boss must never sink below — it is unbreakable and it is where the fight
+   * ends up. Scattered bedrock does NOT count: it is a cell or two wide and a
+   * boss goes round it, and treating it as a wall pinned bosses on top of the
+   * player through the whole descent, killing ninety-seven runs in a hundred.
+   */
+  private groundBelow(): number {
+    const c = Math.floor(this.px / T.TILE);
+    const from = Math.floor((this.player.y + this.player.h) / T.TILE);
+    for (let r = from; r < from + 30; r++) {
+      if (this.grid.solid(c, r)) return r * T.TILE;
+    }
+    return this.player.y + T.H / 2;
+  }
+
+  /** Fifty crystals across the screen — GDD calls this the clip people record. */
+  private bossDown(): void {
+    const boss = this.boss;
+    if (!boss) return;
+    const reward = this.bossReward;
+    const x = boss.x + boss.w / 2;
+    const y = boss.y + boss.h / 2;
+    for (let i = 0; i < reward; i++) {
+      this.items.push({
+        x: x + this.rng.play.range(-60, 60),
+        y: y + this.rng.play.range(-40, 40),
+        vx: this.rng.play.range(-220, 220),
+        vy: this.rng.play.range(-320, -60),
+        kind: 'gem',
+        got: false,
+      });
+    }
+    this.emit({ t: 'bossDown', key: boss.key, x, y, reward });
+    this.boss = null;
+    // If they were already standing on the room it was guarding, it opens now.
+    const p = this.player;
+    if (p.ground) {
+      const rr = Math.floor((p.y + p.h) / T.TILE);
+      const cc = Math.floor(this.px / T.TILE);
+      if (materialOf(this.grid.tile(cc, rr))?.name === 'rest') this.enterRest();
+    }
+  }
+
+  /** Dropped dynamite: falls, lands, and goes off — or goes off when shot. */
+  private stepBombs(dt: number): void {
+    if (this.bombs.length === 0) return;
+    for (const b of this.bombs) {
+      if (b.arming > 0) b.arming -= dt;
+      b.vy = Math.min(b.vy + T.G * dt, PLACEMENT.chunkFallMax);
+      b.x += b.vx * dt;
+      b.x = Math.max(T.TILE + 4, Math.min(T.W - T.TILE - 4, b.x));
+      b.y += b.vy * dt;
+      b.vx *= 0.985;
+      const r = Math.floor((b.y + 8) / T.TILE);
+      const c = Math.floor(b.x / T.TILE);
+      if (this.grid.solid(c, r)) {
+        b.y = r * T.TILE - 8;
+        b.vy = 0;
+        b.vx *= 0.6;
+      }
+      b.fuse -= dt;
+      if (b.fuse <= 0) {
+        b.dead = true;
+        this.blastAt(b.x, b.y);
+      }
+    }
+    this.bombs = this.bombs.filter((b) => !b.dead);
+  }
+
   // -------------------------------------------------------------- rest ---
 
   /**
@@ -448,6 +681,13 @@ export class Run {
   private enterRest(): void {
     const zone = this.zone;
     if (this.phase === 'resting' || this.restDone.has(zone)) return;
+    // Reaching the room ends the fight. The boss breaks off and the reward
+    // goes with it: beating one is worth 60-120 crystals, so outrunning it is
+    // a real choice with a real cost rather than a way to skip content.
+    if (this.boss?.alive) {
+      this.emit({ t: 'bossFled', key: this.boss.key });
+      this.boss = null;
+    }
     this.phase = 'resting';
     this.restZone = zone;
     this.restDone.add(zone);
@@ -460,7 +700,7 @@ export class Run {
   /** Cards the player has not already taken, drawn without repeats. */
   private drawOffer(): UpgradeId[] {
     const pool = UPGRADES.map((u) => u.id).filter((id) => !this.upgrades.has(id));
-    const want = UPGRADE_CHOICES + (this.has('frequentrest') ? 1 : 0);
+    const want = UPGRADE_CHOICES + (this.has('regular') ? 1 : 0);
     const out: UpgradeId[] = [];
     while (out.length < want && pool.length > 0) {
       out.push(pool.splice(this.rng.play.int(0, pool.length), 1)[0]);
@@ -635,6 +875,8 @@ export class Run {
 
     this.stepFuses(dt);
     this.stepChunks(dt);
+    this.stepBombs(dt);
+    this.stepBoss(dt);
 
     // --- bullets ---
     for (const b of this.bullets) {

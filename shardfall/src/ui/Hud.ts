@@ -1,6 +1,8 @@
 import { T, RULES } from '@/config/tuning';
 import { GUNS } from '@/config/guns';
 import type { Run } from '@/core/Run';
+import { BOSSES } from '@/config/bosses';
+import { bossHealth } from '@/core/Boss';
 import { paletteAtM } from '@/render/palette';
 import { t } from '@/i18n';
 
@@ -13,6 +15,10 @@ import { t } from '@/i18n';
  * the game is being measured against.
  */
 
+function bossNameOf(key: string): string {
+  return BOSSES.find((b) => b.key === key)?.name ?? 'hud.boss';
+}
+
 export class Hud {
   private readonly root: HTMLElement;
   private readonly depth: HTMLElement;
@@ -22,6 +28,9 @@ export class Hud {
   private readonly ammo: HTMLElement;
   private readonly gun: HTMLElement;
   private readonly combo: HTMLElement;
+  private readonly boss: HTMLElement;
+  private readonly bossName: HTMLElement;
+  private readonly bossBar: HTMLElement;
   private readonly air: HTMLElement;
   private readonly airBar: HTMLElement;
 
@@ -31,6 +40,7 @@ export class Hud {
   private lastCombo = 0;
   private lastAir = Number.NaN;
   private lastShield = -1;
+  private lastBoss = Number.NaN;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -41,7 +51,8 @@ export class Hud {
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
-      '</div><div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
+      '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
+      '<div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
@@ -50,6 +61,9 @@ export class Hud {
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
     this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
     this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
+    this.boss = this.root.querySelector('.hud__boss') as HTMLElement;
+    this.bossName = this.boss.querySelector('span') as HTMLElement;
+    this.bossBar = this.boss.querySelector('i') as HTMLElement;
     this.air = this.root.querySelector('.hud__air') as HTMLElement;
     this.airBar = this.air.querySelector('i') as HTMLElement;
     parent.append(this.root);
@@ -74,6 +88,7 @@ export class Hud {
     // would skip the first write and leave the bar however the markup left it.
     this.lastAir = Number.NaN;
     this.lastShield = -1;
+    this.lastBoss = Number.NaN;
   }
 
   update(run: Run): void {
@@ -123,6 +138,18 @@ export class Hud {
       this.lastGun = run.gunKey;
       this.gun.textContent = t(GUNS[run.gunKey].key);
       this.ammo.style.setProperty('--ammo-col', GUNS[run.gunKey].col);
+    }
+
+    // A boss bar, only while there is a boss. It is the one thing on screen
+    // that says how much longer this is going to take.
+    const health = run.boss?.alive ? Math.round(bossHealth(run.boss) * 100) : -1;
+    if (health !== this.lastBoss) {
+      this.lastBoss = health;
+      this.boss.hidden = health < 0;
+      if (health >= 0 && run.boss) {
+        this.bossBar.style.width = `${health}%`;
+        this.bossName.textContent = t(bossNameOf(run.boss.key));
+      }
     }
 
     // The air meter appears only where the player can drown, so the HUD never

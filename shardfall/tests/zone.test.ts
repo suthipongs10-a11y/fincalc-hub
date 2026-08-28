@@ -104,7 +104,7 @@ describe('the rest room', () => {
     expect(run.offer.length).toBe(UPGRADE_CHOICES);
 
     const rich = atRest(1, 11);
-    rich.upgrades.add('frequentrest');
+    rich.upgrades.add('regular');
     advance(rich, 1.5);
     expect(rich.offer.length).toBe(UPGRADE_CHOICES + 1);
   });
@@ -162,7 +162,7 @@ describe('the shop', () => {
     const run = atRest(1);
     advance(run, 1.5);
     const full = run.priceFor('heart');
-    run.upgrades.add('frequentrest');
+    run.upgrades.add('regular');
     expect(run.priceFor('heart')).toBeLessThan(full);
   });
 

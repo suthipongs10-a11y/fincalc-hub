@@ -1,4 +1,4 @@
-import { T } from '@/config/tuning';
+import { T, BOSS } from '@/config/tuning';
 import { initI18n } from '@/i18n';
 import { randomSeed } from '@/core/Rng';
 import { Run } from '@/core/Run';
@@ -109,11 +109,33 @@ function mount(): void {
       run.waterY = run.player.y - T.H * 0.6;
     };
 
+    /**
+     * Drop the player into a zone's boss band, with the fight about to start.
+     *
+     * The same reason as `toZone`, for the screen that carries the most at
+     * once: a boss, its body segments, its bombs or its summons, and whatever
+     * the biome was already spawning. That is the picture the section 3 budget
+     * has to hold, and it is 120 m past where a scripted player ever gets.
+     */
+    const toBoss = (zone: number): void => {
+      if (!run) return;
+      const metres = (zone + 1) * T.ZONE_M - BOSS.bandM + 1;
+      const row = Math.round((metres * T.PX_PER_M) / T.TILE);
+      run.gen.to(run.grid, row + 40, run.enemies);
+      run.player.x = T.W / 2 - run.player.w / 2;
+      run.player.y = row * T.TILE - run.player.h - 60;
+      run.player.vy = 0;
+      run.depth = metres;
+      run.camY = run.player.y - T.H * 0.42;
+      run.waterY = run.player.y - T.H * 0.6;
+    };
+
     (globalThis as unknown as Record<string, unknown>).__shardfall = {
       stage,
       renderer,
       startRun,
       toZone,
+      toBoss,
       get run() {
         return run;
       },

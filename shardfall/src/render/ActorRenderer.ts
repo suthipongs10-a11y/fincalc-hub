@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PROTO } from '@/config/tuning';
 import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
+import { BOSSES } from '@/config/bosses';
 import { defOf } from '@/core/Enemy';
 import { GEM_COLOR } from './palette';
 
@@ -25,12 +26,19 @@ const MAX_ENEMIES = 48;
 const MAX_ITEMS = 32;
 const MAX_BULLETS = 64;
 const MAX_CHUNKS = 24;
+const MAX_BOSS_PARTS = 12;
+const MAX_BOMBS = 8;
 
 /** Colours that do not change with depth: the player reads them as state. */
 const SKIN = 0xffd7b5;
 const SUIT = 0xffb74d;
 const HELMET = 0xffee58;
 const BOOT = 0x37474f;
+
+/** Each boss has its own colour, taken from the table rather than the depth. */
+function bossColour(key: string): number {
+  return BOSSES.find((b) => b.key === key)?.colour ?? 0xffffff;
+}
 
 function instanced(
   geo: THREE.BufferGeometry,
@@ -60,6 +68,8 @@ export class ActorRenderer {
   private readonly items: THREE.InstancedMesh;
   private readonly bullets: THREE.InstancedMesh;
   private readonly chunks: THREE.InstancedMesh;
+  private readonly bossParts: THREE.InstancedMesh;
+  private readonly bombs: THREE.InstancedMesh;
 
   private readonly dummy = new THREE.Object3D();
   private readonly colour = new THREE.Color();
@@ -133,6 +143,20 @@ export class ActorRenderer {
       MAX_CHUNKS,
       parent
     );
+    // A boss is drawn from its own parts, so an armoured plate and a soft
+    // joint look different — the player has to be able to see where to shoot.
+    this.bossParts = instanced(
+      new THREE.BoxGeometry(1, 1, 22),
+      lambert(0xffffff, { emissive: 0x1a1020 }),
+      MAX_BOSS_PARTS,
+      parent
+    );
+    this.bombs = instanced(
+      new THREE.IcosahedronGeometry(9),
+      lambert(0xd94141, { emissive: 0x5a0f0f }),
+      MAX_BOMBS,
+      parent
+    );
   }
 
   sync(run: Run): void {
@@ -141,9 +165,11 @@ export class ActorRenderer {
     this.syncItems(run);
     this.syncBullets(run);
     this.syncChunks(run);
+    this.syncBoss(run);
     this.used =
       this.walkers.count + this.spikes.count + this.bats.count +
-      this.items.count + this.bullets.count + this.chunks.count;
+      this.items.count + this.bullets.count + this.chunks.count +
+      this.bossParts.count + this.bombs.count;
   }
 
   private syncPlayer(run: Run): void {
@@ -274,6 +300,53 @@ export class ActorRenderer {
       n++;
     }
     this.commit(this.chunks, n, false);
+  }
+
+  private syncBoss(run: Run): void {
+    let n = 0;
+    const boss = run.boss;
+    if (boss?.alive) {
+      const parts = boss.segments.length > 0
+        ? boss.segments.filter((s) => s.alive)
+        : [{ x: boss.x, y: boss.y, w: boss.w, h: boss.h, armored: false }];
+      for (const part of parts) {
+        if (n >= MAX_BOSS_PARTS) break;
+        const armored = 'armored' in part && part.armored;
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(part.w, part.h, 1);
+        this.dummy.position.set(
+          Scene.x(part.x + part.w / 2),
+          Scene.y(part.y + part.h / 2),
+          Scene.PLAY_PLANE
+        );
+        this.dummy.updateMatrix();
+        this.bossParts.setMatrixAt(n, this.dummy.matrix);
+        // White while it is taking a hit; plating reads darker than the soft
+        // parts so the place to shoot is visible without a tutorial.
+        this.colour.setHex(
+          boss.flash > 0 ? 0xffffff : armored ? 0x5c5560 : bossColour(boss.key)
+        );
+        this.bossParts.setColorAt(n, this.colour);
+        n++;
+      }
+      this.dummy.scale.setScalar(1);
+    }
+    this.commit(this.bossParts, n, true);
+
+    let b = 0;
+    for (const bomb of run.bombs) {
+      if (b >= MAX_BOMBS) break;
+      this.dummy.rotation.set(bomb.y * 0.02, bomb.x * 0.02, 0);
+      // Swells as its fuse runs down, which is the only warning it gives.
+      const urgency = 1 + Math.max(0, 1 - bomb.fuse / 2) * 0.4;
+      this.dummy.scale.setScalar(urgency);
+      this.dummy.position.set(Scene.x(bomb.x), Scene.y(bomb.y), Scene.PLAY_PLANE);
+      this.dummy.updateMatrix();
+      this.bombs.setMatrixAt(b, this.dummy.matrix);
+      b++;
+    }
+    this.dummy.scale.setScalar(1);
+    this.commit(this.bombs, b, false);
   }
 
   private commit(mesh: THREE.InstancedMesh, count: number, colours: boolean): void {

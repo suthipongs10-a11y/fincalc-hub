@@ -36,6 +36,12 @@ export interface BulletWorld {
   breakTile(c: number, r: number): boolean;
   damage(e: Enemy, dmg: number, x: number, y: number): void;
   spark(x: number, y: number): void;
+  /**
+   * Anything that is neither a block nor an enemy — dropped dynamite, a boss.
+   * Returns true when the shot is spent on it. One hook rather than a list of
+   * special cases inside the bullet, which knows about none of them.
+   */
+  special?(b: Bullet, x: number, y: number): boolean;
 }
 
 /**
@@ -89,6 +95,11 @@ export function stepBullet(b: Bullet, world: BulletWorld, dt: number): void {
       } else {
         world.spark(b.x, b.y);
       }
+      b.dead = true;
+      break;
+    }
+
+    if (world.special?.(b, b.x, b.y)) {
       b.dead = true;
       break;
     }

@@ -85,8 +85,8 @@
   "up.collector.name": "Collector",
   "up.collector.desc": "Crystals ×2",
   "up.collector.cost": "Max hearts −1",
-  "up.frequentrest.name": "Frequent Rest",
-  "up.frequentrest.desc": "Shop 10% off, and a fourth upgrade card",
+  "up.regular.name": "Regular Customer",
+  "up.regular.desc": "Shop 10% off, and a fourth upgrade card",
   "up.bloodmoney.name": "Blood Money",
   "up.bloodmoney.desc": "Every 10 enemies gives a heart",
   "up.spikearmor.name": "Spiked Armour",
@@ -117,5 +117,10 @@
   "rest.gems": "{n} crystals",
   "rest.taken": "Taken",
   "rest.cant": "Not enough crystals",
-  "hud.shield": "Shield {n}"
+  "hud.shield": "Shield {n}",
+  "boss.centipede": "Giant Centipede",
+  "boss.digger": "Ghost Digger",
+  "boss.naga": "Naga",
+  "hud.boss": "Boss",
+  "boss.down": "Boss down!"
 }

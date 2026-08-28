@@ -110,7 +110,7 @@ export class Juice {
     this.ringT[i] = RING_SECONDS;
   }
 
-  slowMo(seconds = T.JUICE.slowMoS): void {
+  slowMo(seconds: number = T.JUICE.slowMoS): void {
     this.slow = Math.max(this.slow, seconds);
   }
 

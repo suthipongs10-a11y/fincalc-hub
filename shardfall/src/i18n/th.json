@@ -85,8 +85,8 @@
   "up.collector.name": "นักสะสม",
   "up.collector.desc": "คริสตัลที่ได้ ×2",
   "up.collector.cost": "หัวใจสูงสุด −1",
-  "up.frequentrest.name": "ห้องพักบ่อย",
-  "up.frequentrest.desc": "ร้านลด 10% + เลือกอัปเกรดได้ 4 ใบ",
+  "up.regular.name": "บัตรลูกค้าประจำ",
+  "up.regular.desc": "ร้านลด 10% + เลือกอัปเกรดได้ 4 ใบ",
   "up.bloodmoney.name": "เลือดจากศพ",
   "up.bloodmoney.desc": "ทุก 10 ศัตรู +1 หัวใจ",
   "up.spikearmor.name": "เกราะหนาม",
@@ -117,5 +117,10 @@
   "rest.gems": "คริสตัล {n}",
   "rest.taken": "เลือกแล้ว",
   "rest.cant": "คริสตัลไม่พอ",
-  "hud.shield": "โล่ {n}"
+  "hud.shield": "โล่ {n}",
+  "boss.centipede": "ตะขาบยักษ์",
+  "boss.digger": "รถขุดผี",
+  "boss.naga": "พญานาค",
+  "hud.boss": "บอส",
+  "boss.down": "บอสล้ม!"
 }
