@@ -148,6 +148,9 @@ GDD §6 เขียน *"ซื้อขาด**หรือ**ปลดล็�
   ย้ายเกมออกไป repo ใหม่เมื่อไร ต้องยกไฟล์นี้ไปด้วย
 - tag ใช้ชื่อ **`shardfall-m0-done`** ไม่ใช่ `m0-done` เฉยๆ ตาม §7 เพราะ repo นี้มี 3 โปรเจกต์
   ถ้า sky-climber แท็ก milestone บ้างจะชนกันทันที (tag ใน git มีชื่อเดียวทั้ง repo)
+- **tag ยังขึ้น GitHub ไม่ได้** — environment ที่ผมรันอยู่ push ได้เฉพาะ branch ที่กำหนดไว้
+  (push tag โดน 403) tag จึงมีอยู่ในเครื่องผมเท่านั้น · commit อยู่บน branch เรียบร้อยแล้ว
+  ถ้าอยากได้ tag บน GitHub: `git tag -a shardfall-m0-done <sha> && git push origin shardfall-m0-done`
 
 ### 9. เกณฑ์ "ผ่านงบ" อัตโนมัติ — ทำไปแล้วแบบอนุรักษ์นิยม
 
