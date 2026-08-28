@@ -56,25 +56,25 @@ export interface EnemyDef {
 
 const list: EnemyDef[] = [
   // --- 1. farmland: the tutorial. Nothing here has a trick. ---
-  { key: 'worm', name: 'enemy.worm', role: 'stomp', hp: 1, speed: 0.8, w: 22, h: 16, colour: 0xe08fa8 },
+  { key: 'worm', name: 'enemy.worm', role: 'stomp', hp: 1, speed: 0.8, w: 22, h: 16, colour: 0xf7b8cc },
   { key: 'porcupine', name: 'enemy.porcupine', role: 'spike', hp: 2, speed: 0.9, w: 22, h: 20, colour: 0xe3cf9a },
   // Role 3 is "pressure from above" and GDD gives the farmland a grasshopper
   // for it. It does the job by jumping rather than flying, which is what the
   // `hops` flag means for this role — see `updateEnemy`.
   { key: 'grasshopper', name: 'enemy.grasshopper', role: 'flier', hp: 1, speed: 0.8, w: 18, h: 18, colour: 0x9ccc65, hops: true },
   { key: 'centipede', name: 'enemy.centipede', role: 'wall', hp: 1, speed: 0.9, w: 14, h: 24, colour: 0xf5b45c },
-  { key: 'fieldcrab', name: 'enemy.fieldcrab', role: 'tank', hp: 3, speed: 0.6, w: 28, h: 22, colour: 0xff8a5c },
+  { key: 'fieldcrab', name: 'enemy.fieldcrab', role: 'tank', hp: 3, speed: 0.6, w: 28, h: 22, colour: 0xffb08c },
 
   // --- 2. limestone ---
   { key: 'cavemoth', name: 'enemy.cavemoth', role: 'stomp', hp: 1, speed: 0.9, w: 20, h: 18, colour: 0xf0e2c0 },
   { key: 'spinebat', name: 'enemy.spinebat', role: 'spike', hp: 2, speed: 1.1, w: 20, h: 16, colour: 0xd4b8ff },
   { key: 'batswarm', name: 'enemy.batswarm', role: 'flier', hp: 1, speed: 1.2, w: 20, h: 14, colour: 0xbccdf5 },
   { key: 'gecko', name: 'enemy.gecko', role: 'wall', hp: 2, speed: 1.1, w: 16, h: 26, colour: 0x7ee08a },
-  { key: 'dripsnail', name: 'enemy.dripsnail', role: 'tank', hp: 3, speed: 0.5, w: 26, h: 24, colour: 0xd9a86a, ambush: true },
+  { key: 'dripsnail', name: 'enemy.dripsnail', role: 'tank', hp: 3, speed: 0.5, w: 26, h: 24, colour: 0xf0c894, ambush: true },
 
   // --- 3. abandoned mine ---
   { key: 'minerat', name: 'enemy.minerat', role: 'stomp', hp: 1, speed: 1.2, w: 20, h: 16, colour: 0xc9c9c9 },
-  { key: 'spiketrap', name: 'enemy.spiketrap', role: 'spike', hp: 99, speed: 0, w: 24, h: 14, colour: 0xff8a52, stationary: true },
+  { key: 'spiketrap', name: 'enemy.spiketrap', role: 'spike', hp: 99, speed: 0, w: 24, h: 14, colour: 0xffae7a, stationary: true },
   { key: 'lanternghost', name: 'enemy.lanternghost', role: 'flier', hp: 1, speed: 0.9, w: 20, h: 20, colour: 0xffe082, ghost: true },
   { key: 'ghostminer', name: 'enemy.ghostminer', role: 'wall', hp: 2, speed: 1, w: 18, h: 26, colour: 0xb8cbd6, ghost: true },
   { key: 'ghostcart', name: 'enemy.ghostcart', role: 'tank', hp: 3, speed: 2.2, w: 30, h: 20, colour: 0xe0ac7a },
@@ -90,12 +90,12 @@ const list: EnemyDef[] = [
   { key: 'flyingfish', name: 'enemy.flyingfish', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 16, colour: 0x6fe3f0, hops: true },
   { key: 'seaurchin', name: 'enemy.seaurchin', role: 'spike', hp: 99, speed: 0, w: 22, h: 22, colour: 0xc7a6ff, stationary: true },
   { key: 'piranha', name: 'enemy.piranha', role: 'flier', hp: 1, speed: 1.5, w: 20, h: 14, colour: 0xffa06b, chases: true },
-  { key: 'wallsquid', name: 'enemy.wallsquid', role: 'wall', hp: 2, speed: 1.2, w: 18, h: 24, colour: 0xdf8ae8 },
+  { key: 'wallsquid', name: 'enemy.wallsquid', role: 'wall', hp: 2, speed: 1.2, w: 18, h: 24, colour: 0xefb0f5 },
   { key: 'giantturtle', name: 'enemy.giantturtle', role: 'tank', hp: 99, speed: 0.5, w: 32, h: 24, colour: 0x7fd07f, armored: true },
 
   // --- 6. lava ---
   { key: 'lavafrog', name: 'enemy.lavafrog', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 20, colour: 0xff8a65, hops: true },
-  { key: 'hotrock', name: 'enemy.hotrock', role: 'spike', hp: 3, speed: 0.8, w: 24, h: 22, colour: 0xff7a3c },
+  { key: 'hotrock', name: 'enemy.hotrock', role: 'spike', hp: 3, speed: 0.8, w: 24, h: 22, colour: 0xffa76e },
   { key: 'firespirit', name: 'enemy.firespirit', role: 'flier', hp: 1, speed: 1.3, w: 20, h: 22, colour: 0xffca28, ghost: true, chases: true },
   { key: 'firesnake', name: 'enemy.firesnake', role: 'wall', hp: 2, speed: 1.4, w: 14, h: 30, colour: 0xffe2c0 },
   { key: 'stonegolem', name: 'enemy.stonegolem', role: 'tank', hp: 5, speed: 0.5, w: 34, h: 32, colour: 0xd8b48c, crumbles: true, bounty: 4 },

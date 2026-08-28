@@ -27,6 +27,9 @@ import { SpriteBatch } from './pixel/SpriteBatch';
 const MAX_BULLETS = 64;
 const MAX_CHUNKS = 24;
 
+/** How much bigger the player is drawn than the box it collides with. */
+const PLAYER_SCALE = 1.25;
+
 /** Enraged enemies are repainted, because they are a different threat now. */
 const ANGRY = 0xff2d55;
 const FLASH = 0xffffff;
@@ -88,17 +91,32 @@ export class ActorRenderer {
 
   private syncPlayer(run: Run): void {
     const p = run.player;
-    // Blink while invulnerable, the same cadence the prototype uses.
-    if (p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0) return;
+
+    /*
+     * Invulnerable: flash, do not vanish.
+     *
+     * The prototype blinks the player off every other frame for the whole 1.5
+     * seconds, and the owner's screenshot is what that actually looks like —
+     * "ตัวละครหายไป", a run where the one thing you are steering is missing
+     * from half the frames you need it in. It flashes white instead now: the
+     * same signal, on a sprite that is always there to be steered.
+     */
+    const blink =
+      p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0 ? { tint: 0xffffff, mix: 0.8 } : {};
 
     // Squash keeps volume, and the feet stay on the floor: a sprite squashed
     // about its own centre would lift off the ground on every landing, which
     // is the one frame the player is looking at it.
     const squash = p.squash;
-    const size = Math.max(p.w, p.h);
+    // Drawn a quarter larger than the box it collides with, and grown upward
+    // from the feet. The hat and the pack are the part that overhangs, and
+    // nothing is ever judged by those; the feet line, which every landing and
+    // every stomp IS judged by, still sits exactly where the box does.
+    const size = Math.max(p.w, p.h) * PLAYER_SCALE;
     const cx = p.x + p.w / 2;
     const feet = p.y + p.h;
     this.sprites.add('player', cx, feet - (size * squash) / 2, size, {
+      ...blink,
       flip: p.face < 0,
       sx: 1 / squash,
       sy: squash,

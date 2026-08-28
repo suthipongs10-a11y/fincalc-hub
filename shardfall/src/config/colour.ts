@@ -24,13 +24,16 @@ export const CONTRAST = {
   /**
    * The blocks against that background: the whole shape of the level.
    *
-   * Raised from 2.6 after the first re-tune passed the number and still looked
-   * wrong — every background was a darker version of its own dirt, so the
-   * screen was one colour at two brightnesses. The backgrounds are cool
-   * near-black now, in every biome, and the terrain is the only warm thing on
-   * screen.
+   * This one has moved twice, and both moves came from the owner looking at a
+   * screenshot. First up from 2.6, because every background was a darker copy
+   * of its own dirt and the screen was one colour at two brightnesses. Then
+   * down from 3.5, because near-black backgrounds bought that ratio by making
+   * the game look like brown bars floating in a void — "สีพื้นหลังให้อ่อนกว่านี้".
+   * Backgrounds are mid-dark now and the terrain came up with them, so the
+   * separation is carried by hue and by the lit top face of every block as
+   * much as by this number.
    */
-  dirtOnSky: 3.5,
+  dirtOnSky: 2.8,
   /** Rock against soil. Both are terrain, so this one is deliberately mild. */
   stoneOnDirt: 1.15,
 } as const;

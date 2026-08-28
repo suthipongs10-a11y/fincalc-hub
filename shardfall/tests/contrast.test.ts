@@ -98,9 +98,10 @@ describe('the things that are the same in every biome', () => {
   });
 
   it('keeps the player brighter than any ground it lands on', () => {
-    // The player is one colour everywhere, so it has to clear the lightest
-    // terrain in the game rather than an average.
-    const suit = 0xffb74d;
+    // The player is one colour everywhere, so the coat has to clear the
+    // lightest terrain in the game rather than an average — which is why it is
+    // pale canvas and not the orange it started as.
+    const suit = coloursFor('player').base;
     for (const biome of BIOMES) {
       const r = contrast(suit, biome.palette.dirt);
       expect(r, `player on ${biome.key} dirt = ${r.toFixed(2)}`).toBeGreaterThanOrEqual(

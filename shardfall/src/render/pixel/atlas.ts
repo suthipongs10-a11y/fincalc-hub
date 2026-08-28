@@ -23,6 +23,7 @@ import { GEM_COLOR } from '../palette';
 export interface SpriteColours {
   base: number;
   accent: number;
+  accent2?: number;
 }
 
 export interface AtlasRect {
@@ -68,9 +69,11 @@ export function coloursFor(key: string): SpriteColours {
   if (boss) return { base: boss.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
 
   const fixed: Record<string, number> = {
-    // The player is the same person in every biome, so it does not take a
-    // palette from anywhere: orange suit, yellow helmet, dark boots.
-    player: 0xffb74d,
+    // The player is the same person in every biome, so it takes no palette
+    // from anywhere. A pale canvas coat, because it has to stay the brightest
+    // thing on screen in all six of them; the hat, boots and scarf are the
+    // sprite's own two accents.
+    player: 0xf0e2c8,
     flame: 0xffdc50,
     // Boss body parts. Cold light plating, warm joints: the place to shoot has
     // to be obvious at a glance, and hue does that better than brightness —
@@ -80,7 +83,7 @@ export function coloursFor(key: string): SpriteColours {
     // to clear that same pale wall, which leaves brightness as the only room
     // left to separate armour from joint.
     'boss.plate': 0xeceaf2,
-    'boss.joint': 0xff9d7a,
+    'boss.joint': 0xffb494,
     gem: GEM_COLOR,
     heart: 0xff4d6d,
     gun: 0xff7043,
@@ -101,6 +104,7 @@ function paletteOf(art: Art, c: SpriteColours): Record<string, number> {
     x: shade(c.base, -0.38),
     w: WHITE,
     a: art.accent ?? c.accent,
+    b: art.accent2 ?? c.accent2 ?? INK,
   };
 }
 

@@ -35,13 +35,19 @@ export interface Art {
   rows: string[];
   /** The colour the `a` slot paints with. */
   accent?: number;
+  /**
+   * A second accent, for the one sprite that needs three colours: the player
+   * wears a coat, a hat and a scarf, and a hat the colour of the coat is not a
+   * hat. Everything else in the game is one creature in one colour.
+   */
+  accent2?: number;
 }
 
 /** The largest grid any sprite may use. The atlas cell is this size. */
-export const MAX_ART = { w: 24, h: 16 } as const;
+export const MAX_ART = { w: 24, h: 18 } as const;
 
 /** Characters a grid may contain. */
-export const ART_CHARS = '.#oOxwa';
+export const ART_CHARS = '.#oOxwab';
 
 const FLAME = 0xffb03a;
 
@@ -556,24 +562,27 @@ const stonegolem: Art = {
  */
 const player: Art = {
   rows: [
-    '..######....',
-    '.#wwwwww#...',
-    '#aaaaaaaa#..',
-    '.#wwwwww#...',
-    '.#w#ww#w#...',
-    '..######....',
-    '.#oooooo#...',
-    '#ooooooooo#.',
-    '#oo#oo#ooo#.',
-    '#oooooooo#..',
-    '.#oooooo#...',
-    '.#oo##oo#...',
-    '.#x#..#x#...',
-    '.###..###...',
-    '.#x#..#x#...',
-    '.###..###...',
+    '.....####.....',
+    '...##bbbb##...',
+    '..#bbbbbbbb#..',
+    '..#bbbbbbbb#..',
+    '.#aaaaaaaaaa#.',
+    '##############',
+    '.####....####.',
+    '..#ww#oo#ww#..',
+    '..#ww#oo#ww#..',
+    '...#oooooo#...',
+    '..#aaaaaaaa#..',
+    '.#oooooooooo#.',
+    '#oox#oooo#xoo#',
+    '#ooo#oooo#ooo#',
+    '#oooo####oooo#',
+    '.#oo#....#oo#.',
+    '.#bb#....#bb#.',
+    '.####....####.',
   ],
-  accent: 0xffee58,
+  accent: 0xe8452f,
+  accent2: 0x6b4326,
 };
 
 /** The muzzle flash under the boots, drawn only while the gun is firing. */

@@ -64,8 +64,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.farm',
     index: 0,
     palette: {
-      sky: 0x161022, deep: 0x090615,
-      dirt: 0x9d6631, dirtDark: 0x66401d, stone: 0x9a9084, enemy: 0x6bbf4a,
+      sky: 0x2f2743, deep: 0x1a1529,
+      dirt: 0xad7038, dirtDark: 0x71491f, stone: 0xa89e92, enemy: 0x6bbf4a,
     },
     rock: [0.8, 0.2, 0], // no bedrock at all: nothing here can stop a beginner
     packed: 0.1,
@@ -78,8 +78,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.limestone',
     index: 1,
     palette: {
-      sky: 0x131029, deep: 0x07060f,
-      dirt: 0x7d7290, dirtDark: 0x504764, stone: 0xa9a2bc, enemy: 0xb08cff,
+      sky: 0x2b2650, deep: 0x181433,
+      dirt: 0x8b7fa0, dirtDark: 0x5a5070, stone: 0xb6afc9, enemy: 0xb08cff,
     },
     rock: [0.55, 0.4, 0.05],
     packed: 0.2,
@@ -92,8 +92,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.mine',
     index: 2,
     palette: {
-      sky: 0x14111f, deep: 0x080711,
-      dirt: 0x8f6a44, dirtDark: 0x5a3f27, stone: 0x9a9186, enemy: 0xe08a3c,
+      sky: 0x2d2740, deep: 0x191527,
+      dirt: 0x9e754b, dirtDark: 0x64462b, stone: 0xa89e92, enemy: 0xe08a3c,
     },
     rock: [0.45, 0.45, 0.1],
     packed: 0.3,
@@ -106,8 +106,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.ice',
     index: 3,
     palette: {
-      sky: 0x091426, deep: 0x040914,
-      dirt: 0x3f7fa8, dirtDark: 0x2a5678, stone: 0x7fa3bd, enemy: 0xff8a65,
+      sky: 0x1d3350, deep: 0x0f1e33,
+      dirt: 0x4a8fb8, dirtDark: 0x316083, stone: 0x8db1ca, enemy: 0xff8a65,
     },
     rock: [0.4, 0.45, 0.15],
     packed: 0.35,
@@ -120,8 +120,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.underwater',
     index: 4,
     palette: {
-      sky: 0x04141f, deep: 0x020a12,
-      dirt: 0x2f7f7a, dirtDark: 0x1c534f, stone: 0x84a8ab, enemy: 0xffd166,
+      sky: 0x163a4a, deep: 0x0b2231,
+      dirt: 0x368e88, dirtDark: 0x205c58, stone: 0x92b6b9, enemy: 0xffd166,
     },
     rock: [0.35, 0.45, 0.2],
     packed: 0.35,
@@ -134,8 +134,8 @@ export const BIOMES: Biome[] = [
     key: 'biome.lava',
     index: 5,
     palette: {
-      sky: 0x160812, deep: 0x0a0409,
-      dirt: 0xb04d42, dirtDark: 0x682626, stone: 0x857874, enemy: 0xff7043,
+      sky: 0x35182a, deep: 0x1e0d1a,
+      dirt: 0xc0574a, dirtDark: 0x742c2c, stone: 0x9a8c86, enemy: 0xff7043,
     },
     rock: [0.3, 0.45, 0.25],
     packed: 0.3,
