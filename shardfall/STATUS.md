@@ -5,6 +5,8 @@ Milestone ปัจจุบัน: **M3 (Biomes & enemies)**
 ## ทำเสร็จ session ล่าสุด (2026-08-28)
 
 M0–M2 ผ่านแล้ว · tag `shardfall-m0-done`, `shardfall-m1-done`, `shardfall-m2-done`
+(**tag ยัง push ขึ้น remote ไม่ได้** — git proxy ของ environment นี้ตัดการเชื่อมต่อทุกครั้งที่ push tag
+เหมือนตั้งแต่ M0 · tag อยู่ครบใน local, คอมมิตขึ้น remote ปกติ · `shardfall-m3-done` = `11d298d`)
 
 M3 ใหญ่เกิน 1 รอบจริงๆ เลย**แตกเป็น M3a–M3d ตาม §6** (gate เดิมไม่เปลี่ยน):
 
