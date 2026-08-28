@@ -93,8 +93,13 @@ could not create a second repo yet.
 - Never mix the two: no shared deps, no shared config, no cross-imports.
   The game must stay independent of FinCalc Hub so it can be moved out as-is.
 
+**Also parked here: `/shardfall/`** — a second Thai-language mobile game
+(three.js, a vertical digging/falling game). Same rule as `sky-climber/`: nothing
+to do with FinCalc Hub, and it reads `shardfall/CLAUDE.md` + `shardfall/STATUS.md`
+only. It is a separate npm project with its own `package.json`.
+
 **Also parked here: `/arcade-kit/`** — shared meta-systems (save, login rewards,
 missions, season pass, leaderboard, ads, IAP, menu widgets) used by `sky-climber/`
-and by any future game in this repo. Same rule: nothing to do with FinCalc Hub,
+and available to `shardfall/` and any future game in this repo. Same rule: nothing to do with FinCalc Hub,
 no shared deps or config with it, and it is not part of the calculator site's
 build. Moving the game out means moving `arcade-kit/` with it.
