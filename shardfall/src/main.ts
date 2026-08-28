@@ -182,7 +182,13 @@ function mount(): void {
     }
 
     stage.render();
-    if (debug) debug.frame(now, { ...stage.stats(), pool: renderer.pool() });
+    if (debug) {
+      debug.frame(now, {
+        ...stage.stats(),
+        pool: renderer.pool(),
+        particles: renderer.particles(),
+      });
+    }
   };
   globalThis.requestAnimationFrame(loop);
 }

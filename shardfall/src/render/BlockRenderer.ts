@@ -41,6 +41,8 @@ export class BlockRenderer {
   private readonly dummy = new THREE.Object3D();
   private readonly colour = new THREE.Color();
   private readonly tint = new THREE.Color();
+  /** Cells still flaring from a break next to them, keyed by row * COLS + col. */
+  private readonly pulses = new Map<number, number>();
   private readonly black = new THREE.Color(0x120a14);
   /** How many block instances the last sync used — the debug pool figure. */
   used = 0;
@@ -72,8 +74,33 @@ export class BlockRenderer {
     parent.add(this.blocks, this.crystals, this.marks);
   }
 
+  /**
+   * Flare the four blocks around a cell that just broke.
+   *
+   * The shock of a block going away should be visible in the wall it was part
+   * of — without it, a hole simply appears. Keyed by cell and decayed on the
+   * clock, so a chain reaction stacks up into a wave rather than a flicker.
+   * Only the neighbours: the cell itself is already gone.
+   */
+  pulse(c: number, r: number, strength: number): void {
+    for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const key = (r + dr) * T.COLS + (c + dc);
+      this.pulses.set(key, Math.max(this.pulses.get(key) ?? 0, strength));
+    }
+  }
+
   /** Write the visible window of the grid into the instance buffers. */
-  sync(run: Run, camY: number): void {
+  sync(run: Run, camY: number, dt: number): void {
+    // The flare is short on purpose: long enough to see the wall shudder, too
+    // short to read as a light source.
+    if (this.pulses.size > 0) {
+      const decay = Math.exp(-dt * 9);
+      for (const [key, v] of this.pulses) {
+        const next = v * decay;
+        if (next < 0.02) this.pulses.delete(key);
+        else this.pulses.set(key, next);
+      }
+    }
     const grid = run.grid;
     const first = Math.floor(camY / T.TILE) - MARGIN;
     const last = Math.floor((camY + T.H) / T.TILE) + MARGIN;
@@ -120,6 +147,10 @@ export class BlockRenderer {
           const hurt = grid.damage(c, r) / hp;
           if (hurt > 0) this.colour.lerp(this.black, hurt * 0.45);
         }
+
+        // Something next to this one just broke.
+        const pulse = this.pulses.get(r * T.COLS + c);
+        if (pulse) this.colour.lerp(this.tint.setHex(0xffffff), pulse * 0.5);
 
         // A lit stick pulses, which is the only warning the player gets.
         if (t === TNT && run.fuses.some((f) => f.c === c && f.r === r)) {

@@ -20,6 +20,7 @@ export interface DebugSample {
   triangles: number;
   /** Instanced-pool occupancy — debris, particles, actors, as they arrive. */
   pool: { used: number; size: number };
+  particles: { used: number; size: number };
 }
 
 /** Refresh interval for the text. Fast enough to read, cheap enough to ignore. */
@@ -46,7 +47,7 @@ export class Debug {
   }
 
   private readonly root: HTMLElement;
-  private readonly rows: Record<'fps' | 'drawCalls' | 'triangles' | 'pool', Row>;
+  private readonly rows: Record<'fps' | 'drawCalls' | 'triangles' | 'pool' | 'particles', Row>;
   private readonly verdict: HTMLElement;
 
   private frames = 0;
@@ -73,6 +74,7 @@ export class Debug {
       drawCalls: mk('debug.drawCalls'),
       triangles: mk('debug.triangles'),
       pool: mk('debug.pool'),
+      particles: mk('debug.particles'),
     };
 
     this.verdict = document.createElement('div');
@@ -112,6 +114,11 @@ export class Debug {
         'pool',
         `${sample.pool.used}/${sample.pool.size}`,
         sample.pool.used > T.BUDGET.debris
+      ) |
+      this.set(
+        'particles',
+        `${sample.particles.used}/${sample.particles.size}`,
+        sample.particles.used > T.BUDGET.particles
       );
 
     this.verdict.textContent = t(over ? 'debug.budgetOver' : 'debug.budgetOk');

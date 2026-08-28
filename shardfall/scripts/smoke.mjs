@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const PORT = Number(process.env.SMOKE_PORT ?? 5177);
 const BASE = `http://localhost:${PORT}/`;
 const SHOTS = process.env.SHOTS_DIR ?? './.smoke';
-const BUDGET = { drawCalls: 60, tris: 50000, debris: 500 };
+const BUDGET = { drawCalls: 60, tris: 50000, debris: 500, particles: 800 };
 
 const th = JSON.parse(readFileSync(new URL('../src/i18n/th.json', import.meta.url), 'utf8'));
 const en = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url), 'utf8'));
@@ -213,6 +213,7 @@ try {
   // than whatever happened to be on screen at one instant. This is the number
   // the M2 gate is about.
   let peakDebris = 0;
+  let peakParticles = 0;
   let peakCalls = 0;
   let peakTris = 0;
   for (let i = 0; i < 30; i++) {
@@ -221,10 +222,11 @@ try {
       const rows = [...document.querySelectorAll('.debug__row')].map((r) => r.children[1].textContent);
       return rows;
     });
-    const [, calls, tris, pool] = now;
+    const [, calls, tris, pool, particles] = now;
     peakCalls = Math.max(peakCalls, Number(calls));
     peakTris = Math.max(peakTris, Number(tris));
     peakDebris = Math.max(peakDebris, Number(String(pool).split('/')[0]));
+    peakParticles = Math.max(peakParticles, Number(String(particles).split('/')[0]));
   }
 
   const rows = await page.evaluate(() =>
@@ -245,6 +247,8 @@ try {
   if (peakTris > BUDGET.tris) fail(`triangles peaked at ${peakTris}, budget ${BUDGET.tris}`);
   if (peakDebris > BUDGET.debris) fail(`debris peaked at ${peakDebris}, budget ${BUDGET.debris}`);
   if (!(peakDebris > 0)) fail('nothing broke into pieces while digging for three seconds');
+  if (peakParticles > BUDGET.particles) fail(`particles peaked at ${peakParticles}, budget ${BUDGET.particles}`);
+  if (!(peakParticles > 0)) fail('digging for three seconds threw no dust at all');
   await page.screenshot({ path: `${SHOTS}/4-debug.png` });
   await page.mouse.up();
 
@@ -267,6 +271,7 @@ try {
   let bossCalls = 0;
   let bossTris = 0;
   let bossDebris = 0;
+  let bossParticles = 0;
   let sawBoss = false;
   for (let i = 0; i < 30; i++) {
     await page.waitForTimeout(120);
@@ -274,11 +279,12 @@ try {
       rows: [...document.querySelectorAll('.debug__row')].map((r) => r.children[1].textContent),
       boss: !!window.__shardfall?.run?.boss,
     }));
-    const [, calls, tris, pool] = now.rows;
+    const [, calls, tris, pool, particles] = now.rows;
     sawBoss = sawBoss || now.boss;
     bossCalls = Math.max(bossCalls, Number(calls));
     bossTris = Math.max(bossTris, Number(tris));
     bossDebris = Math.max(bossDebris, Number(String(pool).split('/')[0]));
+    bossParticles = Math.max(bossParticles, Number(String(particles).split('/')[0]));
   }
   await page.mouse.up();
   await page.screenshot({ path: `${SHOTS}/5-boss.png` });
@@ -287,12 +293,15 @@ try {
   if (bossCalls > BUDGET.drawCalls) fail(`draw calls peaked at ${bossCalls} in a boss fight, budget ${BUDGET.drawCalls}`);
   if (bossTris > BUDGET.tris) fail(`triangles peaked at ${bossTris} in a boss fight, budget ${BUDGET.tris}`);
   if (bossDebris > BUDGET.debris) fail(`debris peaked at ${bossDebris} in a boss fight, budget ${BUDGET.debris}`);
+  if (bossParticles > BUDGET.particles) fail(`particles peaked at ${bossParticles} in a boss fight, budget ${BUDGET.particles}`);
 
   console.log(
     `peak in a boss fight: draw calls ${bossCalls}/${BUDGET.drawCalls} · ` +
-      `triangles ${bossTris}/${BUDGET.tris} · debris ${bossDebris}/${BUDGET.debris}\n` +
+      `triangles ${bossTris}/${BUDGET.tris} · debris ${bossDebris}/${BUDGET.debris} · ` +
+      `particles ${bossParticles}/${BUDGET.particles}\n` +
       `peak while digging: draw calls ${peakCalls}/${BUDGET.drawCalls} · ` +
-      `triangles ${peakTris}/${BUDGET.tris} · debris ${peakDebris}/${BUDGET.debris}` +
+      `triangles ${peakTris}/${BUDGET.tris} · debris ${peakDebris}/${BUDGET.debris} · ` +
+      `particles ${peakParticles}/${BUDGET.particles}` +
       `\nat the end:        fps ${Math.round(fps)} · draw calls ${calls} · ` +
       `triangles ${tris} · pool ${pool}` +
       `\n                  ${end.depth?.toFixed(1)} m · ${end.gems} crystals · ${end.dug} blocks dug` +

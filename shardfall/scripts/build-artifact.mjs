@@ -9,7 +9,7 @@
  *
  *   npm run build && npm run artifact
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIST = 'dist';
@@ -33,17 +33,26 @@ const markup = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).t
 // alone the browser would end the script tag there and render the rest as text.
 const inlineSafe = (code) => code.replace(/<\/script/gi, '<\\/script');
 
+/*
+ * The UI font travels with the file.
+ *
+ * The stylesheet asks for `/assets/fonts/*.woff2`, which is right for the app
+ * and wrong for a single HTML file served from somewhere else entirely — so
+ * every face is inlined as a data URI here. It costs about a third more than
+ * the raw bytes and it is what makes the artifact look like the game rather
+ * than like whatever sans-serif the viewer's phone defaults to.
+ */
+const fontDir = join(DIST, 'assets', 'fonts');
+const inlineFonts = (sheet) =>
+  sheet.replace(/url\(([^)]*\/)?([\w-]+\.woff2)\)/g, (whole, _dir, file) => {
+    const path = join(fontDir, file);
+    if (!existsSync(path)) throw new Error(`${file} is not in ${fontDir} — run npm run build`);
+    return `url(data:font/woff2;base64,${readFileSync(path).toString('base64')})`;
+  });
+
 const head = `<title>ขุดลง Shardfall</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-  href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap"
-  rel="stylesheet"
-/>
 <style>
-${css}
-/* The host machine may have no Thai font of its own; ask for one by name. */
-:root { --font: "Noto Sans Thai", system-ui, -apple-system, sans-serif; }
+${inlineFonts(css)}
 </style>`;
 
 const body = `${markup}

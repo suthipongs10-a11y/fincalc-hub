@@ -15,6 +15,7 @@
   "debug.drawCalls": "draw calls",
   "debug.triangles": "สามเหลี่ยม",
   "debug.pool": "pool",
+  "debug.particles": "ฝุ่น/ประกาย",
   "debug.budgetOk": "อยู่ในงบ",
   "debug.budgetOver": "เกินงบ",
   "biome.ice": "ถ้ำน้ำแข็ง",

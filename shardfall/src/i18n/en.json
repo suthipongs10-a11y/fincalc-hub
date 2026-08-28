@@ -15,6 +15,7 @@
   "debug.drawCalls": "draw calls",
   "debug.triangles": "triangles",
   "debug.pool": "pool",
+  "debug.particles": "particles",
   "debug.budgetOk": "within budget",
   "debug.budgetOver": "over budget",
   "biome.ice": "Ice Cave",

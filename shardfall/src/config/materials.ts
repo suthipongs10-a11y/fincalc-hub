@@ -60,6 +60,12 @@ export interface Material {
   hp: number;
   paint: Paint;
   /** Pieces thrown when it breaks. GDD section 3.2: never fewer than six. */
+  /**
+   * Pieces thrown. GDD section 3.2 sets the floor at six; these run half again
+   * above where they started, because M2 shipped the minimum and the owner
+   * asked for more out of a break. The dust that goes with them is spawned
+   * from this same number, so raising it here thickens both.
+   */
   debris: number;
   /** Piece radius range in logical px — big and small mixed, per GDD. */
   debrisSize: [number, number];
@@ -91,23 +97,23 @@ const add = (m: Material): Material => (M[m.id] = m);
 
 add({
   id: DIRT, name: 'dirt', hp: 1, paint: 'dirt',
-  debris: 6, debrisSize: [1.6, 3.2], shake: 0, hitStop: 'soft', sound: 'dirt', visible: true,
+  debris: 9, debrisSize: [1.6, 3.2], shake: 0, hitStop: 'soft', sound: 'dirt', visible: true,
 });
 add({
   id: PACKED, name: 'packed', hp: 2, paint: 'dirtDark',
-  debris: 8, debrisSize: [1.8, 3.6], shake: 0, hitStop: 'soft', sound: 'dirt', visible: true,
+  debris: 12, debrisSize: [1.8, 3.6], shake: 0, hitStop: 'soft', sound: 'dirt', visible: true,
 });
 add({
   id: GRAVEL, name: 'gravel', hp: 2, paint: 'stone',
-  debris: 8, debrisSize: [2.2, 4.2], shake: 1, hitStop: 'hard', sound: 'gravel', visible: true,
+  debris: 12, debrisSize: [2.2, 4.2], shake: 1, hitStop: 'hard', sound: 'gravel', visible: true,
 });
 add({
   id: HARD, name: 'hard', hp: 3, paint: 'stone',
-  debris: 9, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone', visible: true,
+  debris: 14, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone', visible: true,
 });
 add({
   id: BIGROCK, name: 'bigrock', hp: 4, paint: 'stone',
-  debris: 12, debrisSize: [2.6, 5], shake: 2, hitStop: 'hard', sound: 'stone',
+  debris: 18, debrisSize: [2.6, 5], shake: 2, hitStop: 'hard', sound: 'stone',
   visible: true, dropsChunk: true,
 });
 add({
@@ -116,26 +122,26 @@ add({
 });
 add({
   id: GEM, name: 'gem', hp: 1, paint: 'dirtDark',
-  debris: 10, debrisSize: [1.6, 3.4], shake: 2, hitStop: 'crystal', sound: 'crystal',
+  debris: 15, debrisSize: [1.6, 3.4], shake: 2, hitStop: 'crystal', sound: 'crystal',
   flash: 0x7ff6ff, visible: true,
 });
 add({
   id: BOX, name: 'box', hp: 1, paint: 0xffb300,
-  debris: 7, debrisSize: [1.8, 3.2], shake: 1, hitStop: 'hard', sound: 'wood',
+  debris: 10, debrisSize: [1.8, 3.2], shake: 1, hitStop: 'hard', sound: 'wood',
   visible: true, becomes: BOX_USED,
 });
 add({
   id: BOX_USED, name: 'boxUsed', hp: 2, paint: 0x6d5a35,
-  debris: 6, debrisSize: [1.6, 3], shake: 0, hitStop: 'soft', sound: 'wood', visible: true,
+  debris: 9, debrisSize: [1.6, 3], shake: 0, hitStop: 'soft', sound: 'wood', visible: true,
 });
 add({
   id: HIDDEN, name: 'hidden', hp: 1, paint: 0xffd23f,
-  debris: 8, debrisSize: [1.8, 3.4], shake: 1, hitStop: 'hard', sound: 'wood',
+  debris: 12, debrisSize: [1.8, 3.4], shake: 1, hitStop: 'hard', sound: 'wood',
   visible: false, becomes: BOX_USED,
 });
 add({
   id: CRACKED, name: 'cracked', hp: 1, paint: 'dirtDark',
-  debris: 7, debrisSize: [1.6, 3], shake: 1, hitStop: 'soft', sound: 'gravel',
+  debris: 10, debrisSize: [1.6, 3], shake: 1, hitStop: 'soft', sound: 'gravel',
   visible: true, stepBreak: true,
 });
 add({
@@ -143,7 +149,7 @@ add({
   // which is what makes the limestone caves worth aiming in rather than just
   // digging through.
   id: STALACTITE, name: 'stalactite', hp: 1, paint: 'stone',
-  debris: 8, debrisSize: [1.8, 4], shake: 1, hitStop: 'hard', sound: 'stone',
+  debris: 12, debrisSize: [1.8, 4], shake: 1, hitStop: 'hard', sound: 'stone',
   visible: true, dropsChunk: true, chunkPierces: true,
 });
 add({
@@ -151,12 +157,12 @@ add({
   // to get what it holds. GDD section 3.1 calls this the "shoot or stomp"
   // decision, and it is the whole reason the underwater biome is tense.
   id: BUBBLE, name: 'bubble', hp: 1, paint: 0x9fe8ff,
-  debris: 8, debrisSize: [1.2, 2.4], shake: 0, hitStop: 'soft', sound: 'crystal',
+  debris: 12, debrisSize: [1.2, 2.4], shake: 0, hitStop: 'soft', sound: 'crystal',
   visible: true, stepBreak: true, grants: 'air',
 });
 add({
   id: HOT, name: 'hot', hp: 2, paint: 0xd4441f,
-  debris: 9, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone',
+  debris: 14, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone',
   visible: true, flash: 0xff7a2f, burnsAfter: 0.6,
 });
 add({
@@ -168,7 +174,7 @@ add({
 });
 add({
   id: TNT, name: 'tnt', hp: 1, paint: 0xd94141,
-  debris: 12, debrisSize: [2, 4.5], shake: 2, hitStop: 'crystal', sound: 'tnt',
+  debris: 18, debrisSize: [2, 4.5], shake: 2, hitStop: 'crystal', sound: 'tnt',
   flash: 0xffb038, visible: true, fuse: 0.4,
 });
 

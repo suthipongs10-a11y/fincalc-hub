@@ -6,6 +6,7 @@ import type { RunEvent } from '@/core/events';
 import { ActorRenderer } from './ActorRenderer';
 import { BlockRenderer } from './BlockRenderer';
 import { DebrisRenderer } from './DebrisRenderer';
+import { FxRenderer } from './FxRenderer';
 import { Juice } from './Juice';
 import { Scene } from './Scene';
 import { WaterRenderer } from './WaterRenderer';
@@ -30,6 +31,7 @@ export class GameRenderer {
   private readonly actors: ActorRenderer;
   private readonly water: WaterRenderer;
   private readonly debris: DebrisRenderer;
+  private readonly fx: FxRenderer;
   readonly juice: Juice;
   private readonly backdrop: THREE.Mesh;
   private readonly skyTop = new THREE.Color();
@@ -43,6 +45,7 @@ export class GameRenderer {
     this.blocks = new BlockRenderer(this.root);
     this.actors = new ActorRenderer(this.root);
     this.debris = new DebrisRenderer(this.root);
+    this.fx = new FxRenderer(this.root);
     this.water = new WaterRenderer(this.root);
     this.juice = new Juice(stage, this.root);
   }
@@ -103,11 +106,19 @@ export class GameRenderer {
       switch (e.t) {
         case 'break': {
           const mat = materialOf(e.tile);
-          this.debris.spawn(
-            e.x, e.y, e.pieces,
-            this.debrisColour(e.tile, e.r),
-            mat?.debrisSize ?? [1.6, 3.2]
-          );
+          const col = this.debrisColour(e.tile, e.r);
+          this.debris.spawn(e.x, e.y, e.pieces, col, mat?.debrisSize ?? [1.6, 3.2]);
+          // Powder, always: a block that turns entirely into tidy cubes looks
+          // deleted rather than broken. How much of it, and whether the strike
+          // throws sparks, is the material's own business.
+          this.fx.puff(e.x, e.y, Math.round(e.pieces * 0.7), col, 60 + (mat?.shake ?? 0) * 30);
+          if ((mat?.shake ?? 0) > 0) {
+            this.fx.spark(e.x, e.y, 4 + (mat?.shake ?? 0) * 3, mat?.flash ?? 0xffd9a0);
+          }
+          // And the wall it was part of feels it. The four neighbours flare for
+          // a moment, which is what turns one cell going away into a shock
+          // running through the rock.
+          this.blocks.pulse(e.c, e.r, 0.55);
           this.juice.shake(mat?.shake ?? 0);
           this.juice.hitStop(mat?.hitStop ?? 'soft');
           if (mat?.flash !== undefined) {
@@ -119,9 +130,13 @@ export class GameRenderer {
         case 'crack':
           // A held block still sheds a little, so "it took the hit" is visible.
           this.debris.spawn(e.x, e.y, 3, this.debrisColour(e.tile, e.r), [1.2, 2.2]);
+          this.fx.puff(e.x, e.y, 3, this.debrisColour(e.tile, e.r), 40, 5);
+          this.fx.spark(e.x, e.y, 2, 0xffe0a8, 170);
+          this.blocks.pulse(e.c, e.r, 0.3);
           break;
         case 'spark':
           this.debris.spawn(e.x, e.y, 3, 0xd8d8d8, [1, 1.8]);
+          this.fx.spark(e.x, e.y, 5, 0xfff0c0, 300);
           break;
         case 'reveal':
           this.juice.burst(0xffd23f);
@@ -130,16 +145,20 @@ export class GameRenderer {
           break;
         case 'explode':
           this.debris.spawn(e.x, e.y, 16, 0xff8a3d, [2, 5]);
+          this.fx.puff(e.x, e.y, 18, 0xffa04a, 200, 12);
+          this.fx.spark(e.x, e.y, 18, 0xffd070, 420);
           this.juice.shake(2);
           this.juice.hitStop('crystal');
           this.juice.burst(0xffb038);
           this.juice.ring(e.x, e.y, 0xffb038);
           break;
         case 'chunk':
+          this.fx.puff(e.x, e.y, 5, 0x9a9086, 70);
           this.juice.shake(1);
           break;
         case 'crush':
           this.debris.spawn(e.x, e.y, 8, 0x8d8d8d, [2, 4]);
+          this.fx.puff(e.x, e.y, 8, 0x9a9086, 120, 9);
           this.juice.shake(1);
           this.juice.hitStop('hard');
           break;
@@ -161,9 +180,13 @@ export class GameRenderer {
           this.juice.shake(1);
           this.juice.hitStop('hard');
           this.debris.spawn(e.x, e.y, 8, 0xffffff, [1.6, 3]);
+          this.fx.spark(e.x, e.y, 10, 0xffffff, 330);
           break;
         case 'clang':
           this.debris.spawn(e.x, e.y, 4, 0xd8d8d8, [1, 2]);
+          // Bullets ringing off armour is the tell that this is the wrong
+          // place to shoot, so it gets sparks and no powder at all.
+          this.fx.spark(e.x, e.y, 7, 0xffe9b0, 300);
           break;
         case 'bossDown':
           // GDD calls this the moment people record. It gets everything.
@@ -205,9 +228,10 @@ export class GameRenderer {
     this.stage.follow(camY);
     this.backdrop.position.set(0, -(camY + T.H / 2), BACKDROP_Z);
     this.paintBackdrop(run.depth);
-    this.blocks.sync(run, camY);
+    this.blocks.sync(run, camY, dt);
     this.actors.sync(run);
     this.debris.update(dt, run.grid, camY);
+    this.fx.update(dt);
     this.water.sync(run.waterY, run.time);
     this.juice.update(dt);
     this.juice.applyTo(camY);
@@ -221,6 +245,11 @@ export class GameRenderer {
       used: this.debris.used,
       size: this.debris.capacity,
     };
+  }
+
+  /** Dust and sparks alive, against the section 3 particle budget. */
+  particles(): { used: number; size: number } {
+    return { used: this.fx.used, size: T.BUDGET.particles };
   }
 
   /** Blocks and actors drawn, for the debug overlay's second line. */
