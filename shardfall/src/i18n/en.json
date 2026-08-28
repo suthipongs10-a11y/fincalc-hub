@@ -17,9 +17,7 @@
   "debug.pool": "pool",
   "debug.budgetOk": "within budget",
   "debug.budgetOver": "over budget",
-  "biome.soil": "Topsoil",
   "biome.ice": "Ice Cave",
-  "biome.deep": "The Deep",
   "gun.pistol": "Pistol",
   "gun.shotgun": "Shotgun",
   "gun.smg": "SMG",
@@ -32,5 +30,12 @@
   "over.gems": "{n} crystals",
   "over.combo": "Best combo {n}",
   "over.best": "Record {m} m",
-  "over.again": "Tap to dive again"
+  "over.again": "Tap to dive again",
+  "biome.farm": "Farmland",
+  "biome.limestone": "Limestone Cave",
+  "biome.mine": "Abandoned Mine",
+  "biome.underwater": "Sunken Cave",
+  "biome.lava": "Lava Shaft",
+  "hud.air": "Air",
+  "hud.loop": "Lap {n}"
 }

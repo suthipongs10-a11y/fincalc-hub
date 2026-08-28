@@ -50,14 +50,29 @@ export function moveX(b: Body, grid: Grid, dt: number): boolean {
   return false;
 }
 
-/** Move vertically. Returns true when the body ended up standing on something. */
+/**
+ * Move vertically. Returns true when the body ended up standing on something.
+ *
+ * The downward test uses the feet exactly, with no one-pixel inset. The
+ * prototype insets by a pixel, as most tilemap code does, and it makes resting
+ * on a floor unstable: gravity sinks the body a fraction each step, the inset
+ * says it has not touched yet, and the collision only fires once the sink
+ * passes a whole pixel. Measured on a real run at 120 Hz, that meant the
+ * player counted as standing on only 25% of steps and fired 150 landing events
+ * in five seconds of standing still — which also let the gunboots light up
+ * while stood on solid ground, because firing requires being airborne.
+ *
+ * Testing the feet row instead makes resting stable: a body whose feet sit
+ * exactly on a block boundary is standing on that block, re-detects it every
+ * step, and never sinks. A body a fraction above still falls.
+ */
 export function moveY(b: Body, grid: Grid, dt: number): boolean {
   b.y += b.vy * dt;
   const c0 = Math.floor(b.x / T.TILE);
   const c1 = Math.floor((b.x + b.w - 1) / T.TILE);
 
   if (b.vy >= 0) {
-    const r = Math.floor((b.y + b.h - 1) / T.TILE);
+    const r = Math.floor((b.y + b.h) / T.TILE);
     for (let c = c0; c <= c1; c++) {
       if (grid.solid(c, r)) {
         b.y = r * T.TILE - b.h;

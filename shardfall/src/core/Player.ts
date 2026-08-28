@@ -1,4 +1,4 @@
-import { T, PROTO } from '@/config/tuning';
+import { T, PROTO, RULES } from '@/config/tuning';
 import type { Body } from './Physics';
 import { approach } from './math';
 
@@ -41,6 +41,11 @@ export interface Player extends Body {
   squash: number;
   /** Has the shoot-kick already been spent this airtime? */
   kicked: boolean;
+  /** Seconds of air left. Only counts down where the biome says to. */
+  air: number;
+  airMax: number;
+  /** Seconds spent standing on something hot. */
+  burn: number;
 }
 
 export function createPlayer(ammoMax: number): Player {
@@ -65,13 +70,22 @@ export function createPlayer(ammoMax: number): Player {
     face: 1,
     squash: 1,
     kicked: false,
+    air: RULES.air.max,
+    airMax: RULES.air.max,
+    burn: 0,
   };
 }
 
-/** Horizontal intent from the input's -1/0/1, smoothed. Ground grips harder. */
-export function steer(p: Player, dirX: number, dt: number): void {
+/**
+ * Horizontal intent from the input's -1/0/1, smoothed.
+ *
+ * `grip` is how hard the ground holds: 18 normally, far lower on ice, where
+ * GDD section 2 asks a change of direction to cost distance. Air is always
+ * looser than ground, because a body in mid-fall should not turn on a coin.
+ */
+export function steer(p: Player, dirX: number, dt: number, grip = 18): void {
   if (dirX) p.face = dirX;
-  p.vx = approach(p.vx, dirX * T.MOVE_SPD, p.ground ? 18 : 10, dt);
+  p.vx = approach(p.vx, dirX * T.MOVE_SPD, p.ground ? grip : 10, dt);
 }
 
 /** The one-per-airtime upward nudge when the boots light up. */

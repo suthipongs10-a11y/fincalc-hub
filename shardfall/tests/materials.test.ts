@@ -81,9 +81,12 @@ describe('materials', () => {
     expect(materialOf(DIRT)?.becomes).toBeUndefined();
   });
 
-  it('marks only the cracked block as breaking underfoot', () => {
+  it('breaks underfoot only where that is the point', () => {
+    // Two, for opposite reasons: cracked ground is a trap you fall through,
+    // and a bubble is a prize you can only get by landing on it. Anything else
+    // gaining this would make floors untrustworthy.
     const stepBreakers = Object.values(MATERIALS).filter((m) => m.stepBreak);
-    expect(stepBreakers.map((m) => m.name)).toEqual(['cracked']);
+    expect(stepBreakers.map((m) => m.name).sort()).toEqual(['bubble', 'cracked']);
   });
 
   it('hides only the hidden block', () => {

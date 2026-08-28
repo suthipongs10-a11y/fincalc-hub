@@ -121,7 +121,9 @@ describe('the GDD section 3.2 checklist, per material', () => {
   });
 
   it('flashes only for the things worth flashing for', () => {
+    // Crystals because they are the prize, dynamite and hot rock because they
+    // are the danger. A flash on ordinary soil would make the signal worthless.
     const flashing = breakables.filter((m) => m.flash !== undefined).map((m) => m.name);
-    expect(flashing.sort()).toEqual(['gem', 'tnt']);
+    expect(flashing.sort()).toEqual(['gem', 'hot', 'tnt']);
   });
 });

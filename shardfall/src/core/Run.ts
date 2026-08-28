@@ -1,8 +1,9 @@
-import { T, PROTO, PLACEMENT } from '@/config/tuning';
+import { T, PROTO, PLACEMENT, RULES } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
-  BIGROCK, BOX, CRACKED, EMPTY, GEM, HIDDEN, TNT, breakable, materialOf,
+  BIGROCK, BOX, CRACKED, EMPTY, GEM, HIDDEN, HOT, TNT, breakable, materialOf,
 } from '@/config/materials';
+import { biomeAtM, loopAtM, type Biome } from '@/config/biomes';
 import { Grid } from './Grid';
 import { LevelGen } from './LevelGen';
 import { makeRunRng, type RunRng } from './Rng';
@@ -66,6 +67,8 @@ export interface Chunk {
   w: number;
   h: number;
   dead: boolean;
+  /** A limestone spear runs enemies through instead of stopping on the first. */
+  pierces: boolean;
 }
 
 export type RunState = 'playing' | 'over';
@@ -120,6 +123,16 @@ export class Run {
 
   get gun(): Gun {
     return GUNS[this.gunKey];
+  }
+
+  /** The biome the player is currently in. Read by the rules and the HUD. */
+  get biome(): Biome {
+    return biomeAtM(Math.max(0, this.depth));
+  }
+
+  /** How many times round the world the player has been. */
+  get loop(): number {
+    return loopAtM(Math.max(0, this.depth));
   }
 
   private emit(e: RunEvent): void {
@@ -182,7 +195,7 @@ export class Run {
     if (tile === GEM) this.drop(x, y, 'gem');
     if (tile === BOX) this.dropFrom(x, y, PLACEMENT.boxDrops);
     if (tile === HIDDEN) this.dropFrom(x, y, PLACEMENT.hiddenDrops);
-    if (mat?.dropsChunk) this.spawnChunk(x, y);
+    if (mat?.dropsChunk) this.spawnChunk(x, y, mat.chunkPierces === true);
     return 'broke';
   };
 
@@ -239,8 +252,14 @@ export class Run {
     this.emit({ t: 'explode', x, y, cells: cleared });
   }
 
-  private spawnChunk(x: number, y: number): void {
-    this.chunks.push({ x, y, vy: 0, w: T.TILE * 0.7, h: T.TILE * 0.7, dead: false });
+  private spawnChunk(x: number, y: number, pierces: boolean): void {
+    this.chunks.push({
+      x, y, vy: 0,
+      w: T.TILE * (pierces ? 0.4 : 0.7),
+      h: T.TILE * (pierces ? 1.1 : 0.7),
+      dead: false,
+      pierces,
+    });
     this.emit({ t: 'chunk', x, y });
   }
 
@@ -332,7 +351,9 @@ export class Run {
       }
     }
 
-    steer(p, input.dirX, dt);
+    // Ice: the ground stops holding, so a change of direction costs distance.
+    const grip = this.biome.special === 'slippery' ? RULES.slipperyGrip : 18;
+    steer(p, input.dirX, dt, grip);
 
     // --- gunboots ---
     p.shooting = input.hold && !p.ground && p.ammo > 0;
@@ -370,6 +391,7 @@ export class Run {
       this.standOnCracked();
     }
     tickTimers(p, dt);
+    this.stepBiomeRule(dt);
 
     this.stepFuses(dt);
     this.stepChunks(dt);
@@ -425,15 +447,68 @@ export class Run {
     this.grid.prune(Math.floor((this.waterY - PROTO.pruneAbove) / T.TILE));
   }
 
-  /** Landing on a cracked block takes it out from under you. */
+  /**
+   * What the ground does when you land on it.
+   *
+   * Two blocks break underfoot and they mean opposite things: cracked ground
+   * is a floor that betrays you, and a bubble is a prize you can only claim by
+   * landing on it — shooting one wastes it, which is the "shoot or stomp"
+   * decision GDD section 3.1 asks for.
+   */
   private standOnCracked(): void {
     const p = this.player;
     const r = Math.floor((p.y + p.h) / T.TILE);
     const c0 = Math.floor(p.x / T.TILE);
     const c1 = Math.floor((p.x + p.w - 1) / T.TILE);
     for (let c = c0; c <= c1; c++) {
-      if (materialOf(this.grid.tile(c, r))?.stepBreak) this.damageTile(c, r, 255);
+      const tile = this.grid.tile(c, r);
+      const mat = materialOf(tile);
+      if (!mat?.stepBreak) continue;
+      if (mat.grants === 'air') {
+        p.air = p.airMax;
+        refill(p);
+        this.emit({ t: 'pickup', x: Run.cellX(c), y: Run.cellY(r), kind: 'air' });
+      }
+      this.damageTile(c, r, 255);
     }
+  }
+
+  /**
+   * The biome's own rule, ticked once a step.
+   *
+   * Underwater the air runs out unless the player keeps finding bubbles; on
+   * lava, standing still on hot rock costs a heart. Both exist to make the
+   * player move differently in that biome rather than just look at a different
+   * colour — which is the whole test GDD section 2 sets for a biome.
+   */
+  private stepBiomeRule(dt: number): void {
+    const p = this.player;
+    const special = this.biome.special;
+
+    if (special === 'drowning') {
+      p.air -= dt;
+      if (p.air <= 0) {
+        p.air = RULES.air.damageEvery;
+        this.hurt(0, 'enemy');
+      }
+    } else if (p.air < p.airMax) {
+      // Above water it comes back, so the meter never follows you out.
+      p.air = Math.min(p.airMax, p.air + dt * 6);
+    }
+
+    if (special === 'scorching' && p.ground) {
+      const r = Math.floor((p.y + p.h) / T.TILE);
+      const c = Math.floor((p.x + p.w / 2) / T.TILE);
+      if (this.grid.tile(c, r) === HOT) {
+        p.burn += dt;
+        if (p.burn >= RULES.burnGrace) {
+          p.burn = 0;
+          this.hurt(0, 'enemy');
+        }
+        return;
+      }
+    }
+    if (p.burn > 0) p.burn = Math.max(0, p.burn - dt * 2);
   }
 
   private stepFuses(dt: number): void {
@@ -458,16 +533,21 @@ export class Run {
   private stepChunks(dt: number): void {
     if (this.chunks.length === 0) return;
     for (const k of this.chunks) {
-      k.vy = Math.min(k.vy + T.G * dt, PLACEMENT.chunkFallMax);
+      const cap = k.pierces ? RULES.spearFallMax : PLACEMENT.chunkFallMax;
+      k.vy = Math.min(k.vy + T.G * dt, cap);
       k.y += k.vy * dt;
 
       for (const e of this.enemies) {
         if (!e.alive) continue;
         if (Math.abs(e.x + e.w / 2 - k.x) < (e.w + k.w) / 2 && Math.abs(e.y + e.h / 2 - k.y) < (e.h + k.h) / 2) {
-          this.damage(e, PLACEMENT.chunkDamage, k.x, k.y);
+          this.damage(e, k.pierces ? RULES.spearDamage : PLACEMENT.chunkDamage, k.x, k.y);
           this.emit({ t: 'crush', x: k.x, y: k.y });
-          k.dead = true;
-          break;
+          // A falling spear runs the whole column through — GDD section 2
+          // calls a stalactite dropped onto a queue of enemies a free combo.
+          if (!k.pierces) {
+            k.dead = true;
+            break;
+          }
         }
       }
       if (k.dead) continue;

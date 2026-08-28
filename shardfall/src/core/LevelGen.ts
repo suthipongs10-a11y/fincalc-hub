@@ -1,8 +1,10 @@
-import { T, PROTO, PLACEMENT } from '@/config/tuning';
+import { T, PROTO, PLACEMENT, RULES } from '@/config/tuning';
 import {
-  BEDROCK, BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HARD, HIDDEN, PACKED, TNT,
+  BEDROCK, BIGROCK, BOX, BUBBLE, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT,
+  PACKED, STALACTITE, TNT,
 } from '@/config/materials';
 import { breakable } from '@/config/materials';
+import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
 import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
 import type { Enemy } from './Enemy';
@@ -51,22 +53,36 @@ function enemyAt(kind: Enemy['kind'], x: number, y: number, vx: number): Enemy {
   };
 }
 
-/** Pick one of gravel / hard / bedrock, blending the two weight sets by depth. */
-function rockGrade(rng: Rng, diff: number): number {
-  const { shallow, deep } = PLACEMENT.rockGrades;
-  const roll = rng.float();
-  let acc = 0;
-  const kinds = [GRAVEL, HARD, BEDROCK];
-  for (let i = 0; i < kinds.length; i++) {
-    acc += shallow[i] + (deep[i] - shallow[i]) * diff;
-    if (roll < acc) return kinds[i];
+/**
+ * Pick a rock grade from the biome's own mix.
+ *
+ * The weights are the biome's, not a depth ramp: the farmland has no bedrock
+ * at all so a beginner never meets a wall they cannot break, and the lava
+ * chimney has a quarter of it so late ground has real teeth. That is what
+ * "biomes differ in their blocks" means in practice.
+ */
+function rockGrade(rng: Rng, biome: Biome): number {
+  const table = rockTable(biome);
+  const total = table.reduce((n, [, w]) => n + w, 0);
+  let roll = rng.float() * total;
+  for (const [id, w] of table) {
+    roll -= w;
+    if (roll < 0) return id;
   }
-  return HARD;
+  return table[0][0];
 }
 
 export class LevelGen {
   /** Layer index at which the next big cluster starts. */
   private nextCluster: number;
+  /**
+   * The floor of the layer above.
+   *
+   * Stalactites hang from a ceiling, and the ceiling of a layer is the floor
+   * of the one before it. Generating layers in order is what makes that
+   * knowable without reading back out of the grid.
+   */
+  private ceiling: Uint8Array | null = null;
 
   constructor(private readonly rng: Rng) {
     this.nextCluster = rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
@@ -97,24 +113,30 @@ export class LevelGen {
     // the one that teaches the control — never happens.
     if (L === 0) {
       for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = DIRT;
+      this.ceiling = rows[FLOOR];
       return { rows, spawns };
     }
 
     const floorRow = L * PER_LAYER + FLOOR;
     const diff = difficultyAt(floorRow);
+    const biome = biomeAtRow(floorRow);
 
     if (L >= this.nextCluster) {
       this.nextCluster = L + rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
-      return { rows: this.cluster(rows, diff), spawns };
+      const out = this.cluster(rows, biome);
+      this.ceiling = out[FLOOR];
+      return { rows: out, spawns };
     }
 
-    this.fillFloor(rows[FLOOR], diff);
+    this.fillFloor(rows[FLOOR], biome);
     this.punchGaps(rows[FLOOR], diff);
     this.decorateFloor(rows[FLOOR], L, diff);
     this.bigRock(rows, diff);
     this.openRows(rows, L, diff, spawns, floorRow);
+    this.biomeRule(rows, biome);
     this.floorEnemy(rows[FLOOR], floorRow, diff, spawns);
 
+    this.ceiling = rows[FLOOR];
     return { rows, spawns };
   }
 
@@ -126,7 +148,7 @@ export class LevelGen {
    * free way down is deliberately absent, so it is also the one place the
    * player has to spend ammunition to make progress.
    */
-  private cluster(rows: Uint8Array[], diff: number): Uint8Array[] {
+  private cluster(rows: Uint8Array[], biome: Biome): Uint8Array[] {
     const rng = this.rng;
     const width = PLACEMENT.cluster.width;
     const from = rng.int(1, T.COLS - 1 - width);
@@ -146,8 +168,8 @@ export class LevelGen {
     const floor = rows[FLOOR];
     for (let c = 1; c < T.COLS - 1; c++) {
       if (floor[c] !== EMPTY) continue;
-      floor[c] = rng.chance(ramp(PLACEMENT.rockChance, diff))
-        ? GRAVEL
+      floor[c] = rng.chance(biome.rockiness)
+        ? rockGrade(rng, biome)
         : rng.chance(PLACEMENT.clusterPacked)
           ? PACKED
           : DIRT;
@@ -155,14 +177,12 @@ export class LevelGen {
     return rows;
   }
 
-  private fillFloor(row: Uint8Array, diff: number): void {
+  private fillFloor(row: Uint8Array, biome: Biome): void {
     const rng = this.rng;
-    const rock = ramp(PLACEMENT.rockChance, diff);
-    const packed = ramp(PLACEMENT.packedChance, diff);
     for (let c = 1; c < T.COLS - 1; c++) {
-      row[c] = rng.chance(rock)
-        ? rockGrade(rng, diff)
-        : rng.chance(packed)
+      row[c] = rng.chance(biome.rockiness)
+        ? rockGrade(rng, biome)
+        : rng.chance(biome.packed)
           ? PACKED
           : DIRT;
     }
@@ -195,7 +215,56 @@ export class LevelGen {
 
     if (L % T.GEN.qEvery === 0) this.placeOn(row, BOX);
     if (rng.chance(ramp(PLACEMENT.crackedChance, diff))) this.placeOn(row, CRACKED);
-    if (L % T.GEN.tntEvery === 0 && diff >= PLACEMENT.tntFromDiff) this.placeOn(row, TNT);
+  }
+
+  /**
+   * The one block that belongs to this biome and nowhere else.
+   *
+   * This is where "each biome differs in three ways at once" stops being a
+   * claim in a design document: the ceiling grows spears in the limestone, the
+   * mine is full of dynamite, the water has air in it, and the lava floor is
+   * hot. The rule and the block are the same thing.
+   */
+  private biomeRule(rows: Uint8Array[], biome: Biome): void {
+    const rng = this.rng;
+    switch (biome.special) {
+      case 'stalactite': {
+        if (!rng.chance(RULES.stalactiteChance)) return;
+        // Hang it from a solid cell of the layer above, so it reads as growing
+        // down off the ceiling rather than floating.
+        const ceiling = this.ceiling;
+        for (let tries = 0; tries < 10; tries++) {
+          const c = rng.int(2, T.COLS - 2);
+          const held = !ceiling || ceiling[c] !== EMPTY;
+          if (held && rows[0][c] === EMPTY) {
+            rows[0][c] = STALACTITE;
+            return;
+          }
+        }
+        return;
+      }
+      case 'blasting':
+        if (rng.chance(RULES.blastingTntChance)) this.placeOn(rows[FLOOR], TNT);
+        return;
+      case 'drowning': {
+        if (!rng.chance(RULES.bubbleChance)) return;
+        // In open air, where the player has to choose to land on it.
+        const row = rows[rng.int(0, FLOOR)];
+        for (let tries = 0; tries < 8; tries++) {
+          const c = rng.int(2, T.COLS - 2);
+          if (row[c] === EMPTY) {
+            row[c] = BUBBLE;
+            return;
+          }
+        }
+        return;
+      }
+      case 'scorching':
+        if (rng.chance(RULES.hotChance)) this.placeOn(rows[FLOOR], HOT);
+        return;
+      default:
+        return;
+    }
   }
 
   /** Put `tile` on a random cell of the row that is not one of the gaps. */

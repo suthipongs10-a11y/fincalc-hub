@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { T, PLACEMENT } from '@/config/tuning';
+import { biomeAtRow } from '@/config/biomes';
 import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, TNT } from '@/config/materials';
 import { Grid } from '@/core/Grid';
 import { difficultyAt, hasFreeGap, isPassable, LevelGen } from '@/core/LevelGen';
@@ -128,13 +129,13 @@ describe('LevelGen', () => {
     expect(found).toBeGreaterThan(50);
   });
 
-  it('keeps dynamite out of the shallow layers', () => {
+  it('keeps dynamite to the mine, which is the biome whose rule it is', () => {
     const { rows } = layers(17, 900);
     rows.forEach((layer, L) => {
-      const diff = difficultyAt(L * PER + FLOOR);
-      if (diff >= PLACEMENT.tntFromDiff) return;
+      const biome = biomeAtRow(L * PER + FLOOR);
+      if (biome.special === 'blasting') return;
       for (const row of layer) {
-        expect(row.includes(TNT), `TNT at layer ${L}, difficulty ${diff}`).toBe(false);
+        expect(row.includes(TNT), `TNT in ${biome.key} at layer ${L}`).toBe(false);
       }
     });
     expect(count(rows, TNT)).toBeGreaterThan(20);

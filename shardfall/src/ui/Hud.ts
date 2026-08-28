@@ -1,4 +1,4 @@
-import { T } from '@/config/tuning';
+import { T, RULES } from '@/config/tuning';
 import { GUNS } from '@/config/guns';
 import type { Run } from '@/core/Run';
 import { paletteAtM } from '@/render/palette';
@@ -21,11 +21,14 @@ export class Hud {
   private readonly ammo: HTMLElement;
   private readonly gun: HTMLElement;
   private readonly combo: HTMLElement;
+  private readonly air: HTMLElement;
+  private readonly airBar: HTMLElement;
 
   private last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
   private lastGun = '';
   private lastPalette = '';
   private lastCombo = 0;
+  private lastAir = -1;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -36,7 +39,7 @@ export class Hud {
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
-      '</div><div class="hud__combo"></div>';
+      '</div><div class="hud__air"><i></i></div><div class="hud__combo"></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
@@ -44,6 +47,8 @@ export class Hud {
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
     this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
     this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
+    this.air = this.root.querySelector('.hud__air') as HTMLElement;
+    this.airBar = this.air.querySelector('i') as HTMLElement;
     parent.append(this.root);
   }
 
@@ -62,6 +67,7 @@ export class Hud {
     this.lastGun = '';
     this.lastPalette = '';
     this.lastCombo = -1;
+    this.lastAir = -1;
   }
 
   update(run: Run): void {
@@ -104,6 +110,19 @@ export class Hud {
       this.lastGun = run.gunKey;
       this.gun.textContent = t(GUNS[run.gunKey].key);
       this.ammo.style.setProperty('--ammo-col', GUNS[run.gunKey].col);
+    }
+
+    // The air meter appears only where the player can drown, so the HUD never
+    // shows a bar that does nothing.
+    const drowning = run.biome.special === 'drowning';
+    const air = drowning ? Math.max(0, Math.round((p.air / p.airMax) * 100)) : -1;
+    if (air !== this.lastAir) {
+      this.lastAir = air;
+      this.air.hidden = !drowning;
+      if (drowning) {
+        this.airBar.style.width = `${air}%`;
+        this.air.classList.toggle('is-low', p.air <= RULES.air.warnAt);
+      }
     }
 
     if (p.combo !== this.lastCombo) {

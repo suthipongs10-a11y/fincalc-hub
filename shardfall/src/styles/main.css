@@ -421,3 +421,41 @@ body {
   font-size: 26px;
   letter-spacing: -0.01em;
 }
+
+/* Air, underwater only. A bar rather than a number: what matters is how much
+   is left relative to none, and that is a length, not a count. */
+.hud__air {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  width: 110px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.hud__air[hidden] {
+  display: none;
+}
+
+.hud__air i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #6fe3ff;
+  transition: width 0.15s linear;
+}
+
+.hud__air.is-low i {
+  background: #ff5c7c;
+  animation: air-warn 0.5s steps(2, end) infinite;
+}
+
+@keyframes air-warn {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__air.is-low i { animation: none; }
+}

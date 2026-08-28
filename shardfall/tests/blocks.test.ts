@@ -135,10 +135,14 @@ describe('big rocks and cracked ground', () => {
     // Turn the floor the run starts on into cracked ground.
     for (let c = 1; c < T.COLS - 1; c++) run.grid.set(c, 3, CRACKED);
     run.drain();
+    const startY = run.player.y;
     advance(run, 0.4);
     const broke = run.drain().filter((e) => e.t === 'break');
     expect(broke.length).toBeGreaterThan(0);
-    expect(run.player.ground).toBe(false);
+    // The floor it was standing on is gone and it went through — where it
+    // ended up depends on what is below, which is not what this is testing.
+    expect(run.grid.tile(7, 3)).toBe(EMPTY);
+    expect(run.player.y).toBeGreaterThan(startY);
   });
 });
 

@@ -242,3 +242,37 @@ export const PLACEMENT = {
   /** Drops leave a broken block sideways as well as up. */
   dropKickX: 90,
 } as const;
+
+/**
+ * The special rule each biome runs on.
+ *
+ * GDD section 2 says a biome must differ in three ways at once, and the third
+ * — one rule that changes how the player moves or thinks — is the one that
+ * needs numbers. They are here rather than in `biomes.ts` because section 5
+ * says every value that decides how the game feels lives in one file.
+ */
+export const RULES = {
+  /**
+   * Ice. The ground grip drops from the usual 18 to this, so a change of
+   * direction costs distance instead of happening instantly — which turns
+   * lining up with a gap into a decision made early.
+   */
+  slipperyGrip: 3.5,
+
+  /** Underwater. Seconds of air, and what running out costs. */
+  air: { max: 20, damageEvery: 2.2, warnAt: 6 },
+
+  /** Lava. Seconds of standing on hot rock before it costs a heart. */
+  burnGrace: 0.6,
+
+  /** How often each biome's own block appears in a layer. */
+  stalactiteChance: 0.55,
+  bubbleChance: 0.6,
+  hotChance: 0.35,
+  /** Dynamite is the mine's rule, so it is common there and absent elsewhere. */
+  blastingTntChance: 0.8,
+
+  /** A stalactite spear falls faster than a rock chunk and runs enemies through. */
+  spearFallMax: 900,
+  spearDamage: 4,
+} as const;

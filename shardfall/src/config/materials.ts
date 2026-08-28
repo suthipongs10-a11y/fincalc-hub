@@ -37,6 +37,12 @@ export const CRACKED = 10;
 export const HIDDEN = 11;
 /** A ? block that has been used. Still a floor, no longer a prize. */
 export const BOX_USED = 12;
+/** Limestone: hangs from a ceiling, and falls as a spear when shot. */
+export const STALACTITE = 13;
+/** Underwater: stand on it for air and a full magazine. Shooting it wastes it. */
+export const BUBBLE = 14;
+/** Lava: a floor that burns the longer you stand on it. */
+export const HOT = 15;
 
 export type ShakeLevel = 0 | 1 | 2;
 export type HitStop = 'soft' | 'hard' | 'crystal' | 'boss';
@@ -70,6 +76,12 @@ export interface Material {
   fuse?: number;
   /** Drops a falling chunk that can crush what is under it. */
   dropsChunk?: boolean;
+  /** The chunk it drops is a spear: it runs through enemies instead of stopping. */
+  chunkPierces?: boolean;
+  /** Standing on it gives this back. Stomping is the only way to get it. */
+  grants?: 'air';
+  /** Standing on it costs a heart after this many seconds. */
+  burnsAfter?: number;
 }
 
 const M: Record<number, Material> = {};
@@ -123,6 +135,27 @@ add({
   id: CRACKED, name: 'cracked', hp: 1, paint: 'dirtDark',
   debris: 7, debrisSize: [1.6, 3], shake: 1, hitStop: 'soft', sound: 'gravel',
   visible: true, stepBreak: true,
+});
+add({
+  // GDD section 2: shoot one and it drops as a spear onto whatever is below,
+  // which is what makes the limestone caves worth aiming in rather than just
+  // digging through.
+  id: STALACTITE, name: 'stalactite', hp: 1, paint: 'stone',
+  debris: 8, debrisSize: [1.8, 4], shake: 1, hitStop: 'hard', sound: 'stone',
+  visible: true, dropsChunk: true, chunkPierces: true,
+});
+add({
+  // The one block in the game you must NOT shoot: stomping it is the only way
+  // to get what it holds. GDD section 3.1 calls this the "shoot or stomp"
+  // decision, and it is the whole reason the underwater biome is tense.
+  id: BUBBLE, name: 'bubble', hp: 1, paint: 0x9fe8ff,
+  debris: 8, debrisSize: [1.2, 2.4], shake: 0, hitStop: 'soft', sound: 'crystal',
+  visible: true, stepBreak: true, grants: 'air',
+});
+add({
+  id: HOT, name: 'hot', hp: 2, paint: 0xd4441f,
+  debris: 9, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone',
+  visible: true, flash: 0xff7a2f, burnsAfter: 0.6,
 });
 add({
   id: TNT, name: 'tnt', hp: 1, paint: 0xd94141,

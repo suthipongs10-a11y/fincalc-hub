@@ -17,9 +17,7 @@
   "debug.pool": "pool",
   "debug.budgetOk": "อยู่ในงบ",
   "debug.budgetOver": "เกินงบ",
-  "biome.soil": "ชั้นดิน",
   "biome.ice": "ถ้ำน้ำแข็ง",
-  "biome.deep": "ใต้พิภพ",
   "gun.pistol": "ปืนพก",
   "gun.shotgun": "ลูกซอง",
   "gun.smg": "กลเบา",
@@ -32,5 +30,12 @@
   "over.gems": "คริสตัล {n}",
   "over.combo": "คอมโบสูงสุด {n}",
   "over.best": "สถิติ {m} ม.",
-  "over.again": "แตะเพื่อเล่นอีกครั้ง"
+  "over.again": "แตะเพื่อเล่นอีกครั้ง",
+  "biome.farm": "ไร่นา",
+  "biome.limestone": "ถ้ำหินปูน",
+  "biome.mine": "เหมืองร้าง",
+  "biome.underwater": "ถ้ำใต้น้ำ",
+  "biome.lava": "ปล่องลาวา",
+  "hud.air": "อากาศ",
+  "hud.loop": "รอบ {n}"
 }

@@ -55,6 +55,32 @@ describe('Physics', () => {
     expect(b.y).toBeGreaterThan(before);
   });
 
+  it('keeps a resting body grounded on every single step', () => {
+    // The bug this pins: with a one-pixel inset on the downward test, gravity
+    // sinks a resting body a fraction each step and the collision only fires
+    // once the sink passes a whole pixel. Measured on a real run, the player
+    // counted as standing on 25% of steps and fired 150 landing events in five
+    // seconds of standing still — and because firing the boots requires being
+    // airborne, it let them fire from solid ground.
+    const g = gridWith([8]);
+    const b = body(100, 8 * T.TILE - 24);
+    let grounded = 0;
+    const steps = 600;
+    for (let i = 0; i < steps; i++) {
+      b.vy += T.G / 120;
+      if (moveY(b, g, 1 / 120)) grounded++;
+    }
+    expect(grounded).toBe(steps);
+    expect(b.y + b.h).toBe(8 * T.TILE);
+  });
+
+  it('still lets a body leave the ground when it jumps', () => {
+    const g = gridWith([8]);
+    const b = body(100, 8 * T.TILE - 24, 0, T.JUMP_VY);
+    expect(moveY(b, g, 1 / 120)).toBe(false);
+    expect(b.y).toBeLessThan(8 * T.TILE - 24);
+  });
+
   it('overlaps only when the boxes really intersect', () => {
     const a = body(0, 0);
     expect(overlaps(a, body(19, 0))).toBe(true);

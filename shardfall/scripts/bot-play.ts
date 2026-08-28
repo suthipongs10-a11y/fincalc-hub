@@ -57,6 +57,24 @@ function alignTo(col: number, centre: number, tolerance: number): number {
   return Math.abs(want - centre) > tolerance ? Math.sign(want - centre) : 0;
 }
 
+/**
+ * Is there a wall in the way of walking that direction?
+ *
+ * Without this the bot shoves against a shelf forever. It used to get away
+ * with it: a collision bug let the boots fire while standing, so it dug out of
+ * anything it walked into. With that fixed, walking has to be checked — which
+ * is what a person does when the way is blocked, too.
+ */
+function blocked(run: Run, dirX: number): boolean {
+  if (dirX === 0) return false;
+  const p = run.player;
+  const bodyRow = Math.floor(p.y / T.TILE);
+  const ahead = dirX > 0
+    ? Math.floor((p.x + p.w + 2) / T.TILE)
+    : Math.floor((p.x - 2) / T.TILE);
+  return run.grid.tile(ahead, bodyRow) !== EMPTY;
+}
+
 function decide(run: Run): StepInput {
   const p = run.player;
   const centre = p.x + p.w / 2;
@@ -77,13 +95,15 @@ function decide(run: Run): StepInput {
     if (hole !== null) {
       // Walk into it. Two pixels of tolerance is what fits a 20 px body in a
       // 24 px tile; anything looser and the player stands on the edge.
-      return { hold: false, dirX: alignTo(hole, centre, 2), press: false };
+      const dirX = alignTo(hole, centre, 2);
+      if (!blocked(run, dirX)) return { hold: false, dirX, press: false };
+      // Walled off from the hole: dig down where it stands instead.
     }
     const soft = nearestCol(run, floor, col, (t) => t === EMPTY || breakable(t));
     if (soft !== null) {
       const dirX = alignTo(soft, centre, 3);
       // Only jump once lined up — jumping first just wastes the magazine.
-      return { hold: false, dirX, press: dirX === 0 };
+      if (!blocked(run, dirX)) return { hold: false, dirX, press: dirX === 0 };
     }
     return { hold: false, dirX: 0, press: true };
   }
@@ -136,7 +156,7 @@ function auditFloors(run: Run, fromRow: number, toRow: number, seed: number): vo
 
 function playOne(seed: number): Report {
   const run = new Run(seed);
-  const pickups: Record<string, number> = { gem: 0, heart: 0, gun: 0, ammo: 0 };
+  const pickups: Record<string, number> = { gem: 0, heart: 0, gun: 0, ammo: 0, air: 0 };
   const steps = Math.round(MAX_SECONDS / Run.DT);
   const stuckSteps = Math.round(STUCK_SECONDS / Run.DT);
 
@@ -148,7 +168,7 @@ function playOne(seed: number): Report {
   for (let i = 0; i < steps && run.state === 'playing'; i++) {
     run.step(decide(run));
 
-    for (const e of run.drain()) if (e.t === 'pickup') pickups[e.kind]++;
+    for (const e of run.drain()) if (e.t === 'pickup') pickups[e.kind] = (pickups[e.kind] ?? 0) + 1;
 
     if (run.grid.maxRow > audited) {
       auditFloors(run, audited + 1, run.grid.maxRow, seed);

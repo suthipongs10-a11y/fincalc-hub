@@ -1,53 +1,59 @@
 import { T } from '@/config/tuning';
+import { biomeAtM, loopAtM, type BiomePalette } from '@/config/biomes';
 
 /**
- * Depth palettes, ported from the prototype's three.
+ * Colours, resolved from the biome table.
  *
- * These are NOT the six biomes of GDD section 2 — those arrive in M3 with
- * their own rules, enemy sets and materials, and building them now would be
- * doing M3's work early. This is the colour half only, which the M1 gate needs
- * because "feels like v3" includes the moment the ground turns to ice.
+ * The palette used to live here as its own list, back when the world had three
+ * depth bands ported from the prototype. It now belongs to `config/biomes.ts`
+ * with everything else that makes a biome a place — this file is only the
+ * lookup the renderer wants, plus the one thing that IS a rendering decision:
+ * how the world darkens each time it loops.
  */
 
-export interface Palette {
-  /** i18n key for the name shown in the HUD. */
+export interface Palette extends BiomePalette {
   key: string;
-  fromM: number;
-  sky: number;
-  deep: number;
-  dirt: number;
-  dirtDark: number;
-  stone: number;
-  enemy: number;
 }
 
-export const PALETTES: Palette[] = [
-  {
-    key: 'biome.soil', fromM: 0,
-    sky: 0x3a2617, deep: 0x1d120a,
-    dirt: 0x8b5a2b, dirtDark: 0x5e3b1a, stone: 0x6b6b6b, enemy: 0x4caf50,
-  },
-  {
-    key: 'biome.ice', fromM: 70,
-    sky: 0x16324a, deep: 0x06111c,
-    dirt: 0x7fb3d5, dirtDark: 0x4a7fa3, stone: 0x9aa7b5, enemy: 0xff8a65,
-  },
-  {
-    key: 'biome.deep', fromM: 160,
-    sky: 0x3a0a0a, deep: 0x120202,
-    dirt: 0x7a2e2e, dirtDark: 0x4a1616, stone: 0x3d3d3d, enemy: 0xb388ff,
-  },
-];
+/** GDD section 2: the repeat is the same world, darker. */
+const LOOP_DARKEN = 0.16;
+
+function darken(hex: number, amount: number): number {
+  if (amount <= 0) return hex;
+  const k = Math.max(0, 1 - amount);
+  const r = Math.round(((hex >> 16) & 255) * k);
+  const g = Math.round(((hex >> 8) & 255) * k);
+  const b = Math.round((hex & 255) * k);
+  return (r << 16) | (g << 8) | b;
+}
+
+function paletteOf(metres: number): Palette {
+  const biome = biomeAtM(metres);
+  const shade = Math.min(0.55, loopAtM(metres) * LOOP_DARKEN);
+  const p = biome.palette;
+  return {
+    key: biome.key,
+    sky: darken(p.sky, shade),
+    deep: darken(p.deep, shade),
+    dirt: darken(p.dirt, shade),
+    dirtDark: darken(p.dirtDark, shade),
+    stone: darken(p.stone, shade),
+    // The enemy colour does NOT darken: it is the one thing on screen that has
+    // to stay readable no matter how deep the run goes.
+    enemy: p.enemy,
+  };
+}
 
 export function paletteAtM(metres: number): Palette {
-  let out = PALETTES[0];
-  for (const p of PALETTES) if (metres >= p.fromM) out = p;
-  return out;
+  return paletteOf(metres);
 }
 
-/** The palette for a grid row, which is what the block renderer wants. */
 export function paletteAtRow(row: number): Palette {
-  return paletteAtM(Math.max(0, (row * T.TILE) / T.PX_PER_M));
+  return paletteOf(rowToM(row));
+}
+
+function rowToM(row: number): number {
+  return Math.max(0, (row * T.TILE) / T.PX_PER_M);
 }
 
 /** Crystal and box colours are the same at every depth — they are landmarks. */
