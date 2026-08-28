@@ -16,5 +16,21 @@
   "debug.triangles": "สามเหลี่ยม",
   "debug.pool": "pool",
   "debug.budgetOk": "อยู่ในงบ",
-  "debug.budgetOver": "เกินงบ"
+  "debug.budgetOver": "เกินงบ",
+  "biome.soil": "ชั้นดิน",
+  "biome.ice": "ถ้ำน้ำแข็ง",
+  "biome.deep": "ใต้พิภพ",
+  "gun.pistol": "ปืนพก",
+  "gun.shotgun": "ลูกซอง",
+  "gun.smg": "กลเบา",
+  "gun.laser": "เลเซอร์",
+  "hud.gems": "คริสตัล",
+  "hud.combo": "คอมโบ",
+  "over.water": "จมแล้ว!",
+  "over.hearts": "หมดแรง!",
+  "over.depth": "ลึก {m} ม.",
+  "over.gems": "คริสตัล {n}",
+  "over.combo": "คอมโบสูงสุด {n}",
+  "over.best": "สถิติ {m} ม.",
+  "over.again": "แตะเพื่อเล่นอีกครั้ง"
 }

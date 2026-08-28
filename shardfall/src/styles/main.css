@@ -197,7 +197,9 @@ body {
 .debug {
   position: absolute;
   left: 6px;
-  top: 6px;
+  /* Below the HUD bar, not on top of it: a meter that hides the depth reading
+     makes the thing it is measuring impossible to judge. */
+  top: 58px;
   /* Above every screen. A meter you cannot read while the title, the pause menu
      or the shop is up is a meter that stops getting read. */
   z-index: 10;
@@ -230,4 +232,160 @@ body {
 
 .debug__verdict.is-over {
   color: var(--warn);
+}
+
+/* ------------------------------------------------------------------ hud --- */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud[hidden] {
+  display: none;
+}
+
+.hud__bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 12px 10px;
+  background: linear-gradient(180deg, rgba(8, 6, 12, 0.72), rgba(8, 6, 12, 0));
+}
+
+.hud__depth {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+.hud__sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--shard-lit);
+}
+
+.hud__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.hud__hearts {
+  font-size: 17px;
+  line-height: 1;
+  color: #ff4d6d;
+  letter-spacing: 1px;
+}
+
+/* One pip per round. Spent rounds stay in place so the magazine reads as a
+   bar that empties, not a number that jumps around. */
+.hud__ammo {
+  display: flex;
+  gap: 2px;
+}
+
+.hud__ammo i {
+  width: 5px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--ammo-col, #fff59d);
+}
+
+.hud__ammo i.is-spent {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hud__gun {
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+
+.hud__combo {
+  position: absolute;
+  top: 78px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 800;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.hud__combo.is-on {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Each payout tier gets its own colour, so crossing one is legible without
+   reading the number. */
+.hud__combo { color: #ffd23f; }
+.hud__combo[data-tier='gems'] { color: var(--shard-lit); }
+.hud__combo[data-tier='ammo'] { color: #7ff6ff; }
+.hud__combo[data-tier='heart'] { color: #ff4d6d; }
+
+/* ------------------------------------------------------------ game over --- */
+
+.over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  pointer-events: auto;
+  background: radial-gradient(120% 80% at 50% 45%, rgba(28, 8, 20, 0.86), rgba(8, 6, 12, 0.95));
+}
+
+.over[hidden] {
+  display: none;
+}
+
+.over__title {
+  margin: 0 0 6px;
+  font-size: 38px;
+  font-weight: 800;
+  color: #ff5c7c;
+  text-shadow: 0 0 26px rgba(255, 92, 124, 0.45);
+}
+
+.over__depth {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.over__detail,
+.over__best {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.over__best {
+  margin-top: 2px;
+  color: var(--shard-lit);
+}
+
+.over__again {
+  margin-top: 22px;
+  padding: 12px 26px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #140b28;
+  background: linear-gradient(180deg, var(--shard-lit), var(--shard));
+  box-shadow: 0 8px 22px rgba(124, 92, 255, 0.35);
 }

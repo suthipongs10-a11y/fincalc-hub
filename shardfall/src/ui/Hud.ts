@@ -1,0 +1,120 @@
+import { T } from '@/config/tuning';
+import { GUNS } from '@/config/guns';
+import type { Run } from '@/core/Run';
+import { paletteAtM } from '@/render/palette';
+import { t } from '@/i18n';
+
+/**
+ * The heads-up display, in HTML on top of the canvas.
+ *
+ * It writes to the DOM only when a number actually changes. At 60 fps the
+ * naive version would touch a dozen nodes every frame for values that change a
+ * few times a second, and the layout work would come out of the frame budget
+ * the game is being measured against.
+ */
+
+export class Hud {
+  private readonly root: HTMLElement;
+  private readonly depth: HTMLElement;
+  private readonly sub: HTMLElement;
+  private readonly hearts: HTMLElement;
+  private readonly ammo: HTMLElement;
+  private readonly gun: HTMLElement;
+  private readonly combo: HTMLElement;
+
+  private last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
+  private lastGun = '';
+  private lastPalette = '';
+  private lastCombo = 0;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud';
+    this.root.hidden = true;
+    this.root.innerHTML =
+      '<div class="hud__bar">' +
+      '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
+      '<div class="hud__right"><div class="hud__hearts"></div>' +
+      '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
+      '</div><div class="hud__combo"></div>';
+
+    this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
+    this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
+    this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
+    this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
+    this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
+    this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
+    parent.append(this.root);
+  }
+
+  show(): void {
+    this.root.hidden = false;
+    this.invalidate();
+  }
+
+  hide(): void {
+    this.root.hidden = true;
+  }
+
+  /** Force every field to be rewritten — after a language switch or a new run. */
+  invalidate(): void {
+    this.last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
+    this.lastGun = '';
+    this.lastPalette = '';
+    this.lastCombo = -1;
+  }
+
+  update(run: Run): void {
+    const p = run.player;
+    const metres = Math.max(0, Math.floor(run.depth));
+
+    if (metres !== this.last.depth) {
+      this.last.depth = metres;
+      this.depth.textContent = `${metres} ${t('hud.depth')}`;
+    }
+
+    const palette = paletteAtM(Math.max(0, run.depth)).key;
+    if (run.gems !== this.last.gems || palette !== this.lastPalette) {
+      this.last.gems = run.gems;
+      this.lastPalette = palette;
+      this.sub.textContent = `◆ ${run.gems} · ${t(palette)}`;
+    }
+
+    if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {
+      this.last.hearts = p.hearts;
+      this.last.heartsMax = p.heartsMax;
+      const full = Math.max(0, p.hearts);
+      this.hearts.textContent = '♥'.repeat(full) + '♡'.repeat(Math.max(0, p.heartsMax - full));
+    }
+
+    if (p.ammoMax !== this.last.ammoMax) {
+      this.last.ammoMax = p.ammoMax;
+      this.last.ammo = -1;
+      this.ammo.replaceChildren(
+        ...Array.from({ length: p.ammoMax }, () => document.createElement('i'))
+      );
+    }
+    if (p.ammo !== this.last.ammo) {
+      this.last.ammo = p.ammo;
+      const pips = this.ammo.children;
+      for (let i = 0; i < pips.length; i++) pips[i].classList.toggle('is-spent', i >= p.ammo);
+    }
+
+    if (run.gunKey !== this.lastGun) {
+      this.lastGun = run.gunKey;
+      this.gun.textContent = t(GUNS[run.gunKey].key);
+      this.ammo.style.setProperty('--ammo-col', GUNS[run.gunKey].col);
+    }
+
+    if (p.combo !== this.lastCombo) {
+      this.lastCombo = p.combo;
+      const on = p.combo > 1;
+      this.combo.textContent = on ? `${t('hud.combo')} ×${p.combo}` : '';
+      this.combo.classList.toggle('is-on', on);
+      // Each of the three tiers gets its own colour, so the player learns which
+      // threshold they just crossed without reading anything.
+      this.combo.dataset.tier =
+        p.combo >= T.COMBO.heart ? 'heart' : p.combo >= T.COMBO.ammo ? 'ammo' : p.combo >= T.COMBO.gems ? 'gems' : '';
+    }
+  }
+}

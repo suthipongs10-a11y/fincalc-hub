@@ -16,5 +16,21 @@
   "debug.triangles": "triangles",
   "debug.pool": "pool",
   "debug.budgetOk": "within budget",
-  "debug.budgetOver": "over budget"
+  "debug.budgetOver": "over budget",
+  "biome.soil": "Topsoil",
+  "biome.ice": "Ice Cave",
+  "biome.deep": "The Deep",
+  "gun.pistol": "Pistol",
+  "gun.shotgun": "Shotgun",
+  "gun.smg": "SMG",
+  "gun.laser": "Laser",
+  "hud.gems": "Crystals",
+  "hud.combo": "Combo",
+  "over.water": "Drowned!",
+  "over.hearts": "Out of hearts!",
+  "over.depth": "{m} m deep",
+  "over.gems": "{n} crystals",
+  "over.combo": "Best combo {n}",
+  "over.best": "Record {m} m",
+  "over.again": "Tap to dive again"
 }

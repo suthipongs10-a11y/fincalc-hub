@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "artifact": "npm run build && node scripts/build-artifact.mjs"
+    "artifact": "npm run build && node scripts/build-artifact.mjs",
+    "bot": "vite-node scripts/bot-play.ts",
+    "check:3d": "node scripts/check-3d.mjs"
   },
   "dependencies": {
     "three": "^0.185.1"

@@ -47,13 +47,23 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 1,000 headless runs. The gate is that no generated layer can seal the
+      # shaft — a bug that would end a run the player had every right to
+      # survive, and that no screenshot would ever show.
+      - name: Bot play (reachability gate)
+        run: npm run bot
+
       # The M0 gate itself: boot the page in a real browser, switch languages,
       # and read the debug overlay back against the section 3 budget.
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Smoke (M0 gate)
+      - name: Smoke (boots, plays, within budget)
         run: npm run smoke
+
+      # The play plane must project 1:1 and everything gameplay must sit on it.
+      - name: Projection guard
+        run: npm run check:3d
 
       - uses: actions/upload-artifact@v4
         if: always()

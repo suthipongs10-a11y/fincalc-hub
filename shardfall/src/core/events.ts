@@ -1,0 +1,30 @@
+/**
+ * What the core tells the outside world.
+ *
+ * ARCH.md section 3: core talks to everything else through events and nothing
+ * else. Sound and picture read the same list in the same frame, so an
+ * explosion can never play half a beat away from the flash that caused it, and
+ * a renderer can be replaced wholesale without the rules noticing — which is
+ * the trick that let the first game move from 2.5D to 3D by changing one line.
+ *
+ * Events carry positions in logical pixels, the same space the grid uses.
+ */
+
+export type RunEvent =
+  | { t: 'jump'; x: number; y: number }
+  | { t: 'land'; x: number; y: number; combo: number }
+  | { t: 'shoot'; x: number; y: number; gun: string }
+  /** A block came apart. `pieces` is how many — see the debris note in ARCH.md. */
+  | { t: 'break'; c: number; r: number; tile: number; x: number; y: number; pieces: number }
+  /** A bullet hit unbreakable stone. */
+  | { t: 'spark'; x: number; y: number }
+  | { t: 'hit'; x: number; y: number }
+  | { t: 'kill'; x: number; y: number; kind: string }
+  | { t: 'stomp'; x: number; y: number; combo: number }
+  | { t: 'hurt'; x: number; y: number; reason: 'enemy' | 'spike' }
+  | { t: 'pickup'; x: number; y: number; kind: string }
+  /** A combo crossed 8, 15 or 25. */
+  | { t: 'reward'; x: number; y: number; kind: 'gems' | 'ammo' | 'heart'; combo: number }
+  | { t: 'gameover'; reason: 'water' | 'hearts' };
+
+export type EventSink = RunEvent[];

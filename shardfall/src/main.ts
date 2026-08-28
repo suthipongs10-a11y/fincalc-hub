@@ -1,25 +1,31 @@
 import { T } from '@/config/tuning';
 import { initI18n } from '@/i18n';
+import { randomSeed } from '@/core/Rng';
+import { Run } from '@/core/Run';
 import { Scene } from '@/render/Scene';
+import { GameRenderer } from '@/render/GameRenderer';
+import { Input } from '@/systems/Input';
+import { Sfx } from '@/audio/Sfx';
 import { Debug } from '@/ui/Debug';
+import { GameOver, type Best } from '@/ui/GameOver';
+import { Hud } from '@/ui/Hud';
 import { Title } from '@/ui/Title';
 import '@/styles/main.css';
 
 /**
  * Bootstrap, resize, loop.
  *
- * Two decisions here shape everything after them.
+ * The game is authored in a fixed 360x640 logical space and the whole frame is
+ * scaled to fit, so nothing downstream ever asks how wide the screen is and the
+ * renderer's 1:1 projection has a fixed size to be 1:1 against.
  *
- * First, the game is authored in a fixed 360x640 logical space and the whole
- * frame is scaled to fit the device. Nothing downstream ever asks how wide the
- * screen is, so a layout cannot look right on one phone and wrong on another,
- * and the renderer's 1:1 projection (see `render/Scene.ts`) has a fixed size to
- * be 1:1 against.
- *
- * Second, the loop renders and nothing else. The fixed-timestep accumulator
- * that the simulation needs arrives in M1 together with the simulation; writing
- * it now would be a stepper with nothing to step.
+ * The loop steps the simulation at a fixed rate and draws whatever is left
+ * over, which is what keeps a seed meaning the same descent on a 60 Hz phone
+ * and a 120 Hz one.
  */
+
+/** Never simulate more than this much time after a stall — better to skip. */
+const MAX_CATCHUP = 0.25;
 
 function mount(): void {
   initI18n();
@@ -32,27 +38,39 @@ function mount(): void {
     throw new Error('main: index.html is missing #app, #frame, #stage or #ui');
   }
 
-  const scene = new Scene(canvas);
+  const stage = new Scene(canvas);
+  const renderer = new GameRenderer(stage);
+  const input = new Input(frame);
+  const sfx = new Sfx();
   const debug = Debug.enabled() ? new Debug(ui) : null;
+  const hud = new Hud(ui);
 
+  const best: Best = { depth: 0, gems: 0 };
+  let run: Run | null = null;
+
+  const startRun = (): void => {
+    sfx.unlock();
+    input.clear();
+    run = new Run(randomSeed());
+    hud.show();
+    hud.invalidate();
+  };
+
+  const over = new GameOver(ui, startRun);
   const title = new Title(ui, {
-    onPlay: () => {
-      // M0 has no simulation to start; pressing play reveals the placeholder
-      // scene. M1 replaces this with the run.
+    onPlay: startRun,
+    onLang: () => {
+      debug?.retranslate();
+      hud.invalidate();
     },
-    onLang: () => debug?.retranslate(),
   });
   title.show();
 
-  /** Fit the logical stage into whatever space the safe area leaves. */
   const layout = (): void => {
     const box = app.getBoundingClientRect();
     const scale = Math.min(box.width / T.W, box.height / T.H);
     frame.style.setProperty('--s', String(scale));
-    // The canvas keeps its 360x640 CSS box and is scaled with the frame, so the
-    // drawing buffer must be sized to what that box actually measures on
-    // screen — otherwise the render is sharp on one device and soft on another.
-    scene.resize(T.W * scale, T.H * scale);
+    stage.resize(T.W * scale, T.H * scale);
   };
 
   layout();
@@ -60,12 +78,52 @@ function mount(): void {
   globalThis.addEventListener('orientationchange', layout);
   globalThis.visualViewport?.addEventListener('resize', layout);
 
+  // Dev-only handle for the projection guard (`npm run check:3d`) and for
+  // poking at a live run from the console. Never present in a production build.
+  if (import.meta.env.DEV) {
+    (globalThis as unknown as Record<string, unknown>).__shardfall = {
+      stage,
+      renderer,
+      startRun,
+      get run() {
+        return run;
+      },
+    };
+  }
+
+  let last = performance.now();
+  let acc = 0;
+
   const loop = (now: number): void => {
-    scene.render();
-    // Pools arrive with the debris and actor renderers in M2; reporting 0/0
-    // until then is honest, and the row is already wired to the budget.
-    if (debug) debug.frame(now, { ...scene.stats(), pool: { used: 0, size: 0 } });
     globalThis.requestAnimationFrame(loop);
+
+    const elapsed = Math.min((now - last) / 1000, MAX_CATCHUP);
+    last = now;
+
+    if (run) {
+      acc += elapsed;
+      let first = true;
+      while (acc >= Run.DT) {
+        run.step(input.read(first));
+        acc -= Run.DT;
+        first = false;
+      }
+
+      const events = run.drain();
+      sfx.play(events);
+      for (const e of events) {
+        if (e.t !== 'gameover') continue;
+        best.depth = Math.max(best.depth, run.depth);
+        best.gems = Math.max(best.gems, run.gems);
+        over.show(run, e.reason, best);
+      }
+
+      renderer.draw(run, acc / Run.DT);
+      hud.update(run);
+    }
+
+    stage.render();
+    if (debug) debug.frame(now, { ...stage.stats(), pool: renderer.pool() });
   };
   globalThis.requestAnimationFrame(loop);
 }

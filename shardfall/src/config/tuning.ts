@@ -88,3 +88,98 @@ export const T = {
 } as const;
 
 export type Tuning = typeof T;
+
+/**
+ * Numbers the prototype defines that CLAUDE.md section 5 does not list.
+ *
+ * They live outside `T` on purpose: section 5 is reproduced in `T` exactly, and
+ * a test compares the two, so growing `T` would mean editing the owner's spec.
+ * These are just as binding — section 7 forbids hardcoding a tuning value
+ * anywhere else — they simply have a different source, which is the prototype
+ * rather than the spec. Every value below was read out of
+ * `docs/prototype/dig-down-v3.html`, not invented.
+ */
+export const PROTO = {
+  /** Difficulty ramps from 0 to 1 over this many metres. */
+  DIFF_OVER_M: 200,
+
+  /** Floor rows: chance a cell is unbreakable stone, at difficulty 0 and 1. */
+  stoneChance: [0.1, 0.28],
+  /** Chance a non-stone floor cell holds a crystal. */
+  gemChance: 0.1,
+  /** Chance a floor row gets one gap rather than two. */
+  oneGapChance: 0.5,
+  /** Gap width is 2 with this chance (else 3), rising with difficulty. */
+  narrowGapChance: [0.5, 0.8],
+  /** Chance a floor row turns one dirt cell into a ? box. */
+  boxChance: 0.12,
+
+  /** Chance a floor row spawns an enemy, at difficulty 0 and 1, capped. */
+  enemyChance: [0.25, 0.75],
+  enemyChanceMax: 0.8,
+  /** Of those, the chance it is the spiked kind you must shoot. */
+  spikyChance: [0.2, 0.5],
+  /** Open rows at phase 1: chance of a bat. */
+  batChance: [0.15, 0.5],
+  /** Open rows: chance of a shelf clinging to one wall. */
+  shelfChance: 0.25,
+  /** Cells of a shelf that come out as stone rather than dirt. */
+  shelfStoneChance: 0.15,
+
+  /** Walker and bat speeds, at difficulty 0 and 1. */
+  walkerSpeed: [50, 110],
+  batSpeed: [90, 160],
+  /** Bat hover: amplitude in px and radians per second. */
+  batBob: { amp: 14, rate: 3 },
+
+  /** Player box. */
+  player: { w: 20, h: 24 },
+  /** Ground enemies are square; bats are flatter. */
+  enemySize: { w: 20, h: 20 },
+  batSize: { w: 20, h: 14 },
+
+  /** How far below the player's feet a stomp still counts. */
+  stompReach: 14,
+  /** Sideways knock when hurt, and the smaller one from a spiked top hit. */
+  hurtKnock: 220,
+  spikeKnock: 200,
+  /** Upward kick when hurt. */
+  hurtLift: -300,
+
+  /** Gravity on loose items, and the pickup radius. */
+  itemG: 900,
+  pickupRadius: 22,
+  /** Upward pop when an item leaves the block it was in. */
+  gemPop: -120,
+  boxPop: -200,
+  /** ? box contents: heart, then gun, else ammo. */
+  boxHeartChance: 0.45,
+  boxGunChance: 0.5,
+
+  /** Camera sits the player this far down the screen, easing at this rate. */
+  camAnchor: 0.42,
+  camEase: 7,
+
+  /** Crystals paid for a kill and for a stomp. */
+  killGems: 2,
+  stompGems: 2,
+  /** Crystals per combo step, paid when the combo lands. */
+  comboGems: 5,
+  /**
+   * The bonus for reaching combo 8. GDD section 1 says "bonus crystal" without
+   * saying how many; two combo steps' worth is the smallest choice that still
+   * reads as a reward. Recorded as a question in STATUS.md.
+   */
+  comboBonusGems: 10,
+
+  /** Depth is measured from the third row down, where the player starts. */
+  depthOriginRows: 3,
+  /** Rows are generated this far past the bottom of the view. */
+  genAhead: 6,
+  /** Rows this far above the water are dropped from the grid. */
+  pruneAbove: 300,
+  /** A bullet is gone this far below the camera. */
+  bulletCull: 60,
+  /** Bullet sub-stepping: no step may cover more than this many px. */
+  bulletStepPx: 12,
+} as const;

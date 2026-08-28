@@ -139,20 +139,42 @@ try {
   await page.locator('.lang[data-lang="th"]').click();
   eq(await name(), th['game.title'], 'title after switching back to th');
 
-  // --- play hands over to the scene -----------------------------------------
+  // --- play: the run actually runs ---------------------------------------
 
   await page.locator('.title__play').click();
-  // `attached`, not the default `visible` — the thing being asserted is that
-  // the title is now hidden.
   await page.waitForSelector('.title[hidden]', { state: 'attached', timeout: 3000 });
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SHOTS}/3-scene.png` });
+  await page.waitForSelector('.hud:not([hidden])', { timeout: 3000 });
 
-  // --- ?debug=1 reports inside the section 3 budget --------------------------
+  // Hold in the middle of the screen: jump, then dig straight down.
+  await page.mouse.move(195, 420);
+  await page.mouse.down();
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${SHOTS}/3-play.png` });
+
+  const mid = await page.evaluate(() => {
+    const run = window.__shardfall?.run;
+    return run
+      ? { depth: run.depth, dug: run.dug, state: run.state, blocks: run.grid.size }
+      : null;
+  });
+  if (!mid) fail('no dev handle — cannot tell whether the game is running');
+  else {
+    if (!(mid.depth > 5)) fail(`player only reached ${mid.depth?.toFixed(2)} m while digging`);
+    if (!(mid.dug > 0)) fail('holding the boots down broke no blocks');
+  }
+  await page.mouse.up();
+
+  // --- ?debug=1 reports inside the section 3 budget, mid-run ----------------
 
   await page.goto(`${BASE}?debug=1`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.debug', { timeout: 5000 });
-  await page.waitForTimeout(1500);
+  await page.locator('.title__play').click();
+  // Wait for the HUD before touching: starting a run clears held input, so a
+  // finger already down when the title fades out would be thrown away.
+  await page.waitForSelector('.hud:not([hidden])', { timeout: 3000 });
+  await page.mouse.move(195, 420);
+  await page.mouse.down();
+  await page.waitForTimeout(3000);
 
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('.debug__row')].map((r) => [
@@ -171,10 +193,18 @@ try {
   if (calls > BUDGET.drawCalls) fail(`draw calls ${calls} over budget ${BUDGET.drawCalls}`);
   if (tris > BUDGET.tris) fail(`triangles ${tris} over budget ${BUDGET.tris}`);
   await page.screenshot({ path: `${SHOTS}/4-debug.png` });
+  await page.mouse.up();
+
+  const end = await page.evaluate(() => {
+    const run = window.__shardfall?.run;
+    return run ? { depth: run.depth, gems: run.gems, dug: run.dug } : {};
+  });
+  if (!(end.depth > 5)) fail(`debug run only reached ${end.depth?.toFixed(2)} m`);
 
   console.log(
-    `measured: fps ${Math.round(fps)} · draw calls ${calls}/${BUDGET.drawCalls} · ` +
+    `measured mid-run: fps ${Math.round(fps)} · draw calls ${calls}/${BUDGET.drawCalls} · ` +
       `triangles ${tris}/${BUDGET.tris} · pool ${pool}` +
+      `\n                  ${end.depth?.toFixed(1)} m · ${end.gems} crystals · ${end.dug} blocks dug` +
       `\n(headless chromium/swiftshader — fps here is not a device figure)`
   );
 
@@ -190,4 +220,4 @@ if (errors.length) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 }
-console.log('\nsmoke OK — M0 gate: Title boots, both languages switch, debug within budget');
+console.log('\nsmoke OK — Title boots, both languages switch, a run plays, debug within budget');
