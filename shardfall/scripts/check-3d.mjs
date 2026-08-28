@@ -111,7 +111,9 @@ try {
           const z = m.elements[14];
           if (Math.abs(z) > Math.abs(worstZ)) worstZ = z;
         }
-        seen.push({ name, count: o.count, worstZ });
+        // A mesh may opt out by saying why, in code. The exception is then
+        // printed on every run rather than living in someone's memory.
+        seen.push({ name, count: o.count, worstZ, exempt: o.userData.offPlane ?? null });
       }
     });
 
@@ -172,7 +174,10 @@ try {
   console.log(`blocks   ${probe.blockInstances} drawn · front face z ${probe.frontFaceZ}`);
   console.log(`live     ${probe.enemies} enemies · ${probe.bullets} bullets · ${probe.depth.toFixed(1)} m`);
   for (const m of probe.instanced) {
-    console.log(`  ${m.name.padEnd(20)} ${String(m.count).padStart(4)} instances · worst z ${m.worstZ}`);
+    const note = m.exempt ? `  [exempt] ${m.exempt}` : '';
+    console.log(
+      `  ${m.name.padEnd(20)} ${String(m.count).padStart(4)} instances · worst z ${m.worstZ}${note}`
+    );
   }
 
   check(Math.abs(probe.pxPerUnit - 1) < EPS,
@@ -185,8 +190,13 @@ try {
   check(probe.frontFaceZ === 0,
     `block front face is at z=${probe.frontFaceZ}, not 0 — it will draw off-centre`);
   for (const m of probe.instanced) {
+    if (m.exempt) continue;
     check(Math.abs(m.worstZ) < 0.001, `${m.name} has an instance at z=${m.worstZ}`);
   }
+  check(
+    probe.instanced.filter((m) => m.exempt).length <= 1,
+    'more than one mesh has opted out of the play plane — the exception is spreading'
+  );
   check(probe.depth > 0, 'the player never moved — the checks above proved nothing');
 
   await browser.close();

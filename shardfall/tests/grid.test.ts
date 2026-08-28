@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '@/config/tuning';
-import { DIRT, EMPTY, Grid, STONE } from '@/core/Grid';
+import { DIRT, EMPTY, Grid, BEDROCK } from '@/core/Grid';
 
 const rowOf = (fill: number): Uint8Array => new Uint8Array(T.COLS).fill(fill);
 
@@ -8,10 +8,10 @@ describe('Grid', () => {
   it('treats both edge columns as solid without storing them', () => {
     const g = new Grid();
     g.put(0, rowOf(EMPTY));
-    expect(g.tile(0, 0)).toBe(STONE);
-    expect(g.tile(T.COLS - 1, 0)).toBe(STONE);
-    expect(g.tile(-5, 0)).toBe(STONE);
-    expect(g.tile(T.COLS + 5, 0)).toBe(STONE);
+    expect(g.tile(0, 0)).toBe(BEDROCK);
+    expect(g.tile(T.COLS - 1, 0)).toBe(BEDROCK);
+    expect(g.tile(-5, 0)).toBe(BEDROCK);
+    expect(g.tile(T.COLS + 5, 0)).toBe(BEDROCK);
   });
 
   it('reads an ungenerated row as empty, not as a collision', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '@/config/tuning';
 import { GUNS, type Gun } from '@/config/guns';
-import { DIRT, EMPTY, Grid, STONE } from '@/core/Grid';
+import { DIRT, EMPTY, Grid, BEDROCK } from '@/core/Grid';
 import { spawnShot, stepBullet, type Bullet, type BulletWorld } from '@/core/Bullet';
 import { Rng } from '@/core/Rng';
 import type { Enemy } from '@/core/Enemy';
@@ -15,7 +15,7 @@ function world(grid: Grid, enemies: Enemy[] = []) {
     enemies,
     breakTile: (c, r) => {
       const t = grid.tile(c, r);
-      if (t === EMPTY || t === STONE) return false;
+      if (t === EMPTY || t === BEDROCK) return false;
       grid.set(c, r, EMPTY);
       broken.push([c, r]);
       return true;
@@ -58,7 +58,7 @@ describe('Bullet', () => {
   });
 
   it('stops dead on stone and reports a spark instead of a break', () => {
-    const grid = gridWith(5, STONE);
+    const grid = gridWith(5, BEDROCK);
     const { w, broken, sparks } = world(grid);
     const b: Bullet = {
       x: 100, y: 5 * T.TILE - 2, vx: 0, vy: 900,

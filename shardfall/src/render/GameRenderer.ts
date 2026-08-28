@@ -1,17 +1,25 @@
 import * as THREE from 'three';
 import { T } from '@/config/tuning';
+import { materialOf } from '@/config/materials';
 import type { Run } from '@/core/Run';
+import type { RunEvent } from '@/core/events';
 import { ActorRenderer } from './ActorRenderer';
 import { BlockRenderer } from './BlockRenderer';
+import { DebrisRenderer } from './DebrisRenderer';
+import { Juice } from './Juice';
 import { Scene } from './Scene';
 import { WaterRenderer } from './WaterRenderer';
-import { paletteAtM } from './palette';
+import { paletteAtM, paletteAtRow } from './palette';
+import type { FloatText } from '@/ui/FloatText';
 
 /**
  * Draws one run. Reads the core, never writes to it — ARCH.md section 1.
  *
- * Everything the player looks at hangs off one group so the whole scene can be
- * torn down between runs without leaking instances into the next one.
+ * It also turns the core's event list into everything the player feels:
+ * debris, shake, freeze, flash, rings, floating numbers. That translation
+ * lives here rather than in the core because none of it may affect the rules —
+ * a phone that drops half the debris to hold 60 fps must still play out the
+ * same run (ARCH.md section 4).
  */
 
 const BACKDROP_Z = -1200;
@@ -21,17 +29,22 @@ export class GameRenderer {
   private readonly blocks: BlockRenderer;
   private readonly actors: ActorRenderer;
   private readonly water: WaterRenderer;
+  private readonly debris: DebrisRenderer;
+  readonly juice: Juice;
   private readonly backdrop: THREE.Mesh;
   private readonly skyTop = new THREE.Color();
   private readonly skyBottom = new THREE.Color();
+  private readonly scratch = new THREE.Color();
 
-  constructor(private readonly stage: Scene) {
+  constructor(private readonly stage: Scene, private readonly floats?: FloatText) {
     stage.scene.add(this.root);
     this.backdrop = this.makeBackdrop();
     this.root.add(this.backdrop);
     this.blocks = new BlockRenderer(this.root);
     this.actors = new ActorRenderer(this.root);
+    this.debris = new DebrisRenderer(this.root);
     this.water = new WaterRenderer(this.root);
+    this.juice = new Juice(stage, this.root);
   }
 
   /**
@@ -43,8 +56,7 @@ export class GameRenderer {
    */
   private makeBackdrop(): THREE.Mesh {
     // Sized to just cover the view at its own depth, so the full sky-to-deep
-    // gradient maps onto the screen. A larger plane only shows its middle
-    // band, which is why the first version looked like a flat black pit.
+    // gradient maps onto the screen.
     const dist = Scene.DIST - BACKDROP_Z;
     const height = 2 * dist * Math.tan((40 * Math.PI) / 360) * 1.04;
     const geo = new THREE.PlaneGeometry((height * T.W) / T.H, height);
@@ -71,25 +83,127 @@ export class GameRenderer {
     col.needsUpdate = true;
   }
 
+  /** The colour a broken block should throw. */
+  private debrisColour(tile: number, row: number): number {
+    const mat = materialOf(tile);
+    const paint = mat?.paint ?? 'dirt';
+    if (typeof paint === 'number') return paint;
+    return paletteAtRow(row)[paint];
+  }
+
+  /**
+   * Turn one frame of core events into pieces, shake, freeze and light.
+   *
+   * The order here follows GDD section 3.2's checklist rather than the order
+   * the events happen to arrive in, so every breakable thing gets the same
+   * treatment and none of them can quietly be missing one.
+   */
+  consume(events: readonly RunEvent[]): void {
+    for (const e of events) {
+      switch (e.t) {
+        case 'break': {
+          const mat = materialOf(e.tile);
+          this.debris.spawn(
+            e.x, e.y, e.pieces,
+            this.debrisColour(e.tile, e.r),
+            mat?.debrisSize ?? [1.6, 3.2]
+          );
+          this.juice.shake(mat?.shake ?? 0);
+          this.juice.hitStop(mat?.hitStop ?? 'soft');
+          if (mat?.flash !== undefined) {
+            this.juice.burst(mat.flash);
+            this.juice.ring(e.x, e.y, mat.flash);
+          }
+          break;
+        }
+        case 'crack':
+          // A held block still sheds a little, so "it took the hit" is visible.
+          this.debris.spawn(e.x, e.y, 3, this.debrisColour(e.tile, e.r), [1.2, 2.2]);
+          break;
+        case 'spark':
+          this.debris.spawn(e.x, e.y, 3, 0xd8d8d8, [1, 1.8]);
+          break;
+        case 'reveal':
+          this.juice.burst(0xffd23f);
+          this.juice.ring(e.x, e.y, 0xffd23f);
+          this.floats?.add('!', e.x, e.y, 1, '#ffd23f');
+          break;
+        case 'explode':
+          this.debris.spawn(e.x, e.y, 16, 0xff8a3d, [2, 5]);
+          this.juice.shake(2);
+          this.juice.hitStop('crystal');
+          this.juice.burst(0xffb038);
+          this.juice.ring(e.x, e.y, 0xffb038);
+          break;
+        case 'chunk':
+          this.juice.shake(1);
+          break;
+        case 'crush':
+          this.debris.spawn(e.x, e.y, 8, 0x8d8d8d, [2, 4]);
+          this.juice.shake(1);
+          this.juice.hitStop('hard');
+          break;
+        case 'kill':
+          this.debris.spawn(e.x, e.y, 9, 0xffd23f, [1.8, 3.4]);
+          break;
+        case 'stomp':
+          this.juice.shake(1);
+          this.juice.hitStop('hard');
+          this.debris.spawn(e.x, e.y, 10, 0xffd23f, [1.8, 3.6]);
+          if (e.combo > 1) this.floats?.add(`×${e.combo}`, e.x, e.y, e.combo >= 8 ? 2 : 1);
+          break;
+        case 'hurt':
+          this.juice.shake(2);
+          this.juice.burst(0xff2d55);
+          this.juice.hitStop('hard');
+          break;
+        case 'reward':
+          // GDD section 3.2: the combo tiers are the moments worth slowing for.
+          this.juice.slowMo();
+          this.juice.burst(0x7ff6ff);
+          this.juice.ring(e.x, e.y, 0x7ff6ff);
+          break;
+        case 'score':
+          this.floats?.add(`+${e.n}`, e.x, e.y, e.n >= 40 ? 2 : 1, '#7ff6ff');
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
   /**
    * `alpha` is how far the frame sits between the last two simulation steps.
    * Only the camera is interpolated: it is what every other pixel is measured
    * against, so smoothing it smooths the whole picture, and the actors stay on
    * exactly the coordinates the rules put them at.
    */
-  draw(run: Run, alpha = 1): void {
+  draw(run: Run, dt: number, alpha = 1): void {
     const camY = run.prev.camY + (run.camY - run.prev.camY) * alpha;
     this.stage.follow(camY);
     this.backdrop.position.set(0, -(camY + T.H / 2), BACKDROP_Z);
     this.paintBackdrop(run.depth);
-    this.blocks.sync(run.grid, camY);
+    this.blocks.sync(run, camY);
     this.actors.sync(run);
+    this.debris.update(dt, run.grid, camY);
     this.water.sync(run.waterY, run.time);
+    this.juice.update(dt);
+    this.juice.applyTo(camY);
+    this.floats?.update(dt, camY);
+    void this.scratch;
   }
 
   /** Instance usage, for the `?debug=1` overlay. */
   pool(): { used: number; size: number } {
-    return { used: this.blocks.used + this.actors.used, size: this.blocks.capacity };
+    return {
+      used: this.debris.used,
+      size: this.debris.capacity,
+    };
+  }
+
+  /** Blocks and actors drawn, for the debug overlay's second line. */
+  counts(): { blocks: number; actors: number } {
+    return { blocks: this.blocks.used, actors: this.actors.used };
   }
 
   destroy(): void {

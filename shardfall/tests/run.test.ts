@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '@/config/tuning';
 import { Run, type StepInput } from '@/core/Run';
-import { genTo } from '@/core/LevelGen';
 import { EMPTY } from '@/core/Grid';
 
 const idle: StepInput = { hold: false, dirX: 0, press: false };
@@ -65,8 +64,8 @@ describe('Run', () => {
     const still = new Run(99);
     play(busy, 12, (i) => ({ hold: true, dirX: i % 100 < 50 ? 1 : -1, press: i % 60 === 0 }));
     play(still, 12, idle);
-    genTo(busy.grid, 400, busy.rng.gen, []);
-    genTo(still.grid, 400, still.rng.gen, []);
+    busy.gen.to(busy.grid, 400, []);
+    still.gen.to(still.grid, 400, []);
     for (const r of [350, 375, 400]) {
       expect(Array.from(busy.grid.row(r) ?? []), `row ${r}`).toEqual(
         Array.from(still.grid.row(r) ?? [])

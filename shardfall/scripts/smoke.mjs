@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const PORT = Number(process.env.SMOKE_PORT ?? 5177);
 const BASE = `http://localhost:${PORT}/`;
 const SHOTS = process.env.SHOTS_DIR ?? './.smoke';
-const BUDGET = { drawCalls: 60, tris: 50000 };
+const BUDGET = { drawCalls: 60, tris: 50000, debris: 500 };
 
 const th = JSON.parse(readFileSync(new URL('../src/i18n/th.json', import.meta.url), 'utf8'));
 const en = JSON.parse(readFileSync(new URL('../src/i18n/en.json', import.meta.url), 'utf8'));
@@ -174,7 +174,24 @@ try {
   await page.waitForSelector('.hud:not([hidden])', { timeout: 3000 });
   await page.mouse.move(195, 420);
   await page.mouse.down();
-  await page.waitForTimeout(3000);
+
+  // Sample while digging, so the debris figure is a peak under load rather
+  // than whatever happened to be on screen at one instant. This is the number
+  // the M2 gate is about.
+  let peakDebris = 0;
+  let peakCalls = 0;
+  let peakTris = 0;
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(120);
+    const now = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.debug__row')].map((r) => r.children[1].textContent);
+      return rows;
+    });
+    const [, calls, tris, pool] = now;
+    peakCalls = Math.max(peakCalls, Number(calls));
+    peakTris = Math.max(peakTris, Number(tris));
+    peakDebris = Math.max(peakDebris, Number(String(pool).split('/')[0]));
+  }
 
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('.debug__row')].map((r) => [
@@ -190,8 +207,10 @@ try {
 
   if (!(fps > 0)) fail(`debug overlay reported no fps (rows: ${JSON.stringify(rows)})`);
   if (!(calls > 0)) fail('debug overlay reported no draw calls — is anything being drawn?');
-  if (calls > BUDGET.drawCalls) fail(`draw calls ${calls} over budget ${BUDGET.drawCalls}`);
-  if (tris > BUDGET.tris) fail(`triangles ${tris} over budget ${BUDGET.tris}`);
+  if (peakCalls > BUDGET.drawCalls) fail(`draw calls peaked at ${peakCalls}, budget ${BUDGET.drawCalls}`);
+  if (peakTris > BUDGET.tris) fail(`triangles peaked at ${peakTris}, budget ${BUDGET.tris}`);
+  if (peakDebris > BUDGET.debris) fail(`debris peaked at ${peakDebris}, budget ${BUDGET.debris}`);
+  if (!(peakDebris > 0)) fail('nothing broke into pieces while digging for three seconds');
   await page.screenshot({ path: `${SHOTS}/4-debug.png` });
   await page.mouse.up();
 
@@ -202,8 +221,10 @@ try {
   if (!(end.depth > 5)) fail(`debug run only reached ${end.depth?.toFixed(2)} m`);
 
   console.log(
-    `measured mid-run: fps ${Math.round(fps)} · draw calls ${calls}/${BUDGET.drawCalls} · ` +
-      `triangles ${tris}/${BUDGET.tris} · pool ${pool}` +
+    `peak while digging: draw calls ${peakCalls}/${BUDGET.drawCalls} · ` +
+      `triangles ${peakTris}/${BUDGET.tris} · debris ${peakDebris}/${BUDGET.debris}` +
+      `\nat the end:        fps ${Math.round(fps)} · draw calls ${calls} · ` +
+      `triangles ${tris} · pool ${pool}` +
       `\n                  ${end.depth?.toFixed(1)} m · ${end.gems} crystals · ${end.dug} blocks dug` +
       `\n(headless chromium/swiftshader — fps here is not a device figure)`
   );

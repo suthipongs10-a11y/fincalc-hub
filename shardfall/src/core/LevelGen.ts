@@ -1,28 +1,41 @@
-import { T, PROTO } from '@/config/tuning';
-import { BOX, DIRT, EMPTY, GEM, Grid, STONE } from './Grid';
+import { T, PROTO, PLACEMENT } from '@/config/tuning';
+import {
+  BEDROCK, BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HARD, HIDDEN, PACKED, TNT,
+} from '@/config/materials';
+import { breakable } from '@/config/materials';
+import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
 import type { Enemy } from './Enemy';
 import type { Rng } from './Rng';
 
 /**
- * Procedural rows, ported from the prototype.
+ * Procedural levels, one layer at a time.
  *
- * The shape of a level is four rows repeating: one floor, three open. That one
- * rule is what makes the game readable at speed — the player always knows the
- * next surface is one screen-quarter down, and everything else is decoration on
+ * A layer is four rows: one floor and three open. That single rule is what
+ * makes the game readable at speed, and everything else here is decoration on
  * top of it.
  *
- * Every random draw below happens in the same order and with the same odds as
- * `genRow` in `docs/prototype/dig-down-v3.html`. The order matters as much as
- * the odds: a floor cell rolls for stone FIRST and only rolls for a crystal if
- * that fails, so crystals are 10% of the non-stone cells, not 10% of all of
- * them, and they thin out with depth exactly as the prototype thins them.
+ * Generating a whole layer at once, rather than a row at a time as the
+ * prototype does, is what makes the M2 blocks possible: a big rock is two rows
+ * tall, a dirt cluster is four, and a crystal seam wants to be seen as one
+ * thing. Row-at-a-time generation would need each of those to be remembered
+ * across calls, which is the sort of state that quietly stops being
+ * deterministic.
+ *
+ * The one invariant that must never break: every layer that is not a
+ * deliberate cluster has a hole the player can fall through without firing a
+ * shot. `npm run bot` checks it on tens of thousands of rows.
  */
 
-export interface GenResult {
-  row: Uint8Array;
+export interface LayerResult {
+  /** Exactly `T.GEN.rowsPerLayer` rows, top to bottom. */
+  rows: Uint8Array[];
   spawns: Enemy[];
 }
+
+const PER_LAYER = T.GEN.rowsPerLayer;
+/** Index of the floor row inside a layer. */
+const FLOOR = PER_LAYER - 1;
 
 /** Difficulty at a row, 0 at the surface and 1 from 200 m down. */
 export function difficultyAt(row: number): number {
@@ -33,101 +46,250 @@ export function difficultyAt(row: number): number {
 function enemyAt(kind: Enemy['kind'], x: number, y: number, vx: number): Enemy {
   const size = kind === 'bat' ? PROTO.batSize : PROTO.enemySize;
   return {
-    kind,
-    x,
-    y,
-    w: size.w,
-    h: size.h,
-    vx,
-    vy: 0,
-    hp: kind === 'spiky' ? 2 : 1,
-    alive: true,
-    ph: 0,
-    by: y,
+    kind, x, y, w: size.w, h: size.h, vx, vy: 0,
+    hp: kind === 'spiky' ? 2 : 1, alive: true, ph: 0, by: y,
   };
 }
 
-export function genRow(r: number, rng: Rng): GenResult {
-  const diff = difficultyAt(r);
-  const row = new Uint8Array(T.COLS);
-  row[0] = STONE;
-  row[T.COLS - 1] = STONE;
-  const spawns: Enemy[] = [];
+/** Pick one of gravel / hard / bedrock, blending the two weight sets by depth. */
+function rockGrade(rng: Rng, diff: number): number {
+  const { shallow, deep } = PLACEMENT.rockGrades;
+  const roll = rng.float();
+  let acc = 0;
+  const kinds = [GRAVEL, HARD, BEDROCK];
+  for (let i = 0; i < kinds.length; i++) {
+    acc += shallow[i] + (deep[i] - shallow[i]) * diff;
+    if (roll < acc) return kinds[i];
+  }
+  return HARD;
+}
 
-  // The first rows are the shaft the player starts in, then one solid floor
-  // under their feet. Without it the run begins mid-fall and the first jump —
-  // the one that teaches the control — never happens.
-  if (r < 3) return { row, spawns };
-  if (r === 3) {
-    for (let c = 1; c < T.COLS - 1; c++) row[c] = DIRT;
-    return { row, spawns };
+export class LevelGen {
+  /** Layer index at which the next big cluster starts. */
+  private nextCluster: number;
+
+  constructor(private readonly rng: Rng) {
+    this.nextCluster = rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
   }
 
-  const phase = r % T.GEN.rowsPerLayer;
+  /** Fill the grid down to at least `row`, collecting whatever spawns. */
+  to(grid: Grid, row: number, out: Enemy[]): void {
+    while (grid.maxRow < row) {
+      const layer = Math.floor((grid.maxRow + 1) / PER_LAYER);
+      const { rows, spawns } = this.layer(layer);
+      for (let i = 0; i < rows.length; i++) grid.put(layer * PER_LAYER + i, rows[i]);
+      for (const e of spawns) out.push(e);
+    }
+  }
 
-  if (phase === T.GEN.rowsPerLayer - 1) {
-    // --- floor row ---
-    const stone = ramp(PROTO.stoneChance, diff);
-    for (let c = 1; c < T.COLS - 1; c++) {
-      row[c] = rng.chance(stone) ? STONE : rng.chance(PROTO.gemChance) ? GEM : DIRT;
+  layer(L: number): LayerResult {
+    const rng = this.rng;
+    const rows = Array.from({ length: PER_LAYER }, () => {
+      const row = new Uint8Array(T.COLS);
+      row[0] = BEDROCK;
+      row[T.COLS - 1] = BEDROCK;
+      return row;
+    });
+    const spawns: Enemy[] = [];
+
+    // Layer 0 is the shaft the run starts in, with one solid floor under the
+    // player's feet. Without it the run begins mid-fall and the first jump —
+    // the one that teaches the control — never happens.
+    if (L === 0) {
+      for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = DIRT;
+      return { rows, spawns };
     }
 
-    // Punch holes. This is what guarantees the floor is always passable, so
-    // there is no such thing as a row the player cannot get through — the
-    // property `npm run bot` exists to keep true.
+    const floorRow = L * PER_LAYER + FLOOR;
+    const diff = difficultyAt(floorRow);
+
+    if (L >= this.nextCluster) {
+      this.nextCluster = L + rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
+      return { rows: this.cluster(rows, diff), spawns };
+    }
+
+    this.fillFloor(rows[FLOOR], diff);
+    this.punchGaps(rows[FLOOR], diff);
+    this.decorateFloor(rows[FLOOR], L, diff);
+    this.bigRock(rows, diff);
+    this.openRows(rows, L, diff, spawns, floorRow);
+    this.floorEnemy(rows[FLOOR], floorRow, diff, spawns);
+
+    return { rows, spawns };
+  }
+
+  /**
+   * A wall of soil filling the whole layer, five columns wide.
+   *
+   * GDD section 3.3 calls for these and names the reason: in Downwell the
+   * caverns you have to dig through are the best part. It is the one place the
+   * free way down is deliberately absent, so it is also the one place the
+   * player has to spend ammunition to make progress.
+   */
+  private cluster(rows: Uint8Array[], diff: number): Uint8Array[] {
+    const rng = this.rng;
+    const width = PLACEMENT.cluster.width;
+    const from = rng.int(1, T.COLS - 1 - width);
+    for (const row of rows) {
+      for (let c = 1; c < T.COLS - 1; c++) {
+        row[c] =
+          c >= from && c < from + width
+            ? rng.chance(PLACEMENT.clusterPacked) ? PACKED : DIRT
+            : EMPTY;
+      }
+    }
+
+    // No gap is punched in a cluster layer. That is the whole point: this is
+    // the one place the player has to spend ammunition to keep going, and a
+    // hole beside the wall would turn it into scenery to walk around. Nothing
+    // in it is bedrock, so it always yields to enough shooting.
+    const floor = rows[FLOOR];
+    for (let c = 1; c < T.COLS - 1; c++) {
+      if (floor[c] !== EMPTY) continue;
+      floor[c] = rng.chance(ramp(PLACEMENT.rockChance, diff))
+        ? GRAVEL
+        : rng.chance(PLACEMENT.clusterPacked)
+          ? PACKED
+          : DIRT;
+    }
+    return rows;
+  }
+
+  private fillFloor(row: Uint8Array, diff: number): void {
+    const rng = this.rng;
+    const rock = ramp(PLACEMENT.rockChance, diff);
+    const packed = ramp(PLACEMENT.packedChance, diff);
+    for (let c = 1; c < T.COLS - 1; c++) {
+      row[c] = rng.chance(rock)
+        ? rockGrade(rng, diff)
+        : rng.chance(packed)
+          ? PACKED
+          : DIRT;
+    }
+  }
+
+  /** The holes that guarantee a layer is passable without firing a shot. */
+  private punchGaps(row: Uint8Array, diff: number): void {
+    const rng = this.rng;
     const gaps = rng.chance(PROTO.oneGapChance) ? 1 : 2;
     for (let g = 0; g < gaps; g++) {
       const width = rng.chance(ramp(PROTO.narrowGapChance, diff)) ? 2 : 3;
       const at = rng.int(1, T.COLS - 1 - width);
       for (let c = at; c < at + width; c++) row[c] = EMPTY;
     }
+  }
 
-    if (rng.chance(PROTO.boxChance)) {
-      const c = rng.int(1, T.COLS - 1);
-      if (row[c] === DIRT) row[c] = BOX;
-    }
+  /** Seams, boxes, traps and explosives — everything that is not plain ground. */
+  private decorateFloor(row: Uint8Array, L: number, diff: number): void {
+    const rng = this.rng;
 
-    const chance = Math.min(ramp(PROTO.enemyChance, diff), PROTO.enemyChanceMax);
-    if (rng.chance(chance)) {
-      const c = rng.int(1, T.COLS - 1);
-      if (row[c] !== EMPTY) {
-        const spiky = rng.chance(ramp(PROTO.spikyChance, diff));
-        const speed = ramp(PROTO.walkerSpeed, diff);
-        spawns.push(
-          enemyAt(spiky ? 'spiky' : 'walker', c * T.TILE + 2, r * T.TILE - T.TILE, rng.sign() * speed)
-        );
+    // A crystal seam. Laid as a run, not scattered: a line of them is
+    // something the player can see and decide to chase.
+    if (rng.chance(PLACEMENT.veinChance)) {
+      const len = rng.int(T.GEN.veinLen[0], T.GEN.veinLen[1] + 1);
+      const at = rng.int(1, Math.max(2, T.COLS - 1 - len));
+      for (let c = at; c < at + len && c < T.COLS - 1; c++) {
+        if (row[c] !== EMPTY) row[c] = GEM;
       }
     }
-  } else {
-    // --- open row: a shelf on one wall, and bats to fall past ---
-    if (rng.chance(PROTO.shelfChance)) {
-      const left = rng.chance(0.5);
-      const len = rng.int(T.GEN.veinLen[0], T.GEN.veinLen[1]);
-      for (let i = 0; i < len; i++) {
-        row[left ? 1 + i : T.COLS - 2 - i] = rng.chance(PROTO.shelfStoneChance) ? STONE : DIRT;
+
+    if (L % T.GEN.qEvery === 0) this.placeOn(row, BOX);
+    if (rng.chance(ramp(PLACEMENT.crackedChance, diff))) this.placeOn(row, CRACKED);
+    if (L % T.GEN.tntEvery === 0 && diff >= PLACEMENT.tntFromDiff) this.placeOn(row, TNT);
+  }
+
+  /** Put `tile` on a random cell of the row that is not one of the gaps. */
+  private placeOn(row: Uint8Array, tile: number): boolean {
+    for (let tries = 0; tries < 8; tries++) {
+      const c = this.rng.int(1, T.COLS - 1);
+      if (row[c] !== EMPTY && row[c] !== BEDROCK) {
+        row[c] = tile;
+        return true;
       }
     }
-    if (phase === 1 && rng.chance(ramp(PROTO.batChance, diff))) {
-      const bat = enemyAt(
-        'bat',
-        rng.range(T.TILE * 2, T.W - T.TILE * 3),
-        r * T.TILE + 2,
-        rng.sign() * ramp(PROTO.batSpeed, diff)
-      );
-      bat.ph = rng.range(0, Math.PI * 2);
-      spawns.push(bat);
+    return false;
+  }
+
+  /** A two-by-two boulder standing on the floor. Four shots, or go around. */
+  private bigRock(rows: Uint8Array[], diff: number): void {
+    if (!this.rng.chance(ramp(PLACEMENT.bigRockChance, diff))) return;
+    const at = this.rng.int(1, T.COLS - 2);
+    for (const r of [FLOOR - 1, FLOOR]) {
+      for (const c of [at, at + 1]) {
+        if (c > 0 && c < T.COLS - 1 && rows[r][c] !== EMPTY) rows[r][c] = BIGROCK;
+      }
     }
   }
 
-  return { row, spawns };
+  /** Shelves to land on, bats to fall past, and the occasional hidden block. */
+  private openRows(
+    rows: Uint8Array[], L: number, diff: number, spawns: Enemy[], floorRow: number
+  ): void {
+    const rng = this.rng;
+    for (let i = 0; i < FLOOR; i++) {
+      const row = rows[i];
+      if (rng.chance(PROTO.shelfChance)) {
+        const left = rng.chance(0.5);
+        const len = rng.int(T.GEN.veinLen[0], T.GEN.veinLen[1]);
+        for (let k = 0; k < len; k++) {
+          const c = left ? 1 + k : T.COLS - 2 - k;
+          row[c] = rng.chance(PROTO.shelfStoneChance) ? GRAVEL : DIRT;
+        }
+      }
+      if (i === 1 && rng.chance(ramp(PROTO.batChance, diff))) {
+        const bat = enemyAt(
+          'bat',
+          rng.range(T.TILE * 2, T.W - T.TILE * 3),
+          (floorRow - FLOOR + i) * T.TILE + 2,
+          rng.sign() * ramp(PROTO.batSpeed, diff)
+        );
+        bat.ph = rng.range(0, Math.PI * 2);
+        spawns.push(bat);
+      }
+    }
+
+    // A hidden block hangs in open air. It is invisible, so it can only be
+    // found by shooting into a space that looks empty — which is the point.
+    if (L % T.GEN.hiddenEvery === 0) {
+      const row = rows[rng.int(0, FLOOR)];
+      for (let tries = 0; tries < 8; tries++) {
+        const c = rng.int(2, T.COLS - 2);
+        if (row[c] === EMPTY) {
+          row[c] = HIDDEN;
+          break;
+        }
+      }
+    }
+  }
+
+  private floorEnemy(row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[]): void {
+    const rng = this.rng;
+    const chance = Math.min(ramp(PROTO.enemyChance, diff), PROTO.enemyChanceMax);
+    if (!rng.chance(chance)) return;
+    const c = rng.int(1, T.COLS - 1);
+    if (row[c] === EMPTY) return;
+    const spiky = rng.chance(ramp(PROTO.spikyChance, diff));
+    spawns.push(
+      enemyAt(
+        spiky ? 'spiky' : 'walker',
+        c * T.TILE + 2,
+        floorRow * T.TILE - T.TILE,
+        rng.sign() * ramp(PROTO.walkerSpeed, diff)
+      )
+    );
+  }
 }
 
-/** Generate down to `row`, collecting anything that spawns along the way. */
-export function genTo(grid: Grid, row: number, rng: Rng, out: Enemy[]): void {
-  while (grid.maxRow < row) {
-    const r = grid.maxRow + 1;
-    const { row: cells, spawns } = genRow(r, rng);
-    grid.put(r, cells);
-    for (const e of spawns) out.push(e);
+/** Is there a way down through this floor row without firing a shot? */
+export function hasFreeGap(row: Uint8Array): boolean {
+  for (let c = 1; c < T.COLS - 1; c++) if (row[c] === EMPTY) return true;
+  return false;
+}
+
+/** Is there any way down at all — a gap, or something that can be broken? */
+export function isPassable(row: Uint8Array): boolean {
+  for (let c = 1; c < T.COLS - 1; c++) {
+    if (row[c] === EMPTY || breakable(row[c])) return true;
   }
+  return false;
 }

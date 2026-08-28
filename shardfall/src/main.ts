@@ -8,6 +8,7 @@ import { Input } from '@/systems/Input';
 import { Sfx } from '@/audio/Sfx';
 import { Debug } from '@/ui/Debug';
 import { GameOver, type Best } from '@/ui/GameOver';
+import { FloatText } from '@/ui/FloatText';
 import { Hud } from '@/ui/Hud';
 import { Title } from '@/ui/Title';
 import '@/styles/main.css';
@@ -39,7 +40,8 @@ function mount(): void {
   }
 
   const stage = new Scene(canvas);
-  const renderer = new GameRenderer(stage);
+  const floats = new FloatText(ui);
+  const renderer = new GameRenderer(stage, floats);
   const input = new Input(frame);
   const sfx = new Sfx();
   const debug = Debug.enabled() ? new Debug(ui) : null;
@@ -52,6 +54,7 @@ function mount(): void {
     sfx.unlock();
     input.clear();
     run = new Run(randomSeed());
+    floats.clear();
     hud.show();
     hud.invalidate();
   };
@@ -101,7 +104,10 @@ function mount(): void {
     last = now;
 
     if (run) {
-      acc += elapsed;
+      // Juice can freeze or slow the simulation. It scales how much time the
+      // steps consume, never what a step does — a seed still produces the same
+      // cave, which is the line ARCH.md draws.
+      acc += elapsed * renderer.juice.timeScale();
       let first = true;
       while (acc >= Run.DT) {
         run.step(input.read(first));
@@ -111,6 +117,7 @@ function mount(): void {
 
       const events = run.drain();
       sfx.play(events);
+      renderer.consume(events);
       for (const e of events) {
         if (e.t !== 'gameover') continue;
         best.depth = Math.max(best.depth, run.depth);
@@ -118,7 +125,9 @@ function mount(): void {
         over.show(run, e.reason, best);
       }
 
-      renderer.draw(run, acc / Run.DT);
+      // Effects run on real time, so a freeze still decays and a shake still
+      // ends while the simulation is held.
+      renderer.draw(run, elapsed, acc / Run.DT);
       hud.update(run);
     }
 

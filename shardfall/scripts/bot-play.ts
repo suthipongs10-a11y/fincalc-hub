@@ -14,8 +14,9 @@
  *   npm run bot -- 50      # fewer, while iterating
  */
 import { T } from '@/config/tuning';
-import { EMPTY, STONE } from '@/core/Grid';
+import { EMPTY, BEDROCK, breakable } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
+import { hasFreeGap, isPassable } from '@/core/LevelGen';
 
 const RUNS = Number(process.argv[2] ?? 1000);
 /** Simulated seconds before a run is cut short. Real runs drown long before. */
@@ -78,7 +79,7 @@ function decide(run: Run): StepInput {
       // 24 px tile; anything looser and the player stands on the edge.
       return { hold: false, dirX: alignTo(hole, centre, 2), press: false };
     }
-    const soft = nearestCol(run, floor, col, (t) => t !== STONE);
+    const soft = nearestCol(run, floor, col, (t) => t === EMPTY || breakable(t));
     if (soft !== null) {
       const dirX = alignTo(soft, centre, 3);
       // Only jump once lined up — jumping first just wastes the magazine.
@@ -91,8 +92,8 @@ function decide(run: Run): StepInput {
   // only when what is underneath cannot be broken at all.
   const under = Math.floor((p.y + p.h + 2) / T.TILE);
   let dirX = 0;
-  if (run.grid.tile(col, under) === STONE) {
-    const soft = nearestCol(run, under, col, (t) => t !== STONE);
+  if (!breakable(run.grid.tile(col, under)) && run.grid.tile(col, under) !== EMPTY) {
+    const soft = nearestCol(run, under, col, (t) => t === EMPTY || breakable(t));
     if (soft !== null) dirX = alignTo(soft, centre, 3);
   }
   return { hold: true, dirX, press: false };
@@ -111,17 +112,25 @@ interface Report {
 const blockedLayers: Array<{ seed: number; row: number }> = [];
 const stuckRuns: Array<{ seed: number; depth: number }> = [];
 let rowsChecked = 0;
+let freeGapRows = 0;
 
-/** A floor with no way through is the failure this whole script is about. */
+/**
+ * A floor with no way through is the failure this whole script is about.
+ *
+ * Two properties, not one. Passable means the player can get through at all —
+ * if that ever fails the run is unwinnable and the generator is broken. A free
+ * gap means they can get through without spending ammunition; GDD section 3.3
+ * allows dirt clusters to be the deliberate exception, so that one is counted
+ * and reported rather than enforced.
+ */
 function auditFloors(run: Run, fromRow: number, toRow: number, seed: number): void {
   for (let r = fromRow; r <= toRow; r++) {
     if (r < 4 || r % T.GEN.rowsPerLayer !== FLOOR_PHASE) continue;
     const row = run.grid.row(r);
     if (!row) continue;
     rowsChecked++;
-    let open = false;
-    for (let c = 1; c < T.COLS - 1 && !open; c++) if (row[c] !== STONE) open = true;
-    if (!open) blockedLayers.push({ seed, row: r });
+    if (hasFreeGap(row)) freeGapRows++;
+    if (!isPassable(row)) blockedLayers.push({ seed, row: r });
   }
 }
 
@@ -204,7 +213,9 @@ console.log(`drops/run  ${Object.entries(totalPickups)
   .map(([k, v]) => `${k} ${f(v / RUNS, 2)}`)
   .join(' · ')}`);
 
-console.log(`\nreachability — ${rowsChecked.toLocaleString()} floor rows audited`);
+console.log(`\nreachability — ${rowsChecked.toLocaleString()} floor rows audited · ` +
+  `${((freeGapRows / rowsChecked) * 100).toFixed(1)}% had a free gap ` +
+  `(the rest are dirt clusters, which must be dug)`);
 if (blockedLayers.length) {
   console.error(`FAIL: ${blockedLayers.length} sealed layer(s)`);
   for (const b of blockedLayers.slice(0, 5)) console.error(`  seed ${b.seed} row ${b.row}`);

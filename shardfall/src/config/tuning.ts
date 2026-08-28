@@ -183,3 +183,62 @@ export const PROTO = {
   /** Bullet sub-stepping: no step may cover more than this many px. */
   bulletStepPx: 12,
 } as const;
+
+/**
+ * Where the M2 block types go, and how often.
+ *
+ * These numbers are NEW — they are not in CLAUDE.md section 5 and not in the
+ * prototype, because the prototype has none of these blocks. GDD section 3.3
+ * fixes the cadences (a ? every 2 layers, a hidden block every 6, TNT every 3
+ * from the third biome, veins of 2-5, a big cluster every 6-10 layers); the
+ * rest are chosen here, and every choice is written up in STATUS.md as section
+ * 7 requires.
+ */
+export const PLACEMENT = {
+  /**
+   * Chance a floor cell is rock rather than soil, at difficulty 0 and 1. This
+   * is the prototype's old "stone" roll — but stone used to mean unbreakable,
+   * and now it splits into three grades below, so the same roll produces a
+   * floor that gets harder rather than one that gets impassable.
+   */
+  rockChance: [0.1, 0.28],
+  /** Of those rocks: gravel / hard / bedrock, at difficulty 0 and at 1. */
+  rockGrades: {
+    shallow: [0.75, 0.25, 0],
+    deep: [0.25, 0.5, 0.25],
+  },
+  /** Chance a soil cell is packed rather than loose, at difficulty 0 and 1. */
+  packedChance: [0.12, 0.4],
+
+  /** Crystals come in seams, never scattered. Chance a floor row carries one. */
+  veinChance: 0.34,
+  /** A big rock sits on the floor and blocks the way for four shots. */
+  bigRockChance: [0.06, 0.22],
+  /** A floor cell that looks solid and gives way underfoot. */
+  crackedChance: [0.1, 0.2],
+  /** TNT only appears once the ground is rock — the third biome and below. */
+  tntFromDiff: 0.35,
+
+  /** Big dirt cluster: 5 wide, the full height of a layer. */
+  cluster: { width: 5 },
+  /** Chance a cluster cell is packed rather than loose — it should cost time. */
+  clusterPacked: 0.35,
+
+  /** A ? block's contents, dropped when it pops. GDD section 4.4, trimmed to
+   *  what exists at M2: coins, ammo, hearts, and a different gun. */
+  boxDrops: { gem: 0.45, ammo: 0.2, heart: 0.15, gun: 0.2 },
+  /** A hidden block pays better than a ? — that is the reason to look for it. */
+  hiddenDrops: { gem: 0.15, ammo: 0.15, heart: 0.3, gun: 0.4 },
+
+  /** TNT clears this radius in cells (1 = the 3x3 GDD asks for). */
+  blastRadius: 1,
+  /** A blast sets off TNT it touches after this much of a fuse. */
+  chainFuse: 0.12,
+
+  /** A chunk falling from a big rock. Speed cap and the damage it does. */
+  chunkFallMax: 620,
+  chunkDamage: 3,
+
+  /** Drops leave a broken block sideways as well as up. */
+  dropKickX: 90,
+} as const;

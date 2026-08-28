@@ -16,6 +16,20 @@ export type RunEvent =
   | { t: 'shoot'; x: number; y: number; gun: string }
   /** A block came apart. `pieces` is how many — see the debris note in ARCH.md. */
   | { t: 'break'; c: number; r: number; tile: number; x: number; y: number; pieces: number }
+  /** A block took a hit and held. The player must hear the difference. */
+  | { t: 'crack'; c: number; r: number; tile: number; x: number; y: number; left: number }
+  /** A hidden block gave itself away. */
+  | { t: 'reveal'; x: number; y: number }
+  /** A fuse is lit. */
+  | { t: 'fuse'; x: number; y: number; seconds: number }
+  /** It went off. */
+  | { t: 'explode'; x: number; y: number; cells: number }
+  /** A chunk broke free of a big rock and started falling. */
+  | { t: 'chunk'; x: number; y: number }
+  /** A falling chunk landed on something. */
+  | { t: 'crush'; x: number; y: number }
+  /** A number to float up from a point: crystals gained, combo paid. */
+  | { t: 'score'; x: number; y: number; n: number }
   /** A bullet hit unbreakable stone. */
   | { t: 'spark'; x: number; y: number }
   | { t: 'hit'; x: number; y: number }

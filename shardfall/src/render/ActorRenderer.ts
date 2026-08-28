@@ -23,6 +23,7 @@ import { GEM_COLOR, paletteAtM } from './palette';
 const MAX_ENEMIES = 48;
 const MAX_ITEMS = 32;
 const MAX_BULLETS = 64;
+const MAX_CHUNKS = 24;
 
 /** Colours that do not change with depth: the player reads them as state. */
 const SKIN = 0xffd7b5;
@@ -59,6 +60,7 @@ export class ActorRenderer {
   private readonly bats: THREE.InstancedMesh;
   private readonly items: THREE.InstancedMesh;
   private readonly bullets: THREE.InstancedMesh;
+  private readonly chunks: THREE.InstancedMesh;
 
   private readonly dummy = new THREE.Object3D();
   private readonly colour = new THREE.Color();
@@ -125,6 +127,13 @@ export class ActorRenderer {
       MAX_BULLETS,
       parent
     );
+    // Rock knocked out of a boulder, on its way down onto something.
+    this.chunks = instanced(
+      new THREE.DodecahedronGeometry(9),
+      lambert(0x8d8d8d),
+      MAX_CHUNKS,
+      parent
+    );
   }
 
   sync(run: Run): void {
@@ -132,9 +141,10 @@ export class ActorRenderer {
     this.syncEnemies(run);
     this.syncItems(run);
     this.syncBullets(run);
+    this.syncChunks(run);
     this.used =
       this.walkers.count + this.spikes.count + this.bats.count +
-      this.items.count + this.bullets.count;
+      this.items.count + this.bullets.count + this.chunks.count;
   }
 
   private syncPlayer(run: Run): void {
@@ -239,6 +249,20 @@ export class ActorRenderer {
     }
     this.commit(this.bullets, n, true);
     this.dummy.scale.setScalar(1);
+  }
+
+  private syncChunks(run: Run): void {
+    let n = 0;
+    for (const k of run.chunks) {
+      if (n >= MAX_CHUNKS) break;
+      this.dummy.scale.setScalar(1);
+      this.dummy.rotation.set(k.y * 0.02, k.x * 0.02, 0);
+      this.dummy.position.set(Scene.x(k.x), Scene.y(k.y), Scene.PLAY_PLANE);
+      this.dummy.updateMatrix();
+      this.chunks.setMatrixAt(n, this.dummy.matrix);
+      n++;
+    }
+    this.commit(this.chunks, n, false);
   }
 
   private commit(mesh: THREE.InstancedMesh, count: number, colours: boolean): void {

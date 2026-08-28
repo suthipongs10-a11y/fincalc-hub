@@ -1,30 +1,28 @@
 import * as THREE from 'three';
 import { T } from '@/config/tuning';
-import { BOX, EMPTY, GEM, Grid, STONE } from '@/core/Grid';
+import { BOX, EMPTY, GEM, TNT, materialOf } from '@/config/materials';
+import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
-import { BOX_COLOR, GEM_COLOR, paletteAtRow } from './palette';
+import { paletteAtRow } from './palette';
 
 /**
  * Every block on screen, in one draw call.
  *
  * CLAUDE.md section 3 forbids a Mesh per block, and the reason is arithmetic:
  * a screen holds around 460 tiles, so a mesh each would spend eight times the
- * entire draw-call budget on the ground alone before an enemy existed. One
- * InstancedMesh with a per-instance colour draws all of them at once, and the
- * colour is what lets dirt, stone and the wall columns share it.
+ * entire draw-call budget on the ground before an enemy existed. One
+ * InstancedMesh with a per-instance colour draws all of them, and the colour
+ * is what lets a dozen materials share it.
  *
  * The block is a cube whose FRONT FACE sits exactly on the play plane, not its
  * centre — the geometry is pushed back by half its depth to make that true. A
  * cube centred on z = 0 would have its visible face half a tile nearer the
- * camera than the grid says, which perspective would then draw a little too
- * far from screen centre: the block would be one place and its collision
- * another. That is the first game's bug, and this line is where it is
- * prevented.
+ * camera, which perspective would draw a little too far from screen centre:
+ * the block would be one place and its collision another. That is the first
+ * game's bug, and this line is where it is prevented.
  */
 
-/** How deep the blocks are. A cube, so the sides read as sides. */
 const DEPTH = T.TILE;
-/** Rows above and below the view to keep drawn, so nothing pops at the edge. */
 const MARGIN = 2;
 const MAX_ROWS = Math.ceil(T.H / T.TILE) + MARGIN * 2 + 2;
 const MAX_BLOCKS = MAX_ROWS * T.COLS;
@@ -43,6 +41,7 @@ export class BlockRenderer {
   private readonly dummy = new THREE.Object3D();
   private readonly colour = new THREE.Color();
   private readonly tint = new THREE.Color();
+  private readonly black = new THREE.Color(0x120a14);
   /** How many block instances the last sync used — the debug pool figure. */
   used = 0;
 
@@ -57,12 +56,12 @@ export class BlockRenderer {
     // reads at a glance — they are the thing worth going out of your way for.
     const gemGeo = new THREE.OctahedronGeometry(6.5);
     const gemMat = new THREE.MeshLambertMaterial({
-      color: GEM_COLOR,
-      emissive: GEM_COLOR,
-      emissiveIntensity: 0.55,
+      color: 0x7ff6ff,
+      emissive: 0x7ff6ff,
+      emissiveIntensity: 0.6,
       flatShading: true,
     });
-    this.crystals = new THREE.InstancedMesh(gemGeo, gemMat, MAX_ROWS * 6);
+    this.crystals = new THREE.InstancedMesh(gemGeo, gemMat, MAX_ROWS * 8);
     this.crystals.frustumCulled = false;
 
     const markGeo = new THREE.BoxGeometry(9, 9, 9);
@@ -74,7 +73,8 @@ export class BlockRenderer {
   }
 
   /** Write the visible window of the grid into the instance buffers. */
-  sync(grid: Grid, camY: number): void {
+  sync(run: Run, camY: number): void {
+    const grid = run.grid;
     const first = Math.floor(camY / T.TILE) - MARGIN;
     const last = Math.floor((camY + T.H) / T.TILE) + MARGIN;
 
@@ -87,6 +87,10 @@ export class BlockRenderer {
       for (let c = 0; c < T.COLS; c++) {
         const t = grid.tile(c, r);
         if (t === EMPTY || n >= MAX_BLOCKS) continue;
+        const mat = materialOf(t);
+        // A hidden block is a lie the player is meant to discover, so it is
+        // simply not drawn until something hits it and it becomes a used box.
+        if (mat && !mat.visible) continue;
 
         const x = Scene.x(c * T.TILE + T.TILE / 2);
         const y = Scene.y(r * T.TILE + T.TILE / 2);
@@ -95,31 +99,42 @@ export class BlockRenderer {
         this.dummy.updateMatrix();
         this.blocks.setMatrixAt(n, this.dummy.matrix);
 
-        if (t === STONE) {
-          this.colour.setHex(pal.stone);
-        } else if (t === BOX) {
-          this.colour.setHex(BOX_COLOR);
+        const paint = mat?.paint ?? 'dirt';
+        if (typeof paint === 'number') {
+          this.colour.setHex(paint);
         } else {
-          // Dirt, speckled between its two shades so a wall of it is not flat.
-          this.colour.setHex(pal.dirt);
-          this.tint.setHex(pal.dirtDark);
-          this.colour.lerp(this.tint, hash(c, r) * 0.45);
+          this.colour.setHex(pal[paint]);
+          if (paint === 'dirt') {
+            // Speckled between the palette's two soil shades, so a wall of it
+            // is not one flat rectangle.
+            this.tint.setHex(pal.dirtDark);
+            this.colour.lerp(this.tint, hash(c, r) * 0.45);
+          }
         }
+
+        // Damage darkens the block. This is the only way hp is legible without
+        // a health bar over every tile: a block that has taken a hit looks
+        // like it has taken a hit.
+        const hp = mat?.hp ?? 1;
+        if (Number.isFinite(hp) && hp > 1) {
+          const hurt = grid.damage(c, r) / hp;
+          if (hurt > 0) this.colour.lerp(this.black, hurt * 0.45);
+        }
+
+        // A lit stick pulses, which is the only warning the player gets.
+        if (t === TNT && run.fuses.some((f) => f.c === c && f.r === r)) {
+          this.colour.lerp(this.tint.setHex(0xffffff), 0.5 + Math.sin(run.time * 40) * 0.4);
+        }
+
         this.blocks.setColorAt(n, this.colour);
         n++;
 
-        if (t === GEM && gems < this.crystals.count) {
-          this.dummy.position.set(x, y, Scene.PLAY_PLANE);
+        if (t === GEM && gems < this.crystals.count + 1 && gems < MAX_ROWS * 8) {
           this.dummy.rotation.set(0.5, hash(c, r) * Math.PI, 0);
           this.dummy.updateMatrix();
           this.crystals.setMatrixAt(gems++, this.dummy.matrix);
         }
-        if (t === BOX && marks < this.marks.count) {
-          // On the play plane like everything else. Half of it sits inside the
-          // block, which is what makes it read as set into the face — and it
-          // keeps the "nothing floats toward the camera" rule without an
-          // exception anyone would have to remember later.
-          this.dummy.position.set(x, y, Scene.PLAY_PLANE);
+        if (t === BOX && marks < MAX_ROWS * 3) {
           this.dummy.rotation.set(0, Math.PI / 4, Math.PI / 4);
           this.dummy.updateMatrix();
           this.marks.setMatrixAt(marks++, this.dummy.matrix);
