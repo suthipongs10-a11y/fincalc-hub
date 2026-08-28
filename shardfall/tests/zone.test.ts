@@ -89,13 +89,66 @@ describe('zones', () => {
 describe('the rest room', () => {
   it('opens when the player lands on it, and holds the water', () => {
     const run = atRest(1);
-    const waterBefore = run.waterY;
     advance(run, 1.5);
     expect(run.phase).toBe('resting');
     const held = run.waterY;
     advance(run, 2);
     expect(run.waterY).toBe(held);
-    expect(held).toBeGreaterThan(waterBefore - 1);
+  });
+
+  it('pushes the water back so the next zone starts as a dive, not a sprint', () => {
+    /*
+     * Holding the water where it is was the old rule and it is not a rest: a
+     * player who arrives with it at their heels leaves with it at their heels,
+     * and the one safe room in the game turns out to have been a countdown.
+     * Every zone now begins from the same distance.
+     */
+    const run = atRest(1);
+    // Put the water right on top of them before they land.
+    run.waterY = run.player.y - 40;
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+    const gap = run.player.y - run.waterY;
+    expect(gap, 'clear water above the player').toBeGreaterThanOrEqual(T.H * ZONE.restHeadStart - 1);
+  });
+
+  it('never drags the water down to that distance when it was further away', () => {
+    // The head start is a floor, not a placement: a player who is a long way
+    // ahead keeps the lead they earned.
+    const run = atRest(1);
+    run.waterY = run.player.y - T.H * 4;
+    let before = run.waterY;
+    for (let i = 0; i < Math.round(2 / Run.DT) && run.phase === 'diving'; i++) {
+      before = run.waterY;
+      run.step(idle);
+    }
+    expect(run.phase).toBe('resting');
+    // Opening the room may push the water back; it may never pull it forward.
+    expect(run.waterY).toBeLessThanOrEqual(before);
+    expect(run.player.y - run.waterY).toBeGreaterThan(T.H * 3);
+  });
+
+  it('opens even if the landing frame is missed', () => {
+    /*
+     * The floor of a rest room cannot be broken, so a player standing on one
+     * that has not opened has nothing to shoot, no way down and nothing to do
+     * but drown — which is what the owner hit: "ผมมาหยุดที่ตรงนี้ทำอะไรไม่ได้
+     * แล้วก็โดนน้ำท่วม". So the room opens from standing on it, not from the
+     * single frame of landing on it.
+     */
+    const run = atRest(1);
+    // Stand them on the floor with `ground` ALREADY true, which is exactly what
+    // a missed landing edge looks like: `ground && !wasGround` never fires, so
+    // only a check that reads the state can open the room.
+    let floor = Math.floor((run.player.y + run.player.h) / T.TILE);
+    while (floor < 400 && run.grid.tile(7, floor) !== REST) floor++;
+    run.player.y = floor * T.TILE - run.player.h;
+    run.player.vy = 0;
+    run.player.ground = true;
+    expect(run.grid.tile(7, floor), 'the fixture put them on a rest floor').toBe(REST);
+
+    run.step(idle);
+    expect(run.phase, 'standing on the floor is enough').toBe('resting');
   });
 
   it('offers three cards, and a fourth to a run that earned it', () => {

@@ -393,6 +393,20 @@ body {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
 }
 
+/* A destination, counted down. Same ore colour as the depth it counts in. */
+.hud__rest {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ore);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.hud__rest[hidden] {
+  display: none;
+}
+
 .hud__right {
   display: flex;
   flex-direction: column;
@@ -613,7 +627,9 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 18px 16px 14px;
+  /* The dive button is sticky at the bottom, so the scroll area has to end
+     above it or the last thing in the shop is unreadable and untappable. */
+  padding: 18px 16px 72px;
   overflow-y: auto;
   pointer-events: auto;
   text-align: center;
@@ -643,6 +659,15 @@ body {
 .rest__gems {
   color: #7ff6ff;
   font-variant-numeric: tabular-nums;
+}
+
+/* The one sentence that says what this screen is. */
+.rest__what {
+  margin: 2px 0 0;
+  max-width: 290px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ore-lit);
 }
 
 .rest__pick {

@@ -311,6 +311,15 @@ export const ENEMY = {
  */
 export const ZONE = {
   /**
+   * Screens of clear water above the player when a rest room opens.
+   *
+   * The room is the only pause in the game, so it has to actually pause
+   * something. A shade over a screen: enough that the next zone starts as a
+   * dive rather than as a sprint already lost, and not so much that outrunning
+   * the water stops being worth doing.
+   */
+  restHeadStart: 1.2,
+  /**
    * The regular-customer discount.
    *
    * The card GDD sketches is "rest rooms more often", and it cannot be built:

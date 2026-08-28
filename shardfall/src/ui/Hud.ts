@@ -4,6 +4,10 @@ import type { Run } from '@/core/Run';
 import { BOSSES } from '@/config/bosses';
 import { bossHealth } from '@/core/Boss';
 import { paletteAtM } from '@/render/palette';
+import { toNextRestM } from '@/core/Zone';
+
+/** How far out the rest room starts counting down, in metres. */
+const REST_WARN_M = 40;
 import { t } from '@/i18n';
 
 /**
@@ -23,6 +27,7 @@ export class Hud {
   private readonly root: HTMLElement;
   private readonly depth: HTMLElement;
   private readonly sub: HTMLElement;
+  private readonly rest: HTMLElement;
   private readonly hearts: HTMLElement;
   private readonly shield: HTMLElement;
   private readonly ammo: HTMLElement;
@@ -41,6 +46,7 @@ export class Hud {
   private lastAir = Number.NaN;
   private lastShield = -1;
   private lastBoss = Number.NaN;
+  private lastRest = -1;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -48,7 +54,8 @@ export class Hud {
     this.root.hidden = true;
     this.root.innerHTML =
       '<div class="hud__bar">' +
-      '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
+      '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
+      '<div class="hud__rest" hidden></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
       '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
@@ -56,6 +63,7 @@ export class Hud {
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
+    this.rest = this.root.querySelector('.hud__rest') as HTMLElement;
     this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
     this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
@@ -89,6 +97,7 @@ export class Hud {
     this.lastAir = Number.NaN;
     this.lastShield = -1;
     this.lastBoss = Number.NaN;
+    this.lastRest = -1;
   }
 
   update(run: Run): void {
@@ -105,6 +114,22 @@ export class Hud {
       this.last.gems = run.gems;
       this.lastPalette = palette;
       this.sub.textContent = `◆ ${run.gems} · ${t(palette)}`;
+    }
+
+    /*
+     * The rest room, announced before you are standing on it.
+     *
+     * Landing on one with no warning is what turned the first one the owner
+     * reached into "ผมมาหยุดที่ตรงนี้ทำอะไรไม่ได้" — an unbreakable floor
+     * appears, the dive stops, and nothing has said why. Counting it down for
+     * the last stretch makes it a destination instead of an obstruction.
+     */
+    const toRest = run.phase === 'diving' ? Math.ceil(toNextRestM(Math.max(0, run.depth))) : -1;
+    const showRest = toRest >= 0 && toRest <= REST_WARN_M;
+    if (showRest !== !this.rest.hidden || (showRest && toRest !== this.lastRest)) {
+      this.lastRest = toRest;
+      this.rest.hidden = !showRest;
+      if (showRest) this.rest.textContent = t('hud.restIn', { n: toRest });
     }
 
     if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {

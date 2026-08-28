@@ -20,6 +20,7 @@ export class RestRoom {
   private readonly root: HTMLElement;
   private readonly title: HTMLElement;
   private readonly sub: HTMLElement;
+  private readonly what: HTMLElement;
   private readonly gems: HTMLElement;
   private readonly cards: HTMLElement;
   private readonly shop: HTMLElement;
@@ -32,6 +33,10 @@ export class RestRoom {
     this.root.hidden = true;
     this.root.innerHTML =
       '<h2 class="rest__title"></h2><p class="rest__sub"></p>' +
+      // What this screen is for. The owner reached one and asked "ห้องพัก
+      // คืออะไรครับ" — a room that has to be explained outside the game is a
+      // room that does not explain itself.
+      '<p class="rest__what"></p>' +
       '<p class="rest__gems"></p>' +
       '<div class="rest__cards"></div>' +
       '<h3 class="rest__shoptitle"></h3><div class="rest__shop"></div>' +
@@ -39,6 +44,7 @@ export class RestRoom {
 
     this.title = this.root.querySelector('.rest__title') as HTMLElement;
     this.sub = this.root.querySelector('.rest__sub') as HTMLElement;
+    this.what = this.root.querySelector('.rest__what') as HTMLElement;
     this.gems = this.root.querySelector('.rest__gems') as HTMLElement;
     this.cards = this.root.querySelector('.rest__cards') as HTMLElement;
     this.shop = this.root.querySelector('.rest__shop') as HTMLElement;
@@ -57,6 +63,7 @@ export class RestRoom {
     this.run = run;
     this.title.textContent = t('rest.title');
     this.sub.textContent = t('rest.zone', { n: zone + 1 });
+    this.what.textContent = t('rest.what');
     (this.root.querySelector('.rest__shoptitle') as HTMLElement).textContent = t('rest.shop');
     this.dive.textContent = t('rest.dive');
     this.root.hidden = false;

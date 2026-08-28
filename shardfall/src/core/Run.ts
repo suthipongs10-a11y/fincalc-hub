@@ -681,6 +681,17 @@ export class Run {
   private enterRest(): void {
     const zone = this.zone;
     if (this.phase === 'resting' || this.restDone.has(zone)) return;
+    /*
+     * The water is pushed back to a fixed head start.
+     *
+     * Freezing it, which is all this used to do, is not a rest: a player who
+     * arrives with the water at their heels leaves with the water still at
+     * their heels, and the room they were given to breathe in turns out to
+     * have been a countdown they were not allowed to spend. Every zone now
+     * starts from the same distance, so "I got to the room" always means the
+     * same thing.
+     */
+    this.waterY = Math.min(this.waterY, this.player.y - T.H * ZONE.restHeadStart);
     // Reaching the room ends the fight. The boss breaks off and the reward
     // goes with it: beating one is worth 60-120 crystals, so outrunning it is
     // a real choice with a real cost rather than a way to skip content.
@@ -864,10 +875,23 @@ export class Run {
         refill(p);
       }
       this.standOnCracked();
-      if (materialOf(this.grid.tile(Math.floor(this.px / T.TILE),
-          Math.floor((p.y + p.h) / T.TILE)))?.name === 'rest') {
-        this.enterRest();
-      }
+    }
+
+    /*
+     * Standing on the floor of a rest room opens it — every frame, not only on
+     * the frame the player lands.
+     *
+     * The floor of a rest room cannot be broken, so a player standing on one
+     * that has not opened has no way down, nothing to shoot and nothing to do
+     * but drown. That is one missed landing edge away from happening on the
+     * only screen in the game that is supposed to be safe, so it is checked
+     * from the state rather than from the transition.
+     */
+    if (p.ground && this.phase === 'diving') {
+      const onRest = materialOf(
+        this.grid.tile(Math.floor(this.px / T.TILE), Math.floor((p.y + p.h) / T.TILE))
+      )?.name === 'rest';
+      if (onRest) this.enterRest();
     }
     tickTimers(p, dt);
     this.stepBiomeRule(dt);

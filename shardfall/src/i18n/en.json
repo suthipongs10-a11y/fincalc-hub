@@ -112,6 +112,7 @@
   "shop.shield.desc": "Soaks one hit",
   "rest.title": "Rest Room",
   "rest.zone": "Zone {n} cleared",
+  "rest.what": "The water stops here. Take one upgrade, spend your crystals, then dive on.",
   "rest.pick": "Take one upgrade",
   "rest.shop": "Shop",
   "rest.dive": "Dive on",
@@ -123,5 +124,6 @@
   "boss.digger": "Ghost Digger",
   "boss.naga": "Naga",
   "hud.boss": "Boss",
+  "hud.restIn": "Rest room in {n} m",
   "boss.down": "Boss down!"
 }
