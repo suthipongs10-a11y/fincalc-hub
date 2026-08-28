@@ -24,8 +24,22 @@
 ## Known issues / notes
 - (empty)
 
-## Unrelated: `/sky-climber/`
-- 2026-08-27 — A separate game project ("ปีนฟ้า / Sky Climber") was parked in
-  `sky-climber/` because the owner could not create a second repo. It is **not**
-  part of FinCalc Hub and does not affect any milestone here. It has its own
-  CLAUDE.md and STATUS.md; see `sky-climber/README.md`.
+## Unrelated: parked game projects
+
+Three folders in this repo have nothing to do with FinCalc Hub. They are parked
+here only because the owner could not create a second repo yet, and none of them
+affects any milestone on this page. Each is a separate npm project with its own
+CLAUDE.md and STATUS.md; read those, not this file, when working on them.
+
+| Folder | What | Read |
+|---|---|---|
+| `sky-climber/` | "ปีนฟ้า / Sky Climber" — a Thai-language mobile game (Phaser 4 + three.js + Capacitor) | `sky-climber/README.md` |
+| `shardfall/` | "ขุดลง / Shardfall" — a second Thai-language mobile game (three.js + Capacitor) | `shardfall/CLAUDE.md` |
+| `arcade-kit/` | Shared meta-systems (save, login rewards, missions, season pass, leaderboard, ads, IAP) used by the games | `arcade-kit/README.md` |
+
+Moving a game out of this repo means taking `arcade-kit/` and that game's
+workflow in `.github/workflows/` with it.
+
+- 2026-08-27 — `sky-climber/` parked here.
+- 2026-08-28 — `shardfall/` and `arcade-kit/` parked here; all three merged to
+  `main` (PR #1) so that no single branch has to carry every game at once.
