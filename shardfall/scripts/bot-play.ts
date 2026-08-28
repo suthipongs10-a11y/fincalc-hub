@@ -17,6 +17,7 @@ import { T } from '@/config/tuning';
 import { EMPTY, BEDROCK, breakable } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
 import { hasFreeGap, isPassable } from '@/core/LevelGen';
+import { isRestLayer } from '@/core/Zone';
 
 const RUNS = Number(process.argv[2] ?? 1000);
 /** Simulated seconds before a run is cut short. Real runs drown long before. */
@@ -77,6 +78,13 @@ function blocked(run: Run, dirX: number): boolean {
 
 function decide(run: Run): StepInput {
   const p = run.player;
+  // In a rest room: take a card, spend what it can afford, and carry on.
+  if (run.phase === 'resting') {
+    if (run.offer.length > 0) run.chooseUpgrade(run.offer[0]);
+    for (const id of ['heart', 'battery', 'shield'] as const) run.buy(id);
+    run.leaveRest();
+    return { hold: false, dirX: 0, press: false };
+  }
   const centre = p.x + p.w / 2;
   const col = Math.floor(centre / T.TILE);
 
@@ -148,6 +156,8 @@ function auditFloors(run: Run, fromRow: number, toRow: number, seed: number): vo
     if (r < 4 || r % T.GEN.rowsPerLayer !== FLOOR_PHASE) continue;
     const row = run.grid.row(r);
     if (!row) continue;
+    // Rest rooms are sealed by design; the player opens them by choosing to.
+    if (isRestLayer(Math.floor(r / T.GEN.rowsPerLayer))) continue;
     rowsChecked++;
     if (hasFreeGap(row)) freeGapRows++;
     if (!isPassable(row)) blockedLayers.push({ seed, row: r });

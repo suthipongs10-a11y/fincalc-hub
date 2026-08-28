@@ -1,10 +1,11 @@
 import { T, PROTO, PLACEMENT, RULES } from '@/config/tuning';
 import {
   BEDROCK, BIGROCK, BOX, BUBBLE, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT,
-  PACKED, STALACTITE, TNT,
+  PACKED, REST, STALACTITE, TNT,
 } from '@/config/materials';
 import { breakable } from '@/config/materials';
 import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
+import { isRestLayer } from './Zone';
 import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
 import { makeEnemy, type Enemy } from './Enemy';
@@ -130,6 +131,14 @@ export class LevelGen {
     const floorRow = L * PER_LAYER + FLOOR;
     const diff = difficultyAt(floorRow);
     const biome = biomeAtRow(floorRow);
+
+    // The seam between two biomes. Nothing else goes in it — a rest room with
+    // an enemy in it is not a rest room.
+    if (isRestLayer(L)) {
+      for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = REST;
+      this.ceiling = rows[FLOOR];
+      return { rows, spawns };
+    }
 
     if (L >= this.nextCluster) {
       this.nextCluster = L + rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);

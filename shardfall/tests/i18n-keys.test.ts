@@ -3,6 +3,7 @@ import { getLang, keysOf, setLang, t } from '@/i18n';
 import { ENEMIES } from '@/config/enemies';
 import { BIOMES } from '@/config/biomes';
 import { GUNS, GUN_KEYS } from '@/config/guns';
+import { STOCK, UPGRADES } from '@/config/items';
 import thRaw from '@/i18n/th.json';
 import enRaw from '@/i18n/en.json';
 
@@ -62,6 +63,28 @@ describe('the tables cover the game', () => {
     for (const b of BIOMES) {
       expect(th[b.key], b.key).toBeTruthy();
       expect(en[b.key], b.key).toBeTruthy();
+    }
+  });
+
+  it('names and explains all sixteen upgrades', () => {
+    for (const u of UPGRADES) {
+      expect(th[u.name], u.id).toBeTruthy();
+      expect(en[u.name], u.id).toBeTruthy();
+      expect(th[u.desc], u.id).toBeTruthy();
+      expect(en[u.desc], u.id).toBeTruthy();
+      if (u.tradeoff) {
+        expect(th[u.tradeoff], u.id).toBeTruthy();
+        expect(en[u.tradeoff], u.id).toBeTruthy();
+      }
+    }
+  });
+
+  it('names and explains everything the shop sells', () => {
+    for (const item of STOCK) {
+      expect(th[item.name], item.id).toBeTruthy();
+      expect(en[item.name], item.id).toBeTruthy();
+      expect(th[item.desc], item.id).toBeTruthy();
+      expect(en[item.desc], item.id).toBeTruthy();
     }
   });
 

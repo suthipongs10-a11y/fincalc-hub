@@ -162,7 +162,41 @@ try {
     if (!(mid.depth > 5)) fail(`player only reached ${mid.depth?.toFixed(2)} m while digging`);
     if (!(mid.dug > 0)) fail('holding the boots down broke no blocks');
   }
+
   await page.mouse.up();
+
+  // --- the rest room -------------------------------------------------------
+  // Reached by the dev teleport rather than by playing: the scripted player
+  // above dies long before 122 m, and the room still has to be checked.
+  await page.evaluate(() => window.__shardfall.toZone(1));
+  await page.mouse.move(195, 420);
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(150);
+    const p = await page.evaluate(() => window.__shardfall?.run?.phase);
+    if (p === 'resting') break;
+  }
+
+  const restState = await page.evaluate(() => {
+    const run = window.__shardfall?.run;
+    return run ? { phase: run.phase, depth: run.depth, gems: run.gems } : null;
+  });
+  if (restState?.phase !== 'resting') {
+    fail(`falling onto the zone-1 floor did not open a rest room: ${JSON.stringify(restState)}`);
+  } else {
+    await page.waitForSelector('.rest:not([hidden])', { timeout: 3000 });
+    await page.screenshot({ path: `${SHOTS}/5-rest.png` });
+    const cards = await page.locator('.rest .card').count();
+    if (cards < 3) fail(`rest room offered ${cards} upgrade cards, expected at least 3`);
+    const stalls = await page.locator('.rest .stall').count();
+    if (stalls !== 4) fail(`shop showed ${stalls} items, expected 4`);
+    await page.locator('.rest .card').first().click();
+    const after = await page.evaluate(() => window.__shardfall?.run?.upgrades?.size ?? 0);
+    if (after !== 1) fail(`taking a card left ${after} upgrades on the run`);
+    await page.locator('.rest__dive').click();
+    await page.waitForSelector('.rest[hidden]', { state: 'attached', timeout: 3000 });
+    const phase = await page.evaluate(() => window.__shardfall?.run?.phase);
+    if (phase !== 'diving') fail(`diving on left the run in phase ${phase}`);
+  }
 
   // --- ?debug=1 reports inside the section 3 budget, mid-run ----------------
 

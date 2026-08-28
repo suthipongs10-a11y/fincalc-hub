@@ -302,3 +302,40 @@ export const ENEMY = {
   splitScale: 0.62,
   splitKick: 120,
 } as const;
+
+/**
+ * Rest rooms, the shop, and what the sixteen upgrades actually do.
+ *
+ * Section 5 keeps every number that decides how the game feels in one file;
+ * `items.ts` says what an upgrade IS and this says how strong it is.
+ */
+export const ZONE = {
+  /** A shop discount, and one zone sooner, for the frequent-rest upgrade. */
+  restDiscount: 0.1,
+
+  /** Exploding dirt clears this radius in cells. */
+  blastDirtRadius: 1,
+  /** A stomp that explodes reaches this far, in px. */
+  stompBlast: 46,
+  /** A jump that blasts the floor: extra lift, and the reach of the blast. */
+  jumpBlastLift: -140,
+  jumpBlastRadius: 1,
+  /** An ejected casing: how far sideways it goes and what it does. */
+  casingSpeed: 260,
+  casingDamage: 1,
+  /** The drone fires sideways this often, at this speed. */
+  droneRate: 1.6,
+  droneSpeed: 520,
+  /** Crystals returned per pickup with crystal-ammo, and the crystal-shot cap. */
+  crystalAmmoRounds: 1,
+  crystalShotPer: 25,
+  crystalShotMax: 3,
+  /** Enemies per free heart, with blood-money. */
+  bloodEvery: 10,
+  /** Spiked armour: side contact kills, then rests this long. */
+  spikeArmorCooldown: 5,
+  /** Slow water takes this much off the rise rate. */
+  slowWater: 0.15,
+  /** A collector doubles crystals and costs a heart of headroom. */
+  collectorMult: 2,
+} as const;

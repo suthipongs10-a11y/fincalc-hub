@@ -459,3 +459,155 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hud__air.is-low i { animation: none; }
 }
+
+/* ------------------------------------------------------------ rest room --- */
+
+.rest {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 16px 14px;
+  overflow-y: auto;
+  pointer-events: auto;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(20, 12, 34, 0.95), rgba(8, 6, 12, 0.98));
+}
+
+.rest[hidden] {
+  display: none;
+}
+
+.rest__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--shard-lit);
+}
+
+.rest__sub,
+.rest__gems {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.rest__gems {
+  color: #7ff6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest__pick {
+  margin: 10px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.rest__pick.is-done {
+  color: var(--ok);
+}
+
+.rest__cards,
+.rest__shop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.rest__shoptitle {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  font-weight: 700;
+}
+
+/* An upgrade card leads with its name and says what it changes underneath —
+   the trade-off, when there is one, sits apart in warning colour so a card
+   that costs something cannot be mistaken for one that does not. */
+.card,
+.stall {
+  display: grid;
+  gap: 1px;
+  padding: 9px 12px;
+  border: 1px solid rgba(179, 155, 255, 0.3);
+  border-radius: 10px;
+  background: rgba(124, 92, 255, 0.1);
+  color: var(--ink);
+  text-align: left;
+  font-family: inherit;
+}
+
+.card:active,
+.stall:active {
+  background: rgba(124, 92, 255, 0.26);
+}
+
+.card__name,
+.stall__name {
+  font-size: 14px;
+}
+
+.card__desc,
+.stall__desc {
+  font-size: 11px;
+  color: var(--ink-dim);
+  line-height: 1.35;
+}
+
+.card__cost {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--warn);
+}
+
+.stall {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.stall__name { grid-column: 1; }
+.stall__desc { grid-column: 1; }
+
+.stall__price {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 14px;
+  font-weight: 700;
+  color: #7ff6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.stall.is-poor {
+  opacity: 0.45;
+}
+
+/* Sticky, because the panel scrolls: the way out of the room must never be
+   below the fold on a short screen. */
+.rest__dive {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 12px 30px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #140b28;
+  background: linear-gradient(180deg, var(--shard-lit), var(--shard));
+  box-shadow: 0 8px 22px rgba(124, 92, 255, 0.35);
+}
+
+.hud__shield {
+  font-size: 13px;
+  line-height: 1;
+  color: #7ff6ff;
+  letter-spacing: 1px;
+}

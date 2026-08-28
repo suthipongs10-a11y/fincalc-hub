@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { T, PLACEMENT } from '@/config/tuning';
 import { biomeAtRow } from '@/config/biomes';
 import { ENEMY_KEYS } from '@/config/enemies';
-import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, TNT } from '@/config/materials';
+import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, REST, TNT } from '@/config/materials';
 import { Grid } from '@/core/Grid';
 import { difficultyAt, hasFreeGap, isPassable, LevelGen } from '@/core/LevelGen';
+import { isRestLayer } from '@/core/Zone';
 import { Rng } from '@/core/Rng';
 import type { Enemy } from '@/core/Enemy';
 
@@ -54,8 +55,16 @@ describe('LevelGen', () => {
     const { rows } = layers(1234, 3000);
     let checked = 0;
     let clusters = 0;
+    let rests = 0;
     rows.forEach((layer, L) => {
       if (L === 0) return;
+      // A rest room is sealed on purpose: the player stops there, and the way
+      // on opens when they choose it.
+      if (isRestLayer(L)) {
+        rests++;
+        expect(layer[FLOOR].every((t, c) => c === 0 || c === T.COLS - 1 || t === REST)).toBe(true);
+        return;
+      }
       if (isCluster(layer)) {
         clusters++;
         expect(isPassable(layer[FLOOR]), `cluster ${L} cannot be dug through`).toBe(true);
@@ -64,6 +73,7 @@ describe('LevelGen', () => {
       checked++;
       expect(hasFreeGap(layer[FLOOR]), `layer ${L} has no free way down`).toBe(true);
     });
+    expect(rests).toBeGreaterThan(200);
     expect(checked).toBeGreaterThan(2000);
     expect(clusters).toBeGreaterThan(200);
   });

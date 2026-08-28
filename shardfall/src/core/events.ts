@@ -43,6 +43,16 @@ export type RunEvent =
   | { t: 'pickup'; x: number; y: number; kind: string }
   /** A combo crossed 8, 15 or 25. */
   | { t: 'reward'; x: number; y: number; kind: 'gems' | 'ammo' | 'heart'; combo: number }
+  /** The player reached a rest room. The water is held; here are the cards. */
+  | { t: 'rest'; zone: number; offer: string[] }
+  /** An upgrade was taken. */
+  | { t: 'upgrade'; id: string }
+  /** Something was bought in the shop. */
+  | { t: 'bought'; id: string; price: number }
+  /** The floor opened and the descent continues. */
+  | { t: 'dive'; zone: number }
+  /** A shield soaked a hit that would have cost a heart. */
+  | { t: 'shielded'; x: number; y: number }
   | { t: 'gameover'; reason: 'water' | 'hearts' };
 
 export type EventSink = RunEvent[];

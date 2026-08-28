@@ -1,0 +1,140 @@
+import { STOCK, upgradeOf, type StockId, type UpgradeId } from '@/config/items';
+import type { Run } from '@/core/Run';
+import { t } from '@/i18n';
+
+/**
+ * The only pause in the game.
+ *
+ * GDD section 2: between biomes the water stops, nothing can reach the player,
+ * and they get a shop and a choice of upgrade. The screen is built around that
+ * choice — one card of three, taken once — because a menu with a dozen equal
+ * options is a spreadsheet, and picking between three things that each change
+ * the run is a decision worth stopping for.
+ *
+ * Shown when the core says so and closed when the player dives. It never
+ * decides anything itself: every button calls into `Run`, which owns the
+ * rules, and then re-reads the state (ARCH.md section 1).
+ */
+
+export class RestRoom {
+  private readonly root: HTMLElement;
+  private readonly title: HTMLElement;
+  private readonly sub: HTMLElement;
+  private readonly gems: HTMLElement;
+  private readonly cards: HTMLElement;
+  private readonly shop: HTMLElement;
+  private readonly dive: HTMLButtonElement;
+  private run: Run | null = null;
+
+  constructor(parent: HTMLElement, private readonly onDive: () => void) {
+    this.root = document.createElement('section');
+    this.root.className = 'rest';
+    this.root.hidden = true;
+    this.root.innerHTML =
+      '<h2 class="rest__title"></h2><p class="rest__sub"></p>' +
+      '<p class="rest__gems"></p>' +
+      '<div class="rest__cards"></div>' +
+      '<h3 class="rest__shoptitle"></h3><div class="rest__shop"></div>' +
+      '<button class="rest__dive" type="button"></button>';
+
+    this.title = this.root.querySelector('.rest__title') as HTMLElement;
+    this.sub = this.root.querySelector('.rest__sub') as HTMLElement;
+    this.gems = this.root.querySelector('.rest__gems') as HTMLElement;
+    this.cards = this.root.querySelector('.rest__cards') as HTMLElement;
+    this.shop = this.root.querySelector('.rest__shop') as HTMLElement;
+    this.dive = this.root.querySelector('.rest__dive') as HTMLButtonElement;
+    this.dive.addEventListener('click', () => this.leave());
+    parent.append(this.root);
+  }
+
+  private leave(): void {
+    this.root.hidden = true;
+    this.run = null;
+    this.onDive();
+  }
+
+  open(run: Run, zone: number): void {
+    this.run = run;
+    this.title.textContent = t('rest.title');
+    this.sub.textContent = t('rest.zone', { n: zone + 1 });
+    (this.root.querySelector('.rest__shoptitle') as HTMLElement).textContent = t('rest.shop');
+    this.dive.textContent = t('rest.dive');
+    this.root.hidden = false;
+    this.refresh();
+  }
+
+  get visible(): boolean {
+    return !this.root.hidden;
+  }
+
+  /** Rebuild from the run's state. Called after every purchase and choice. */
+  private refresh(): void {
+    const run = this.run;
+    if (!run) return;
+    this.gems.textContent = t('rest.gems', { n: run.gems });
+
+    this.cards.replaceChildren();
+    if (run.offer.length > 0) {
+      const pick = document.createElement('p');
+      pick.className = 'rest__pick';
+      pick.textContent = t('rest.pick');
+      this.cards.append(pick);
+      for (const id of run.offer) this.cards.append(this.card(id));
+    } else {
+      const done = document.createElement('p');
+      done.className = 'rest__pick is-done';
+      done.textContent = t('rest.taken');
+      this.cards.append(done);
+    }
+
+    this.shop.replaceChildren(...STOCK.map((item) => this.stall(item.id)));
+  }
+
+  private card(id: UpgradeId): HTMLElement {
+    const u = upgradeOf(id);
+    const el = document.createElement('button');
+    el.className = 'card';
+    el.type = 'button';
+    el.innerHTML =
+      `<b class="card__name"></b><span class="card__desc"></span>` +
+      (u.tradeoff ? `<span class="card__cost"></span>` : '');
+    (el.querySelector('.card__name') as HTMLElement).textContent = t(u.name);
+    (el.querySelector('.card__desc') as HTMLElement).textContent = t(u.desc);
+    if (u.tradeoff) {
+      (el.querySelector('.card__cost') as HTMLElement).textContent = t(u.tradeoff);
+    }
+    el.addEventListener('click', () => {
+      this.run?.chooseUpgrade(id);
+      this.refresh();
+    });
+    return el;
+  }
+
+  private stall(id: StockId): HTMLElement {
+    const run = this.run;
+    const item = STOCK.find((s) => s.id === id);
+    const el = document.createElement('button');
+    el.className = 'stall';
+    el.type = 'button';
+    if (!run || !item) return el;
+    const price = run.priceFor(id);
+    const afford = run.gems >= price;
+    el.classList.toggle('is-poor', !afford);
+    el.innerHTML =
+      '<b class="stall__name"></b><span class="stall__desc"></span>' +
+      '<span class="stall__price"></span>';
+    (el.querySelector('.stall__name') as HTMLElement).textContent = t(item.name);
+    (el.querySelector('.stall__desc') as HTMLElement).textContent = t(item.desc);
+    (el.querySelector('.stall__price') as HTMLElement).textContent = `◆ ${price}`;
+    el.addEventListener('click', () => {
+      this.run?.buy(id);
+      this.refresh();
+    });
+    return el;
+  }
+
+  hide(): void {
+    this.root.hidden = true;
+    this.run = null;
+  }
+}

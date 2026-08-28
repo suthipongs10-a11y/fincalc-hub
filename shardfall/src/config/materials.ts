@@ -43,6 +43,8 @@ export const STALACTITE = 13;
 export const BUBBLE = 14;
 /** Lava: a floor that burns the longer you stand on it. */
 export const HOT = 15;
+/** The floor of a rest room. Nothing gets through it — that is the point. */
+export const REST = 16;
 
 export type ShakeLevel = 0 | 1 | 2;
 export type HitStop = 'soft' | 'hard' | 'crystal' | 'boss';
@@ -156,6 +158,13 @@ add({
   id: HOT, name: 'hot', hp: 2, paint: 0xd4441f,
   debris: 9, debrisSize: [2, 4], shake: 1, hitStop: 'hard', sound: 'stone',
   visible: true, flash: 0xff7a2f, burnsAfter: 0.6,
+});
+add({
+  // Unbreakable on purpose. A rest room is the one place in the game the
+  // player cannot fall out of by accident, and the way on opens when they
+  // decide it does.
+  id: REST, name: 'rest', hp: Infinity, paint: 0x4a3f6b,
+  debris: 3, debrisSize: [1.4, 2.4], shake: 0, hitStop: 'soft', sound: 'dud', visible: true,
 });
 add({
   id: TNT, name: 'tnt', hp: 1, paint: 0xd94141,

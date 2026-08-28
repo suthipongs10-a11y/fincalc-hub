@@ -18,6 +18,7 @@ export class Hud {
   private readonly depth: HTMLElement;
   private readonly sub: HTMLElement;
   private readonly hearts: HTMLElement;
+  private readonly shield: HTMLElement;
   private readonly ammo: HTMLElement;
   private readonly gun: HTMLElement;
   private readonly combo: HTMLElement;
@@ -29,6 +30,7 @@ export class Hud {
   private lastPalette = '';
   private lastCombo = 0;
   private lastAir = Number.NaN;
+  private lastShield = -1;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -37,13 +39,14 @@ export class Hud {
     this.root.innerHTML =
       '<div class="hud__bar">' +
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
-      '<div class="hud__right"><div class="hud__hearts"></div>' +
+      '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
       '</div><div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
     this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
+    this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
     this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
     this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
@@ -70,6 +73,7 @@ export class Hud {
     // NaN, not -1: -1 is the value meaning "no air meter", so starting there
     // would skip the first write and leave the bar however the markup left it.
     this.lastAir = Number.NaN;
+    this.lastShield = -1;
   }
 
   update(run: Run): void {
@@ -93,6 +97,13 @@ export class Hud {
       this.last.heartsMax = p.heartsMax;
       const full = Math.max(0, p.hearts);
       this.hearts.textContent = '♥'.repeat(full) + '♡'.repeat(Math.max(0, p.heartsMax - full));
+    }
+
+    if (run.shield !== this.lastShield) {
+      this.lastShield = run.shield;
+      // Shown only while it is holding something back, so the bar does not
+      // carry a permanent zero.
+      this.shield.textContent = run.shield > 0 ? '◈'.repeat(Math.min(3, run.shield)) : '';
     }
 
     if (p.ammoMax !== this.last.ammoMax) {
