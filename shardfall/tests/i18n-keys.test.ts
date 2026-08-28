@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getLang, keysOf, setLang, t } from '@/i18n';
+import { ENEMIES } from '@/config/enemies';
+import { BIOMES } from '@/config/biomes';
+import { GUNS, GUN_KEYS } from '@/config/guns';
 import thRaw from '@/i18n/th.json';
 import enRaw from '@/i18n/en.json';
 
@@ -42,6 +45,31 @@ describe('i18n tables', () => {
       (k) => placeholders(th[k]).join() !== placeholders(en[k] ?? '').join()
     );
     expect(mismatched).toEqual([]);
+  });
+});
+
+describe('the tables cover the game', () => {
+  it('names every one of the thirty enemies', () => {
+    // A missing name shows the key on screen. Thirty of them is thirty chances
+    // to ship "enemy.dripsnail" to a player.
+    for (const d of Object.values(ENEMIES)) {
+      expect(th[d.name], d.key).toBeTruthy();
+      expect(en[d.name], d.key).toBeTruthy();
+    }
+  });
+
+  it('names every biome', () => {
+    for (const b of BIOMES) {
+      expect(th[b.key], b.key).toBeTruthy();
+      expect(en[b.key], b.key).toBeTruthy();
+    }
+  });
+
+  it('names every gun', () => {
+    for (const key of GUN_KEYS) {
+      expect(th[GUNS[key].key], key).toBeTruthy();
+      expect(en[GUNS[key].key], key).toBeTruthy();
+    }
   });
 });
 

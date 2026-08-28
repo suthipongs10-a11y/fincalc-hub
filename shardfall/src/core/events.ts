@@ -34,6 +34,10 @@ export type RunEvent =
   | { t: 'spark'; x: number; y: number }
   | { t: 'hit'; x: number; y: number }
   | { t: 'kill'; x: number; y: number; kind: string }
+  /** Shot and survived. It is dangerous now, and the player has to be told. */
+  | { t: 'enrage'; x: number; y: number; kind: string }
+  /** A bullet bounced off something armoured. */
+  | { t: 'clang'; x: number; y: number }
   | { t: 'stomp'; x: number; y: number; combo: number }
   | { t: 'hurt'; x: number; y: number; reason: 'enemy' | 'spike' }
   | { t: 'pickup'; x: number; y: number; kind: string }

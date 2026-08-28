@@ -7,7 +7,8 @@ import { breakable } from '@/config/materials';
 import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
 import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
-import type { Enemy } from './Enemy';
+import { makeEnemy, type Enemy } from './Enemy';
+import { GROUND_ROLES, enemyDef } from '@/config/enemies';
 import type { Rng } from './Rng';
 
 /**
@@ -45,12 +46,21 @@ export function difficultyAt(row: number): number {
   return clamp(metres / PROTO.DIFF_OVER_M, 0, 1);
 }
 
-function enemyAt(kind: Enemy['kind'], x: number, y: number, vx: number): Enemy {
-  const size = kind === 'bat' ? PROTO.batSize : PROTO.enemySize;
-  return {
-    kind, x, y, w: size.w, h: size.h, vx, vy: 0,
-    hp: kind === 'spiky' ? 2 : 1, alive: true, ph: 0, by: y,
-  };
+/**
+ * Pick one of the biome's five by role.
+ *
+ * Weighted rather than uniform: the stompable one is what a combo is built
+ * from so it has to be common, the spiked one is the lesson so it appears
+ * often enough to be learned, and the tank is an event.
+ */
+function pickGround(biome: Biome, rng: Rng, diff: number): string {
+  const ground = biome.enemies.filter((k) => GROUND_ROLES.includes(enemyDef(k).role));
+  const spiky = ground.filter((k) => enemyDef(k).role === 'spike');
+  const tank = ground.filter((k) => enemyDef(k).role === 'tank');
+  const stomp = ground.filter((k) => enemyDef(k).role === 'stomp');
+  if (tank.length && rng.chance(0.12 + diff * 0.1)) return rng.pick(tank);
+  if (spiky.length && rng.chance(ramp(PROTO.spikyChance, diff))) return rng.pick(spiky);
+  return rng.pick(stomp.length ? stomp : ground);
 }
 
 /**
@@ -132,9 +142,10 @@ export class LevelGen {
     this.punchGaps(rows[FLOOR], diff);
     this.decorateFloor(rows[FLOOR], L, diff);
     this.bigRock(rows, diff);
-    this.openRows(rows, L, diff, spawns, floorRow);
+    this.openRows(rows, L, diff, spawns, floorRow, biome);
+    this.wallEnemy(spawns, floorRow, diff, biome);
     this.biomeRule(rows, biome);
-    this.floorEnemy(rows[FLOOR], floorRow, diff, spawns);
+    this.floorEnemy(rows[FLOOR], floorRow, diff, spawns, biome);
 
     this.ceiling = rows[FLOOR];
     return { rows, spawns };
@@ -292,7 +303,8 @@ export class LevelGen {
 
   /** Shelves to land on, bats to fall past, and the occasional hidden block. */
   private openRows(
-    rows: Uint8Array[], L: number, diff: number, spawns: Enemy[], floorRow: number
+    rows: Uint8Array[], L: number, diff: number, spawns: Enemy[], floorRow: number,
+    biome: Biome
   ): void {
     const rng = this.rng;
     for (let i = 0; i < FLOOR; i++) {
@@ -306,14 +318,18 @@ export class LevelGen {
         }
       }
       if (i === 1 && rng.chance(ramp(PROTO.batChance, diff))) {
-        const bat = enemyAt(
-          'bat',
-          rng.range(T.TILE * 2, T.W - T.TILE * 3),
-          (floorRow - FLOOR + i) * T.TILE + 2,
-          rng.sign() * ramp(PROTO.batSpeed, diff)
-        );
-        bat.ph = rng.range(0, Math.PI * 2);
-        spawns.push(bat);
+        const flier = biome.enemies.find((k) => enemyDef(k).role === 'flier');
+        if (flier) {
+          spawns.push(
+            makeEnemy(
+              flier,
+              rng.range(T.TILE * 2, T.W - T.TILE * 3),
+              (floorRow - FLOOR + i) * T.TILE + 2,
+              rng.sign(),
+              rng.range(0, Math.PI * 2)
+            )
+          );
+        }
       }
     }
 
@@ -331,21 +347,41 @@ export class LevelGen {
     }
   }
 
-  private floorEnemy(row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[]): void {
+  private floorEnemy(
+    row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[], biome: Biome
+  ): void {
     const rng = this.rng;
     const chance = Math.min(ramp(PROTO.enemyChance, diff), PROTO.enemyChanceMax);
     if (!rng.chance(chance)) return;
     const c = rng.int(1, T.COLS - 1);
     if (row[c] === EMPTY) return;
-    const spiky = rng.chance(ramp(PROTO.spikyChance, diff));
-    spawns.push(
-      enemyAt(
-        spiky ? 'spiky' : 'walker',
-        c * T.TILE + 2,
-        floorRow * T.TILE - T.TILE,
-        rng.sign() * ramp(PROTO.walkerSpeed, diff)
-      )
-    );
+
+    const key = pickGround(biome, rng, diff);
+    const def = enemyDef(key);
+    // An ambusher hangs from the ceiling instead of standing on the floor —
+    // it is only a surprise if it is above you.
+    const y = def.ambush
+      ? (floorRow - FLOOR) * T.TILE + 2
+      : floorRow * T.TILE - def.h;
+    spawns.push(makeEnemy(key, c * T.TILE + 2, y, rng.sign(), rng.range(0, 6.28)));
+  }
+
+  /**
+   * Something on the wall.
+   *
+   * The wall roles exist to make the easiest route cost something: hugging an
+   * edge and dropping past the middle of the level is the obvious strategy,
+   * and without these it would also be the best one.
+   */
+  private wallEnemy(spawns: Enemy[], floorRow: number, diff: number, biome: Biome): void {
+    const rng = this.rng;
+    if (!rng.chance(0.18 + diff * 0.22)) return;
+    const key = biome.enemies.find((k) => enemyDef(k).role === 'wall');
+    if (!key) return;
+    const def = enemyDef(key);
+    const side = rng.sign();
+    const x = side < 0 ? T.TILE : T.W - T.TILE - def.w;
+    spawns.push(makeEnemy(key, x, (floorRow - 2) * T.TILE, side, rng.range(0, 6.28)));
   }
 }
 

@@ -3,13 +3,13 @@ import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
   BIGROCK, BOX, CRACKED, EMPTY, GEM, HIDDEN, HOT, TNT, breakable, materialOf,
 } from '@/config/materials';
-import { biomeAtM, loopAtM, type Biome } from '@/config/biomes';
+import { biomeAtM, loopAtM, loopSpeed, type Biome } from '@/config/biomes';
 import { Grid } from './Grid';
 import { LevelGen } from './LevelGen';
 import { makeRunRng, type RunRng } from './Rng';
 import { moveX, moveY, overlaps } from './Physics';
 import { spawnShot, stepBullet, type Bullet, type BulletWorld } from './Bullet';
-import { stompable, updateEnemy, type Enemy } from './Enemy';
+import { bulletProof, defOf, splitInto, stompable, updateEnemy, type Enemy } from './Enemy';
 import {
   createPlayer, depthOf, gainHeart, jump, refill, steer, tickTimers, tryShootKick, type Player,
 } from './Player';
@@ -289,19 +289,52 @@ export class Run {
   private kill(e: Enemy): void {
     if (!e.alive) return;
     e.alive = false;
-    this.gems += PROTO.killGems;
-    this.emit({ t: 'kill', x: e.x + e.w / 2, y: e.y + e.h / 2, kind: e.kind });
+    const d = defOf(e);
+    const x = e.x + e.w / 2;
+    const y = e.y + e.h / 2;
+    this.gems += PROTO.killGems + (d.bounty ?? 0);
+    this.emit({ t: 'kill', x, y, kind: e.key });
+    // A golem comes apart into rock that keeps falling, so killing one in the
+    // wrong place is its own problem.
+    if (d.crumbles) this.spawnChunk(x, y, false);
+    for (const child of splitInto(e)) this.enemies.push(child);
   }
 
   private damage = (e: Enemy, dmg: number, x: number, y: number): void => {
+    // Some things simply cannot be shot. The player has to find another way in,
+    // which is the whole point of putting one in the water.
+    if (bulletProof(e)) {
+      this.emit({ t: 'clang', x, y });
+      return;
+    }
     e.hp -= dmg;
     this.emit({ t: 'hit', x, y });
-    if (e.hp <= 0) this.kill(e);
+    if (e.hp <= 0) {
+      this.kill(e);
+      return;
+    }
+    // Shot and survived: GDD section 5 asks for enemies that turn dangerous
+    // when you fail to finish them, so that shooting is a decision.
+    if (defOf(e).enrage && !e.angry) {
+      e.angry = true;
+      this.emit({ t: 'enrage', x, y, kind: e.key });
+    }
   };
 
   private spark = (x: number, y: number): void => {
     this.emit({ t: 'spark', x, y });
   };
+
+  /** What the enemies are allowed to know about the world. */
+  private get enemyWorld() {
+    return {
+      grid: this.grid,
+      px: this.px,
+      py: this.py,
+      time: this.time,
+      loopSpeed: loopSpeed(this.loop),
+    };
+  }
 
   private get bulletWorld(): BulletWorld {
     return {
@@ -406,8 +439,8 @@ export class Run {
     // --- enemies ---
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      updateEnemy(e, this.grid, dt, this.time);
-      if (e.kind !== 'bat' && e.y > this.waterY + 2000) e.alive = false;
+      updateEnemy(e, this.enemyWorld, dt);
+      if (e.role !== 'flier' && e.y > this.waterY + 2000) e.alive = false;
       if (p.inv > 0 || !overlaps(p, e)) continue;
 
       const fromTop = p.vy > 0 && p.y + p.h - e.y < PROTO.stompReach;

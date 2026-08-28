@@ -1,3 +1,4 @@
+import { makeEnemy } from '@/core/Enemy';
 import { describe, expect, it } from 'vitest';
 import { T, RULES } from '@/config/tuning';
 import { BUBBLE, DIRT, EMPTY, HOT, STALACTITE } from '@/config/materials';
@@ -154,10 +155,7 @@ describe('limestone drops spears', () => {
     // only means something if one spear reaches more than one enemy.
     const { run, row } = atZone(1);
     for (let i = 0; i < 3; i++) {
-      run.enemies.push({
-        kind: 'walker', x: 6 * T.TILE, y: (row - 3 + i) * T.TILE, w: 20, h: 20,
-        vx: 0, vy: 0, hp: 1, alive: true, ph: 0, by: (row - 3 + i) * T.TILE,
-      });
+      run.enemies.push(makeEnemy('worm', 6 * T.TILE, (row - 3 + i) * T.TILE, 1));
     }
     run.grid.set(6, row - 5, STALACTITE);
     run.damageTile(6, row - 5, 1);

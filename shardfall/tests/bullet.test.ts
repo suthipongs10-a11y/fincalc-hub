@@ -4,7 +4,7 @@ import { GUNS, type Gun } from '@/config/guns';
 import { DIRT, EMPTY, Grid, BEDROCK } from '@/core/Grid';
 import { spawnShot, stepBullet, type Bullet, type BulletWorld } from '@/core/Bullet';
 import { Rng } from '@/core/Rng';
-import type { Enemy } from '@/core/Enemy';
+import { makeEnemy, type Enemy } from '@/core/Enemy';
 
 function world(grid: Grid, enemies: Enemy[] = []) {
   const broken: Array<[number, number]> = [];
@@ -39,9 +39,13 @@ function gridWith(rowIndex: number, fill: number): Grid {
   return g;
 }
 
-const enemyAt = (x: number, y: number, hp = 1): Enemy => ({
-  kind: 'walker', x, y, w: 20, h: 20, vx: 0, vy: 0, hp, alive: true, ph: 0, by: y,
-});
+const enemyAt = (x: number, y: number, hp = 1): Enemy => {
+  const e = makeEnemy('worm', x, y, 1);
+  e.hp = hp;
+  e.w = 20;
+  e.h = 20;
+  return e;
+};
 
 describe('Bullet', () => {
   it('does not tunnel through a floor even when it outruns a tile per frame', () => {

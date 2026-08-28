@@ -276,3 +276,29 @@ export const RULES = {
   spearFallMax: 900,
   spearDamage: 4,
 } as const;
+
+/**
+ * How the five enemy roles move.
+ *
+ * The numbers are here rather than in `enemies.ts` because section 5 says
+ * every value that decides how the game feels lives in one file — `enemies.ts`
+ * says what each of the thirty IS, this says how its role behaves.
+ */
+export const ENEMY = {
+  /** A hopper's jump, and how often it takes one. */
+  hopVy: -330,
+  hopEvery: [0.7, 1.5],
+  /** Fliers drift up and down as they patrol. */
+  flierBob: { amp: 14, rate: 3 },
+  /** A chaser accelerates toward the player rather than snapping to them, so
+   *  it can be outmanoeuvred instead of only outrun. */
+  chaseAccel: 300,
+  chaseMax: 1.6,
+  /** How far up and down a wall-clinger patrols. */
+  wallSpan: 90,
+  /** An ambusher drops when the player is within this many px horizontally. */
+  ambushRange: 46,
+  /** A split-on-death enemy's children, as a fraction of the parent. */
+  splitScale: 0.62,
+  splitKick: 120,
+} as const;

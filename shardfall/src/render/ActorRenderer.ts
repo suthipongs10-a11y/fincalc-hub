@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { PROTO } from '@/config/tuning';
 import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
-import { GEM_COLOR, paletteAtM } from './palette';
+import { defOf } from '@/core/Enemy';
+import { GEM_COLOR } from './palette';
 
 /**
  * Everything that moves: the player, the enemies, loose items, shots.
@@ -30,8 +31,6 @@ const SKIN = 0xffd7b5;
 const SUIT = 0xffb74d;
 const HELMET = 0xffee58;
 const BOOT = 0x37474f;
-const SPIKE = 0xe53935;
-const BAT = 0x6d4c9c;
 
 function instanced(
   geo: THREE.BufferGeometry,
@@ -105,13 +104,13 @@ export class ActorRenderer {
     this.walkers = instanced(enemyGeo, lambert(0xffffff), MAX_ENEMIES, parent);
     this.spikes = instanced(
       new THREE.ConeGeometry(13, 24, 5),
-      lambert(SPIKE, { emissive: 0x3a0000 }),
+      lambert(0xffffff, { emissive: 0x2a0000 }),
       MAX_ENEMIES,
       parent
     );
     this.bats = instanced(
       new THREE.BoxGeometry(PROTO.batSize.w, PROTO.batSize.h, 12),
-      lambert(BAT),
+      lambert(0xffffff),
       MAX_ENEMIES,
       parent
     );
@@ -175,7 +174,6 @@ export class ActorRenderer {
   }
 
   private syncEnemies(run: Run): void {
-    const pal = paletteAtM(Math.max(0, run.depth));
     let w = 0;
     let s = 0;
     let b = 0;
@@ -187,28 +185,41 @@ export class ActorRenderer {
       this.dummy.scale.setScalar(1);
       this.dummy.position.set(x, y, Scene.PLAY_PLANE);
 
-      if (e.kind === 'bat') {
+      const def = defOf(e);
+      // Colour comes from the creature, not the depth: thirty enemies that all
+      // took the biome's tint would be one enemy in six coats of paint.
+      // An enraged one is repainted, because it is a different threat now.
+      this.colour.setHex(e.angry ? 0xff2d55 : def.colour);
+
+      if (e.role === 'flier') {
         if (b >= MAX_ENEMIES) continue;
         // Wings beat by rolling the body; cheaper than a second mesh and it
         // reads at this size.
-        this.dummy.rotation.z = Math.sin(run.time * 18) * 0.35;
+        this.dummy.rotation.z = Math.sin(run.time * 18 + e.ph) * 0.35;
+        this.dummy.scale.set(e.w / PROTO.batSize.w, e.h / PROTO.batSize.h, 1);
         this.dummy.updateMatrix();
-        this.bats.setMatrixAt(b++, this.dummy.matrix);
-      } else if (e.kind === 'spiky') {
+        this.bats.setMatrixAt(b, this.dummy.matrix);
+        this.bats.setColorAt(b, this.colour);
+        b++;
+      } else if (e.role === 'spike' || (e.angry && e.role !== 'wall')) {
         if (s >= MAX_ENEMIES) continue;
+        this.dummy.scale.set(e.w / PROTO.enemySize.w, e.h / PROTO.enemySize.h, 1);
         this.dummy.updateMatrix();
-        this.spikes.setMatrixAt(s++, this.dummy.matrix);
+        this.spikes.setMatrixAt(s, this.dummy.matrix);
+        this.spikes.setColorAt(s, this.colour);
+        s++;
       } else {
         if (w >= MAX_ENEMIES) continue;
+        this.dummy.scale.set(e.w / PROTO.enemySize.w, e.h / PROTO.enemySize.h, 1);
         this.dummy.updateMatrix();
-        this.walkers.setMatrixAt(w++, this.dummy.matrix);
-        this.colour.setHex(pal.enemy);
-        this.walkers.setColorAt(w - 1, this.colour);
+        this.walkers.setMatrixAt(w, this.dummy.matrix);
+        this.walkers.setColorAt(w, this.colour);
+        w++;
       }
     }
     this.commit(this.walkers, w, true);
-    this.commit(this.spikes, s, false);
-    this.commit(this.bats, b, false);
+    this.commit(this.spikes, s, true);
+    this.commit(this.bats, b, true);
   }
 
   private syncItems(run: Run): void {

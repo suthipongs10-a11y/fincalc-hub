@@ -1,3 +1,4 @@
+import { makeEnemy } from '@/core/Enemy';
 import { describe, expect, it } from 'vitest';
 import { T, PLACEMENT } from '@/config/tuning';
 import { BIGROCK, BOX, BOX_USED, CRACKED, DIRT, EMPTY, HARD, HIDDEN, TNT } from '@/config/materials';
@@ -116,10 +117,7 @@ describe('big rocks and cracked ground', () => {
     // the feature being tested.
     for (let c = 1; c < T.COLS - 1; c++) run.grid.set(c, 19, DIRT);
     run.enemies.length = 0;
-    run.enemies.push({
-      kind: 'walker', x: 6 * T.TILE, y: 19 * T.TILE - 20, w: 20, h: 20,
-      vx: 0, vy: 0, hp: 1, alive: true, ph: 0, by: 19 * T.TILE - 20,
-    });
+    run.enemies.push(makeEnemy('worm', 6 * T.TILE, 19 * T.TILE - 20, 1));
     run.grid.set(6, 14, BIGROCK);
     run.damageTile(6, 14, 255);
     advance(run, 1.5);

@@ -28,7 +28,7 @@ export class Hud {
   private lastGun = '';
   private lastPalette = '';
   private lastCombo = 0;
-  private lastAir = -1;
+  private lastAir = Number.NaN;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -39,7 +39,7 @@ export class Hud {
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
-      '</div><div class="hud__air"><i></i></div><div class="hud__combo"></div>';
+      '</div><div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
@@ -67,7 +67,9 @@ export class Hud {
     this.lastGun = '';
     this.lastPalette = '';
     this.lastCombo = -1;
-    this.lastAir = -1;
+    // NaN, not -1: -1 is the value meaning "no air meter", so starting there
+    // would skip the first write and leave the bar however the markup left it.
+    this.lastAir = Number.NaN;
   }
 
   update(run: Run): void {

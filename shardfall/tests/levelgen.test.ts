@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { T, PLACEMENT } from '@/config/tuning';
 import { biomeAtRow } from '@/config/biomes';
+import { ENEMY_KEYS } from '@/config/enemies';
 import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, TNT } from '@/config/materials';
 import { Grid } from '@/core/Grid';
 import { difficultyAt, hasFreeGap, isPassable, LevelGen } from '@/core/LevelGen';
@@ -80,9 +81,10 @@ describe('LevelGen', () => {
     expect(difficultyAt(100000)).toBe(1);
   });
 
-  it('only ever spawns the three kinds the prototype has', () => {
-    const kinds = new Set(layers(31, 800).spawns.map((e) => e.kind));
-    expect([...kinds].sort()).toEqual(['bat', 'spiky', 'walker']);
+  it('only ever spawns enemies that exist in the roster', () => {
+    const keys = new Set(layers(31, 800).spawns.map((e) => e.key));
+    expect(keys.size).toBeGreaterThan(6);
+    for (const k of keys) expect(ENEMY_KEYS, k).toContain(k);
   });
 
   it('lays crystals in seams, not as scattered singles', () => {
