@@ -1,0 +1,794 @@
+/**
+ * Every creature in the game, drawn as pixels.
+ *
+ * The owner's call after playing M3: the blocks read well in 3D — they light,
+ * they shatter, they have weight — but the creatures were bare geometric
+ * solids and one enemy could not be told from another. So the world stays 3D
+ * and everything that lives in it is a sprite. That is the classic 2.5D trade:
+ * a lit, breakable world with hand-drawn characters standing in front of it,
+ * and it is the only way thirty enemies read as thirty enemies at 24 px on a
+ * phone.
+ *
+ * These are data, not drawings on disk. There is no art pipeline, no texture
+ * files and no new dependency (CLAUDE.md section 2) — the atlas is painted
+ * into a canvas at boot from the grids below, which is also why this file can
+ * be unit-tested with no DOM at all.
+ *
+ * Reading the grids:
+ *
+ *   .  nothing            o  the creature's own colour
+ *   #  ink outline        O  the same colour, lighter — the lit side
+ *   w  white              x  the same colour, darker — the shaded side
+ *   a  accent (per-sprite; a flame, a lantern, a crystal)
+ *
+ * Only the shape is written here. The colours come from `config/enemies.ts`
+ * and `config/bosses.ts`, so a creature's palette and its silhouette can never
+ * drift apart, and a biome's enemies keep the colours the tables already give
+ * them.
+ *
+ * Everything faces RIGHT. The renderer mirrors the quad for anything walking
+ * the other way, which is why no sprite below is drawn facing left.
+ */
+
+export interface Art {
+  /** Rows of pixels, top to bottom. Every row is the same length. */
+  rows: string[];
+  /** The colour the `a` slot paints with. */
+  accent?: number;
+  /**
+   * A second accent, for the one sprite that needs three colours: the player
+   * wears a coat, a hat and a scarf, and a hat the colour of the coat is not a
+   * hat. Everything else in the game is one creature in one colour.
+   */
+  accent2?: number;
+}
+
+/** The largest grid any sprite may use. The atlas cell is this size. */
+export const MAX_ART = { w: 24, h: 18 } as const;
+
+/** Characters a grid may contain. */
+export const ART_CHARS = '.#oOxwab';
+
+const FLAME = 0xffb03a;
+
+// ---------------------------------------------------------------------------
+// 1. Farmland — the tutorial biome. Round, soft, nothing with a trick.
+// ---------------------------------------------------------------------------
+
+const worm: Art = {
+  rows: [
+    '.....#####......',
+    '...##OOOOO##....',
+    '..#OoxooxooxoO#.',
+    '.#Ooxooxooxoooo#',
+    '.#ooxooxooxoow#o',
+    '.#ooooooooooooo#',
+    '..#xx##xx##xxx#.',
+    '...##..##..###..',
+  ],
+};
+
+const porcupine: Art = {
+  rows: [
+    '.#...#...#...#..',
+    '###.###.###.###.',
+    '#o#o#o#o#o#o#o#.',
+    '#OOOOOOOOOOOOO#.',
+    '#ooooooooooooo##',
+    '#oooooooooooow#o',
+    '.#ooooooooooooo#',
+    '..#xxxxxxxxxxx#.',
+    '...##.###.###...',
+    '...#...#...#....',
+  ],
+};
+
+const grasshopper: Art = {
+  rows: [
+    '...#...........#',
+    '...#o#........#.',
+    '...#oo#..#####..',
+    '....#oo##OOOOO##',
+    '.....#ooooooow#o',
+    '....#oooooooooo#',
+    '...#ooooooooooo#',
+    '....#xxxxxxxxx#.',
+    '.....#..#..#....',
+    '.....#..#..#....',
+  ],
+};
+
+const centipede: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#oooow#.',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#oooooo#',
+    '.#xxxx#.',
+    '.#oooo#.',
+    '..#xx#..',
+    '..#..#..',
+  ],
+};
+
+const fieldcrab: Art = {
+  rows: [
+    '..##.........##.',
+    '.#oo#.......#oo#',
+    '.#oo##.....##oo#',
+    '..##oo#####oo##.',
+    '...#OOOOOOOOO#..',
+    '..#ooowoooowoo#.',
+    '.#oooooooooooo#.',
+    '.#xxxxxxxxxxxx#.',
+    '..#.#.#..#.#.#..',
+    '..#.#.#..#.#.#..',
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 2. Limestone — wings and drips. The ceiling is dangerous here.
+// ---------------------------------------------------------------------------
+
+const cavemoth: Art = {
+  rows: [
+    '..##........##..',
+    '.#OO##....##OO#.',
+    '#OoooO#..#Ooooo#',
+    '#ooooo#..#ooooo#',
+    '.#ooo##oo##ooo#.',
+    '..##.#owwo#.##..',
+    '.....#oooo#.....',
+    '.....#xxxx#.....',
+    '......####......',
+  ],
+};
+
+const spinebat: Art = {
+  rows: [
+    '..#..........#..',
+    '.###..####..###.',
+    '#o#####OO#####o#',
+    '#ooooo#oo#ooooo#',
+    '.#ooo#owwo#ooo#.',
+    '..##.#oooo#.##..',
+    '.....#xoox#.....',
+    '......#..#......',
+  ],
+};
+
+const batswarm: Art = {
+  rows: [
+    '#o#...#o#.......',
+    '#ooooooo#..#o#..',
+    '.#owwo#...#ooo#.',
+    '..#oo#.....#w#..',
+    '...........#o#..',
+    '.......#o#...#o#',
+    '.......#ooooooo#',
+    '........#owwo#..',
+    '.........#oo#...',
+  ],
+};
+
+const gecko: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#ooooo##',
+    '#oow#oo#',
+    '#oooooo#',
+    '#o#oo#o#',
+    '#.#oo#.#',
+    '.#oooo#.',
+    '#o#oo#o#',
+    '#.#oo#.#',
+    '.#oooo#.',
+    '.#xxxx#.',
+    '..#oo#..',
+    '...##...',
+  ],
+};
+
+const dripsnail: Art = {
+  rows: [
+    '...####.........',
+    '..#xxxx#....#..#',
+    '.#xOOOOx#...#..#',
+    '#xO####Ox#..#..#',
+    '#xO#ww#Ox#.##.#.',
+    '#xO#w##Ox####o#.',
+    '#xOO##OOxoooooo#',
+    '.#xOOOOxoooooo#.',
+    '..#xxxx#ooooo#..',
+    '..#############.',
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 3. Abandoned mine — machinery, ghosts and things bolted to the floor.
+// ---------------------------------------------------------------------------
+
+const minerat: Art = {
+  rows: [
+    '.##.........##..',
+    '#Oo#.......#oo#.',
+    '#ooo#######ooo#.',
+    '.#ooooooooooo##.',
+    '.#oooooooooow#o#',
+    '.#ooooooooooo#..',
+    '..#xx#xx#xx##...',
+    '..##...#..#.....',
+  ],
+};
+
+const spiketrap: Art = {
+  rows: [
+    '..#...#...#...#.',
+    '.###.###.###.###',
+    '################',
+    '#xxxxxxxxxxxxxx#',
+    '#x##x##x##x##x#.',
+    '################',
+  ],
+};
+
+const lanternghost: Art = {
+  rows: [
+    '...######.......',
+    '.##OOOOOO##.....',
+    '#OoooooooOo#....',
+    '#oow#oow#oo#.##.',
+    '#oooooooooo#.#a#',
+    '#ooooooooooo##a#',
+    '#o#o#o#o#o#o#aa#',
+    '.#.#.#.#.#.#.#a#',
+    '.............##.',
+    '................',
+  ],
+  accent: 0xffe082,
+};
+
+const ghostminer: Art = {
+  rows: [
+    '..######',
+    '.#aaaa##',
+    '#OOOOOO#',
+    '#ooooooo',
+    '#oow#oo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '#oooooo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '.#o##o#.',
+    '..#..#..',
+    '..#..#..',
+    '...#.#..',
+  ],
+  accent: 0xffd54f,
+};
+
+const ghostcart: Art = {
+  rows: [
+    '.#............#.',
+    '.#############..',
+    '#xOOOOOOOOOOOx#.',
+    '#xoooooooooooo#.',
+    '#xoooooooooooo#.',
+    '#xoooooooooooo#.',
+    '.##############.',
+    '..#w#......#w#..',
+    '.#wxw#....#wxw#.',
+    '..#w#......#w#..',
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 4. Ice — white on white, so these get the strongest outlines in the game.
+// ---------------------------------------------------------------------------
+
+const penguin: Art = {
+  rows: [
+    '.....####.......',
+    '...##OOOO##.....',
+    '..#Ooooooow#....',
+    '..#ooooooo#a#...',
+    '.#x#oooooo##....',
+    '.#xx#ooooo#.....',
+    '.#xxx#oooo#.....',
+    '.#xxxxoooo#.....',
+    '..#xxxoooo#.....',
+    '...########.....',
+    '....#aa##aa#....',
+  ],
+  accent: 0xffb300,
+};
+
+const icescorpion: Art = {
+  rows: [
+    '..###...........',
+    '.#waw#..........',
+    '.#ooo#..........',
+    '..#oo#.......##.',
+    '...#oo#.....#oo#',
+    '...##ooooooo#oo#',
+    '..#Ooooooooo##o#',
+    '..#ooowoooooo#..',
+    '...#xxxxxxxx#...',
+    '...#.#.#.#.#....',
+  ],
+};
+
+const snowowl: Art = {
+  rows: [
+    '..##......##....',
+    '.#OO######OO#...',
+    '#OoooooooooOo#..',
+    '#oow#oooow#oo#..',
+    '#ooooo#aoooo#o#.',
+    '#oooooooooooo#..',
+    '.#ooxooxooxo#...',
+    '.#oxooxooxoo#...',
+    '..#########.....',
+    '...#a#..#a#.....',
+  ],
+  accent: 0xffb74d,
+};
+
+const polarbear: Art = {
+  rows: [
+    '.##..##.',
+    '#OO##OO#',
+    '#oooooo#',
+    '#ow#oow#',
+    '#oooooo#',
+    '#o#oo#o#',
+    '.#oooo#.',
+    '#Oooooo#',
+    '#oooooo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '.#o##o#.',
+    '#o#..#o#',
+    '##....##',
+  ],
+};
+
+const icegiant: Art = {
+  rows: [
+    '...##########...',
+    '..#OOOOOOOOOO#..',
+    '.#Ooooooooooo#..',
+    '.#owwoooowwoo#..',
+    '.#oooooooooooo#.',
+    '#xoooooooooooox#',
+    '#xoooooooooooox#',
+    '#xoo#######ooox#',
+    '.#oooooooooooo#.',
+    '.####oooooo####.',
+    '....#oo##oo#....',
+    '....####.###....',
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 5. Underwater — fins, tentacles and one thing that just sits there.
+// ---------------------------------------------------------------------------
+
+const flyingfish: Art = {
+  rows: [
+    '.##.........##..',
+    '#OO##.....##OO#.',
+    '#ooooO###Ooooo#.',
+    '.#####ooo#####..',
+    '#xoooooooooooo##',
+    '#xooooooooooow#o',
+    '.#xxoooooooooo#.',
+    '..####xxxxxx##..',
+    '......######....',
+  ],
+};
+
+const seaurchin: Art = {
+  rows: [
+    '...#..#..#..#...',
+    '....#.#..#.#....',
+    '..#..#####..#...',
+    '...##ooooo##....',
+    '.###ooxxxoo###..',
+    '.#..#oxwxo#..#..',
+    '.###ooxxxoo###..',
+    '...##ooooo##....',
+    '..#..#####..#...',
+    '....#.#..#.#....',
+    '...#..#..#..#...',
+  ],
+};
+
+const piranha: Art = {
+  rows: [
+    '.....##.........',
+    '..###OO#........',
+    '.#Ooooooo####...',
+    '#Oooooowo#ooo#..',
+    '#owwwwoooo#oo#..',
+    '#o#w#w#ooo#o#...',
+    '.#xxxxxxx#o#....',
+    '..#######.#.....',
+  ],
+};
+
+const wallsquid: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#OooooO#',
+    '#ow##wo#',
+    '#oooooo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '#o#oo#o#',
+    '#o#oo#o#',
+    '#o#oo#o#',
+    '.#.##.#.',
+    '#o#..#o#',
+    '#.#..#.#',
+    '.#....#.',
+  ],
+};
+
+const giantturtle: Art = {
+  rows: [
+    '....########....',
+    '..##xxxxxxxx##..',
+    '.#xOO##OO##OOx#.',
+    '#xOooooooooooOx#',
+    '#xoo##oo##oooox#',
+    '#xoooooooooooox#',
+    '.#xxxxxxxxxxxx#.',
+    '####oooo####oo##',
+    '#oo#xxxx#oo#ww#.',
+    '####....####w#..',
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 6. Lava — everything here glows, so these carry an accent colour.
+// ---------------------------------------------------------------------------
+
+const lavafrog: Art = {
+  rows: [
+    '..##........##..',
+    '.#ww#......#ww#.',
+    '.#o##oooooo##o#.',
+    '#OooooooooooooO#',
+    '#oooaaoooaaoooo#',
+    '#oooooooooooooo#',
+    '.#xxxxxxxxxxxx#.',
+    '..##oo####oo##..',
+    '..#oo#..#oo#....',
+    '..###....###....',
+  ],
+  accent: FLAME,
+};
+
+const hotrock: Art = {
+  rows: [
+    '....######......',
+    '..##xaaax##.....',
+    '.#xoaoooax#.....',
+    '#xooooaoooo##...',
+    '#ooaooooooaoo#..',
+    '#oooooaooooooo#.',
+    '.#ooaoooooaoo#..',
+    '.#oooooaooooo#..',
+    '..#xxxxxxxxx#...',
+    '...#########....',
+  ],
+  accent: FLAME,
+};
+
+const firespirit: Art = {
+  rows: [
+    '...#....##......',
+    '..#a#..#aa#.....',
+    '..#aa##aaa#.....',
+    '.#aaaaaaaaa#....',
+    '.#aOOOOOOOa#....',
+    '#aOow#w#ooOa#...',
+    '#aOoooooooOa#...',
+    '#aOoooooooOa#...',
+    '.#aOooooooa#....',
+    '..#aaooooa#.....',
+    '...#aaaaa#......',
+    '....#####.......',
+  ],
+  accent: FLAME,
+};
+
+const firesnake: Art = {
+  rows: [
+    '..####..',
+    '.#Oaao#.',
+    '#Oow#oo#',
+    '#ooooao#',
+    '.#oaoo#.',
+    '..#oo#..',
+    '.#oaoo#.',
+    '.#ooao#.',
+    '..#oo#..',
+    '.#oaoo#.',
+    '.#ooao#.',
+    '..#oo#..',
+    '..#aa#..',
+    '...##...',
+  ],
+  accent: FLAME,
+};
+
+const stonegolem: Art = {
+  rows: [
+    '..###....###....',
+    '.#xO#####Oxo#...',
+    '#xOooooooooox#..',
+    '#xoawooooawoox#.',
+    '#xoooooooooooox#',
+    '#xooo######ooox#',
+    '#xoooooooooooox#',
+    '.#xoooooooooox#.',
+    '..############..',
+    '..#oo##..##oo#..',
+    '..#oo#....#oo#..',
+    '..####....####..',
+  ],
+  accent: FLAME,
+};
+
+// ---------------------------------------------------------------------------
+// The player, and the three bosses.
+// ---------------------------------------------------------------------------
+
+/**
+ * The one sprite whose colours are its own rather than a table's: the player
+ * has to read as the same person in every biome, so its palette is fixed and
+ * `o` is the suit.
+ */
+const player: Art = {
+  rows: [
+    '.....####.....',
+    '...##bbbb##...',
+    '..#bbbbbbbb#..',
+    '..#bbbbbbbb#..',
+    '.#aaaaaaaaaa#.',
+    '##############',
+    '.####....####.',
+    '..#ww#oo#ww#..',
+    '..#ww#oo#ww#..',
+    '...#oooooo#...',
+    '..#aaaaaaaa#..',
+    '.#oooooooooo#.',
+    '#oox#oooo#xoo#',
+    '#ooo#oooo#ooo#',
+    '#oooo####oooo#',
+    '.#oo#....#oo#.',
+    '.#bb#....#bb#.',
+    '.####....####.',
+  ],
+  accent: 0xe8452f,
+  accent2: 0x6b4326,
+};
+
+/** The muzzle flash under the boots, drawn only while the gun is firing. */
+const flame: Art = {
+  rows: [
+    '.#aa#...',
+    '#aaaa#..',
+    '#aOOa#..',
+    '.#aa#...',
+    '..##....',
+  ],
+  accent: 0xffdc50,
+};
+
+/** Boss 1: armoured plate. Bullets ring off this. */
+const bossPlate: Art = {
+  rows: [
+    '.########.',
+    '#xOOOOOOx#',
+    '#xo####ox#',
+    '#xo#ww#ox#',
+    '#xo####ox#',
+    '#xoooooox#',
+    '#xo####ox#',
+    '#xxxxxxxx#',
+    '.########.',
+  ],
+};
+
+/** Boss 1: the soft joint between two plates. The only way in. */
+const bossJoint: Art = {
+  rows: [
+    '..####..',
+    '.#Oooo#.',
+    '#oooooo#',
+    '#oawwao#',
+    '#oooooo#',
+    '.#xxxx#.',
+    '..####..',
+  ],
+  accent: 0xff4d6d,
+};
+
+/** Boss 2: the ghost digger, drill and all. Immune to everything you fire. */
+const bossDigger: Art = {
+  rows: [
+    '....##########..........',
+    '..##OOOOOOOOOO##........',
+    '.#Ooooooooooooo#........',
+    '#Ooow#ooooow#oo#........',
+    '#ooooooooooooooo##......',
+    '#ooo#ooooo#ooooooo##....',
+    '#oooooooooooooooaaao##..',
+    '.#ooooooooooooooaaaaao##',
+    '.#xxxxxxxxxxxxxxaaaao##.',
+    '..#xxxxxxxxxxxxxaaao##..',
+    '...#############aao##...',
+    '.................a##....',
+  ],
+  accent: 0xcfd8dc,
+};
+
+/** Boss 3: the naga. Goes through walls, so it is drawn without feet. */
+const bossNaga: Art = {
+  rows: [
+    '..............#####.....',
+    '............##OOOOO##...',
+    '...........#Oooooooo#...',
+    '..#####....#Oow#oow#o#..',
+    '.##OOO##..#Oooooooooo#..',
+    '#Ooooooo##Ooooooaaooo#..',
+    '#ooooooooooooooaaaao#...',
+    '#ooooooooooooooooo##....',
+    '.#xxoooooooooooo##......',
+    '..##xxxxoooooo##........',
+    '....####xxxx###.........',
+    '........#####...........',
+  ],
+  accent: 0xfff176,
+};
+
+// ---------------------------------------------------------------------------
+// Pickups. Small, high contrast, and readable while everything else moves.
+// ---------------------------------------------------------------------------
+
+const gem: Art = {
+  rows: [
+    '..####..',
+    '.#OOww#.',
+    '#OoooOo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '..#oo#..',
+    '...##...',
+  ],
+};
+
+const heart: Art = {
+  rows: [
+    '.##..##.',
+    '#OO##OO#',
+    '#oooooo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '..#oo#..',
+    '...##...',
+  ],
+};
+
+const gunPickup: Art = {
+  rows: [
+    '..######',
+    '.#OOOOO#',
+    '#ooooo##',
+    '#oo#####',
+    '#oo#....',
+    '#xx#....',
+    '.##.....',
+  ],
+};
+
+const ammo: Art = {
+  rows: [
+    '.##..##.',
+    '#OO##OO#',
+    '#oo##oo#',
+    '#oo##oo#',
+    '#xx##xx#',
+    '.##..##.',
+  ],
+};
+
+/** Dynamite the ghost digger drops. Its own sprite so the fuse is visible. */
+const bomb: Art = {
+  rows: [
+    '.....#a.',
+    '....#a#.',
+    '..####..',
+    '.#Oooo#.',
+    '#oooooo#',
+    '#ooooOo#',
+    '.#xxxx#.',
+    '..####..',
+  ],
+  accent: 0xffd54f,
+};
+
+/**
+ * Every sprite in the game, by key.
+ *
+ * Enemy keys match `config/enemies.ts` exactly and a test fails if one is
+ * missing — thirty enemies with twenty-nine sprites would silently draw one of
+ * them as something else, which is the exact failure this whole change is
+ * meant to fix.
+ */
+export const ART: Record<string, Art> = {
+  // farmland
+  worm,
+  porcupine,
+  grasshopper,
+  centipede,
+  fieldcrab,
+  // limestone
+  cavemoth,
+  spinebat,
+  batswarm,
+  gecko,
+  dripsnail,
+  // mine
+  minerat,
+  spiketrap,
+  lanternghost,
+  ghostminer,
+  ghostcart,
+  // ice
+  penguin,
+  icescorpion,
+  snowowl,
+  polarbear,
+  icegiant,
+  // underwater
+  flyingfish,
+  seaurchin,
+  piranha,
+  wallsquid,
+  giantturtle,
+  // lava
+  lavafrog,
+  hotrock,
+  firespirit,
+  firesnake,
+  stonegolem,
+
+  player,
+  flame,
+
+  'boss.plate': bossPlate,
+  'boss.joint': bossJoint,
+  'boss.digger': bossDigger,
+  'boss.naga': bossNaga,
+
+  gem,
+  heart,
+  gun: gunPickup,
+  ammo,
+  bomb,
+};
+
+export const ART_KEYS = Object.keys(ART);

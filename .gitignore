@@ -1,0 +1,5 @@
+# A stray `npm install` run from the repository root (instead of inside one of
+# the project folders) leaves 200 MB of node_modules and a package.json that
+# belongs to no project here. FinCalc Hub, sky-climber/ and shardfall/ each
+# install into their own folder — nothing is meant to live at the root.
+node_modules/

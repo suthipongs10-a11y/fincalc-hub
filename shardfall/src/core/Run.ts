@@ -1,0 +1,1227 @@
+import { T, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
+import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
+import {
+  BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
+  breakable, materialOf,
+} from '@/config/materials';
+import {
+  STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
+} from '@/config/items';
+import { zoneAtM } from './Zone';
+import { bossForZone } from '@/config/bosses';
+import {
+  blastBoss, bossParts, hitBoss, makeBoss, updateBoss, type Boss,
+} from './Boss';
+import { makeEnemy } from './Enemy';
+import { biomeAtM, loopAtM, loopSpeed, type Biome } from '@/config/biomes';
+import { Grid } from './Grid';
+import { LevelGen } from './LevelGen';
+import { makeRunRng, type RunRng } from './Rng';
+import { moveX, moveY, overlaps } from './Physics';
+import { spawnShot, stepBullet, type Bullet, type BulletWorld } from './Bullet';
+import { bulletProof, defOf, splitInto, stompable, updateEnemy, type Enemy } from './Enemy';
+import {
+  createPlayer, depthOf, gainHeart, jump, refill, steer, tickTimers, tryShootKick, type Player,
+} from './Player';
+import { rewardAt } from './Combo';
+import { drowned, waterSpeed } from './Water';
+import { approach } from './math';
+import type { RunEvent } from './events';
+
+/**
+ * One descent, start to drowning.
+ *
+ * This is the whole game as far as the rules are concerned: everything the
+ * player can do happens inside `step`, and the only way anything else learns
+ * about it is the event list. `render/` may read this state; nothing here may
+ * read `render/` — ARCH.md section 1.
+ *
+ * `step` advances by a FIXED slice of time. The caller runs it as many times as
+ * the frame needs. That is not tidiness: the Daily Dive promises one seed is
+ * one descent on every device, and physics that follows the display's refresh
+ * rate would hand a 120 Hz phone a different run from a 60 Hz one.
+ */
+
+export interface StepInput {
+  /** The finger is down, or the key is held. */
+  hold: boolean;
+  /** -1, 0 or 1. The dead zone is decided by the input layer, not here. */
+  dirX: number;
+  /** True on the frame a press begins — jump, or light the boots. */
+  press: boolean;
+}
+
+export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo';
+
+export interface Item {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: ItemKind;
+  got: boolean;
+}
+
+/** A lit stick of dynamite, counting down where it stands. */
+export interface Fuse {
+  c: number;
+  r: number;
+  t: number;
+}
+
+/** Dynamite the ghost digger drops. Shooting one is the whole fight. */
+export interface Bomb {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fuse: number;
+  /** Seconds before a shot can set it off. Stops point-blank accidents. */
+  arming: number;
+  dead: boolean;
+}
+
+/** A piece of a big rock, on its way down onto whatever is beneath it. */
+export interface Chunk {
+  x: number;
+  y: number;
+  vy: number;
+  w: number;
+  h: number;
+  dead: boolean;
+  /** A limestone spear runs enemies through instead of stopping on the first. */
+  pierces: boolean;
+}
+
+export type RunState = 'playing' | 'over';
+/** Diving, or standing in a rest room with the water held off. */
+export type Phase = 'diving' | 'resting';
+
+export class Run {
+  /** The fixed simulation step. 120 Hz: fine enough that a fast bullet still
+   *  tests every tile it crosses, cheap enough to run 1,000 bot runs. */
+  static readonly DT = 1 / 120;
+
+  readonly grid = new Grid();
+  readonly rng: RunRng;
+  readonly gen: LevelGen;
+  readonly player: Player;
+  enemies: Enemy[] = [];
+  bullets: Bullet[] = [];
+  items: Item[] = [];
+  fuses: Fuse[] = [];
+  chunks: Chunk[] = [];
+  bombs: Bomb[] = [];
+  /** The boss currently being fought, if any. */
+  boss: Boss | null = null;
+  /** Zones whose boss has already appeared. */
+  private bossDone = new Set<number>();
+  private bossReward = 0;
+  private bossProof = false;
+  events: RunEvent[] = [];
+
+  state: RunState = 'playing';
+  phase: Phase = 'diving';
+  gunKey: GunKey;
+  /** The second module, once the run has twin guns. */
+  gunKeyB: GunKey | null = null;
+  /** Upgrades taken this run. They last exactly one descent. */
+  readonly upgrades = new Set<UpgradeId>();
+  /** The three (or four) cards on offer in the rest room. */
+  offer: UpgradeId[] = [];
+  /** Which zone's rest room the player is standing in. */
+  restZone = -1;
+  /** Zones whose rest room has already been used, so it opens only once. */
+  private restDone = new Set<number>();
+  /** Absorbs one hit. Bought in the shop. */
+  shield = 0;
+  /** Enemies killed this run, for the upgrade that pays in hearts. */
+  kills = 0;
+  /** Combos the run may carry through a landing, from the combo upgrade. */
+  comboSaves = 0;
+  private spikeCool = 0;
+  private droneT = 0;
+  /** Re-entry guard for exploding dirt. */
+  private blasting = false;
+  /** Seconds since the run began. Enemy bobbing reads it, so it is core state. */
+  time = 0;
+  camY = 0;
+  waterY = -T.H * 0.6;
+  /**
+   * Where the player and camera were at the start of this step.
+   *
+   * Kept here so the renderer can draw between two simulation states. The
+   * simulation runs at a fixed 120 Hz and a display may not be a divisor of
+   * that — 90 Hz alternates one and two steps a frame — and without something
+   * to interpolate against, that alternation is visible as a shimmer on every
+   * edge. This is state, not rendering: nothing in this file reads it.
+   */
+  prev = { x: 0, y: 0, camY: 0 };
+  /** Deepest point reached, in metres. The score. */
+  depth = 0;
+  gems = 0;
+  /** Blocks broken this run — the bot reports it, missions will use it. */
+  dug = 0;
+  private fireT = 0;
+
+  constructor(readonly seed: number, gunKey: GunKey = 'pistol') {
+    this.rng = makeRunRng(seed);
+    this.gen = new LevelGen(this.rng.gen);
+    this.gunKey = gunKey;
+    this.player = createPlayer(GUNS[gunKey].ammo);
+    this.prev = { x: this.player.x, y: this.player.y, camY: this.camY };
+    this.gen.to(this.grid, Math.ceil(T.H / T.TILE) + PROTO.genAhead, this.enemies);
+  }
+
+  get gun(): Gun {
+    return GUNS[this.gunKey];
+  }
+
+  /** Does the run have this upgrade? */
+  has(id: UpgradeId): boolean {
+    return this.upgrades.has(id);
+  }
+
+  /** Which zone the player is in. One zone is one biome. */
+  get zone(): number {
+    return zoneAtM(Math.max(0, this.depth));
+  }
+
+  /** What one shop item costs right now. */
+  priceFor(id: StockId): number {
+    const item = STOCK.find((s) => s.id === id);
+    if (!item) return Infinity;
+    return priceOf(item, this.zone, this.has('regular') ? ZONE.restDiscount : 0);
+  }
+
+  /** The biome the player is currently in. Read by the rules and the HUD. */
+  get biome(): Biome {
+    return biomeAtM(Math.max(0, this.depth));
+  }
+
+  /** How many times round the world the player has been. */
+  get loop(): number {
+    return loopAtM(Math.max(0, this.depth));
+  }
+
+  private emit(e: RunEvent): void {
+    this.events.push(e);
+  }
+
+  /** Every crystal the run earns comes through here, so the collector
+   *  multiplier cannot be forgotten at one of the six places they are paid. */
+  private addGems(n: number): void {
+    this.gems += this.has('collector') ? n * ZONE.collectorMult : n;
+  }
+
+  private get px(): number {
+    return this.player.x + this.player.w / 2;
+  }
+  private get py(): number {
+    return this.player.y + this.player.h / 2;
+  }
+
+  private static cellX(c: number): number {
+    return c * T.TILE + T.TILE / 2;
+  }
+  private static cellY(r: number): number {
+    return r * T.TILE + T.TILE / 2;
+  }
+
+  // ---------------------------------------------------------------- world ---
+
+  /**
+   * Land damage on a block.
+   *
+   * The three outcomes matter to the player, not just to the code: a block that
+   * breaks, a block that cracks and holds — which is the only way hp is
+   * legible without a health bar — and a block nothing can get through.
+   */
+  damageTile = (c: number, r: number, dmg: number): 'broke' | 'damaged' | 'blocked' => {
+    const tile = this.grid.tile(c, r);
+    if (tile === EMPTY) return 'blocked';
+
+    const x = Run.cellX(c);
+    const y = Run.cellY(r);
+
+    // A lit stick has already been dealt with; shooting it again does nothing.
+    if (tile === TNT) {
+      this.light(c, r, 0);
+      return 'damaged';
+    }
+    if (tile === HIDDEN) this.emit({ t: 'reveal', x, y });
+
+    const result = this.grid.hit(c, r, dmg);
+    if (result === 'blocked') return 'blocked';
+
+    const mat = materialOf(tile);
+    if (result === 'damaged') {
+      this.emit({
+        t: 'crack', c, r, tile, x, y,
+        left: (mat?.hp ?? 1) - this.grid.damage(c, r),
+      });
+      return 'damaged';
+    }
+
+    this.grid.set(c, r, mat?.becomes ?? EMPTY);
+    this.dug++;
+    this.emit({ t: 'break', c, r, tile, x, y, pieces: mat?.debris ?? T.JUICE.debrisMin });
+
+    // Exploding dirt: soil comes apart in a three-by-three. Guarded against
+    // itself so one shot cannot cascade across the whole level.
+    if (!this.blasting && this.has('blastdirt') && (tile === DIRT || tile === PACKED)) {
+      this.blasting = true;
+      const R = ZONE.blastDirtRadius;
+      for (let dr = -R; dr <= R; dr++) {
+        for (let dc = -R; dc <= R; dc++) {
+          const t2 = this.grid.tile(c + dc, r + dr);
+          if (t2 === DIRT || t2 === PACKED) this.damageTile(c + dc, r + dr, 255);
+        }
+      }
+      this.blasting = false;
+    }
+
+    if (tile === GEM) this.drop(x, y, 'gem');
+    if (tile === BOX) this.dropFrom(x, y, PLACEMENT.boxDrops);
+    if (tile === HIDDEN) this.dropFrom(x, y, PLACEMENT.hiddenDrops);
+    if (mat?.dropsChunk) this.spawnChunk(x, y, mat.chunkPierces === true);
+    return 'broke';
+  };
+
+  /** Compatibility with the bullet code, which only cares "did it give way". */
+  breakTile = (c: number, r: number): boolean => this.damageTile(c, r, 1) !== 'blocked';
+
+  /** Start a fuse under a stick of dynamite, unless one is already burning. */
+  private light(c: number, r: number, delay: number): void {
+    if (this.fuses.some((f) => f.c === c && f.r === r)) return;
+    const seconds = delay || (materialOf(TNT)?.fuse ?? 0.4);
+    this.fuses.push({ c, r, t: seconds });
+    this.emit({ t: 'fuse', x: Run.cellX(c), y: Run.cellY(r), seconds });
+  }
+
+  /**
+   * A blast: everything breakable in the neighbourhood, and anything alive
+   * standing in it. Sticks caught in the blast light with a short fuse rather
+   * than going off at once, so a chain reads as a chain instead of a single
+   * bang — GDD section 3.2 calls that the moment people record.
+   */
+  private explode(c: number, r: number): void {
+    this.grid.set(c, r, EMPTY);
+    this.blastAt(Run.cellX(c), Run.cellY(r));
+  }
+
+  /**
+   * One blast, wherever it happens.
+   *
+   * Dynamite in the wall and dynamite dropped by the ghost digger have to do
+   * exactly the same thing, or the boss fight becomes a special case that
+   * behaves differently from the mechanic it is built on.
+   */
+  private blastAt(x: number, y: number): void {
+    const R = PLACEMENT.blastRadius;
+    const c = Math.floor(x / T.TILE);
+    const r = Math.floor(y / T.TILE);
+
+    let cleared = 0;
+    for (let dr = -R; dr <= R; dr++) {
+      for (let dc = -R; dc <= R; dc++) {
+        const cc = c + dc;
+        const rr = r + dr;
+        const tile = this.grid.tile(cc, rr);
+        if (tile === EMPTY) continue;
+        if (tile === TNT) {
+          this.light(cc, rr, PLACEMENT.chainFuse);
+          continue;
+        }
+        if (!breakable(tile)) continue;
+        if (this.damageTile(cc, rr, 255) === 'broke') cleared++;
+      }
+    }
+
+    const reach = (R + 0.5) * T.TILE;
+    for (const e of this.enemies) {
+      if (e.alive && Math.abs(e.x + e.w / 2 - x) < reach && Math.abs(e.y + e.h / 2 - y) < reach) {
+        this.kill(e);
+      }
+    }
+    // The one way into an armoured boss.
+    if (this.boss && blastBoss(this.boss, x, y, 1)) {
+      this.emit({ t: 'bossHit', x, y });
+      if (!this.boss.alive) this.bossDown();
+    }
+    // The fuse only means something if standing next to it is a mistake.
+    if (Math.abs(this.px - x) < reach && Math.abs(this.py - y) < reach) {
+      this.hurt(this.px < x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
+    }
+
+    this.emit({ t: 'explode', x, y, cells: cleared });
+  }
+
+  private spawnChunk(x: number, y: number, pierces: boolean): void {
+    this.chunks.push({
+      x, y, vy: 0,
+      w: T.TILE * (pierces ? 0.4 : 0.7),
+      h: T.TILE * (pierces ? 1.1 : 0.7),
+      dead: false,
+      pierces,
+    });
+    this.emit({ t: 'chunk', x, y });
+  }
+
+  private drop(x: number, y: number, kind: ItemKind, pop: number = PROTO.gemPop): void {
+    // Sideways as well as up: GDD section 3.2 asks drops to bounce out of the
+    // block rather than rise from it, so a broken seam scatters.
+    this.items.push({
+      x, y,
+      vx: this.rng.play.range(-PLACEMENT.dropKickX, PLACEMENT.dropKickX),
+      vy: pop,
+      kind, got: false,
+    });
+  }
+
+  private dropFrom(x: number, y: number, table: Readonly<Record<string, number>>): void {
+    let roll = this.rng.play.float();
+    for (const [kind, p] of Object.entries(table)) {
+      roll -= p;
+      if (roll < 0) {
+        this.drop(x, y, kind as ItemKind, PROTO.boxPop);
+        return;
+      }
+    }
+    this.drop(x, y, 'gem', PROTO.boxPop);
+  }
+
+  private kill(e: Enemy): void {
+    if (!e.alive) return;
+    e.alive = false;
+    const d = defOf(e);
+    const x = e.x + e.w / 2;
+    const y = e.y + e.h / 2;
+    this.addGems(PROTO.killGems + (d.bounty ?? 0));
+    this.kills++;
+    if (this.has('bloodmoney') && this.kills % ZONE.bloodEvery === 0) gainHeart(this.player);
+    this.emit({ t: 'kill', x, y, kind: e.key });
+    // A golem comes apart into rock that keeps falling, so killing one in the
+    // wrong place is its own problem.
+    if (d.crumbles) this.spawnChunk(x, y, false);
+    for (const child of splitInto(e)) this.enemies.push(child);
+  }
+
+  private damage = (e: Enemy, dmg: number, x: number, y: number): void => {
+    // Some things simply cannot be shot. The player has to find another way in,
+    // which is the whole point of putting one in the water.
+    if (bulletProof(e)) {
+      this.emit({ t: 'clang', x, y });
+      return;
+    }
+    e.hp -= dmg;
+    this.emit({ t: 'hit', x, y });
+    if (e.hp <= 0) {
+      this.kill(e);
+      return;
+    }
+    // Shot and survived: GDD section 5 asks for enemies that turn dangerous
+    // when you fail to finish them, so that shooting is a decision.
+    if (defOf(e).enrage && !e.angry) {
+      e.angry = true;
+      this.emit({ t: 'enrage', x, y, kind: e.key });
+    }
+  };
+
+  private spark = (x: number, y: number): void => {
+    this.emit({ t: 'spark', x, y });
+  };
+
+  /**
+   * A shot arriving somewhere that is not a block or an enemy.
+   *
+   * Dynamite in mid-air goes off, which is the ghost digger fight in one line.
+   * A boss takes the hit, rings off its plating, or is missed entirely — and
+   * the player has to be able to hear the difference or they cannot learn
+   * where the joints are.
+   */
+  private shootSpecial = (b: Bullet, x: number, y: number): boolean => {
+    for (const bomb of this.bombs) {
+      if (bomb.dead || bomb.arming > 0) continue;
+      if (Math.abs(bomb.x - x) < 12 && Math.abs(bomb.y - y) < 12) {
+        bomb.dead = true;
+        this.blastAt(bomb.x, bomb.y);
+        return true;
+      }
+    }
+
+    if (!this.boss) return false;
+    /*
+     * The digger is armoured except while it is down here digging.
+     *
+     * Making the blast the ONLY way in read well on paper and was unwinnable
+     * in practice: it needed the boss, a bomb and the player to line up inside
+     * seventy pixels, on a timer, while the boss was actively diving at the
+     * player. Exposing it during the dive is the readable version of the same
+     * idea — and its dynamite still hurts it, so the trick GDD describes stays
+     * the fast way rather than the only way.
+     */
+    const armoured = this.bossProof && this.boss.diving <= 0;
+    const result = hitBoss(this.boss, x, y, b.dmg, armoured);
+    if (result === null) return false;
+    if (result === 'clang') this.emit({ t: 'clang', x, y });
+    else {
+      this.emit({ t: 'bossHit', x, y });
+      if (!this.boss.alive) this.bossDown();
+    }
+    return true;
+  };
+
+  /** What the enemies are allowed to know about the world. */
+  private get enemyWorld() {
+    return {
+      grid: this.grid,
+      px: this.px,
+      py: this.py,
+      time: this.time,
+      loopSpeed: loopSpeed(this.loop),
+    };
+  }
+
+  private get bulletWorld(): BulletWorld {
+    return {
+      grid: this.grid,
+      enemies: this.enemies,
+      breakTile: this.breakTile,
+      damage: this.damage,
+      spark: this.spark,
+      special: this.shootSpecial,
+    };
+  }
+
+  private hurt(knock: number, reason: 'enemy' | 'spike'): void {
+    const p = this.player;
+    if (p.inv > 0) return;
+    // A shield is the one thing money buys that changes an outcome, so it has
+    // to be spent visibly rather than quietly reducing damage.
+    if (this.shield > 0) {
+      this.shield--;
+      p.inv = T.INV_TIME;
+      p.vy = PROTO.hurtLift;
+      p.vx = knock;
+      this.emit({ t: 'shielded', x: this.px, y: this.py });
+      return;
+    }
+    p.hearts--;
+    p.inv = T.INV_TIME;
+    p.vy = PROTO.hurtLift;
+    p.vx = knock;
+    p.combo = 0;
+    this.emit({ t: 'hurt', x: this.px, y: this.py, reason });
+    if (p.hearts <= 0) this.gameOver('hearts');
+  }
+
+  // -------------------------------------------------------------- boss ---
+
+  /**
+   * Bring the boss in for the last stretch of its zone.
+   *
+   * It arrives while the player is still falling, which is the shape GDD
+   * section 5 asks for — the descent never stops for it.
+   */
+  private stepBoss(dt: number): void {
+    const zone = this.zone;
+    if (!this.boss && !this.bossDone.has(zone)) {
+      const def = bossForZone(zone);
+      const untilRest = (zone + 1) * T.ZONE_M - this.depth;
+      if (def && untilRest <= BOSS.bandM) {
+        this.bossDone.add(zone);
+        this.boss = makeBoss(def, T.W / 2 - 27, this.player.y + BOSS.offsetY);
+        this.bossReward = def.reward;
+        this.bossProof = def.bulletProof === true;
+        this.emit({ t: 'bossIn', key: def.key, name: def.name });
+      }
+    }
+
+    const boss = this.boss;
+    if (!boss) return;
+
+    for (const action of updateBoss(boss, {
+      px: this.px,
+      py: this.py,
+      groundY: this.groundBelow(),
+      loopSpeed: loopSpeed(this.loop),
+    }, dt)) {
+      if (action.t === 'bomb') {
+        this.bombs.push({
+          x: action.x, y: action.y, vx: action.vx, vy: 0,
+          fuse: BOSS.bombFuse, arming: BOSS.bombArm, dead: false,
+        });
+        this.emit({ t: 'fuse', x: action.x, y: action.y, seconds: BOSS.bombFuse });
+      } else {
+        // It calls the biome's own enemies down, not a special boss minion.
+        const key = this.rng.play.pick(this.biome.enemies);
+        this.enemies.push(makeEnemy(key, action.x, action.y, this.rng.play.sign()));
+      }
+    }
+
+    /*
+     * A boss carves its way through the level.
+     *
+     * Not decoration — it is what makes the fight possible at all. A boss that
+     * holds station 150 px below the player has whole floors between them, and
+     * a pistol shot dies in the first block it touches: the first version of
+     * this fight was unwinnable for exactly that reason, and it took a
+     * diagnostic to see it rather than a play-through. Bedrock and the rest
+     * floor still stop it, so the arena keeps its shape.
+     */
+    for (const part of bossParts(boss)) {
+      const c0 = Math.floor(part.x / T.TILE);
+      const c1 = Math.floor((part.x + part.w) / T.TILE);
+      const r0 = Math.floor(part.y / T.TILE);
+      const r1 = Math.floor((part.y + part.h) / T.TILE);
+      for (let rr = r0; rr <= r1; rr++) {
+        for (let cc = c0; cc <= c1; cc++) {
+          if (breakable(this.grid.tile(cc, rr))) this.damageTile(cc, rr, 255);
+        }
+      }
+    }
+
+    // Touching it hurts, whichever part.
+    if (this.player.inv <= 0) {
+      for (const part of bossParts(boss)) {
+        if (overlaps(this.player, part as typeof this.player)) {
+          this.hurt(this.px < part.x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
+          break;
+        }
+      }
+    }
+
+    // Standing on the rest floor with the boss still up is the fight: the
+    // player has a floor to refill from and the water still coming.
+  }
+
+  /**
+   * Top of the nearest floor under the player.
+   *
+   * `restOnly` asks specifically for a rest-room floor, which is the one thing
+   * a boss must never sink below — it is unbreakable and it is where the fight
+   * ends up. Scattered bedrock does NOT count: it is a cell or two wide and a
+   * boss goes round it, and treating it as a wall pinned bosses on top of the
+   * player through the whole descent, killing ninety-seven runs in a hundred.
+   */
+  private groundBelow(): number {
+    const c = Math.floor(this.px / T.TILE);
+    const from = Math.floor((this.player.y + this.player.h) / T.TILE);
+    for (let r = from; r < from + 30; r++) {
+      if (this.grid.solid(c, r)) return r * T.TILE;
+    }
+    return this.player.y + T.H / 2;
+  }
+
+  /** Fifty crystals across the screen — GDD calls this the clip people record. */
+  private bossDown(): void {
+    const boss = this.boss;
+    if (!boss) return;
+    const reward = this.bossReward;
+    const x = boss.x + boss.w / 2;
+    const y = boss.y + boss.h / 2;
+    for (let i = 0; i < reward; i++) {
+      this.items.push({
+        x: x + this.rng.play.range(-60, 60),
+        y: y + this.rng.play.range(-40, 40),
+        vx: this.rng.play.range(-220, 220),
+        vy: this.rng.play.range(-320, -60),
+        kind: 'gem',
+        got: false,
+      });
+    }
+    this.emit({ t: 'bossDown', key: boss.key, x, y, reward });
+    this.boss = null;
+    // If they were already standing on the room it was guarding, it opens now.
+    const p = this.player;
+    if (p.ground) {
+      const rr = Math.floor((p.y + p.h) / T.TILE);
+      const cc = Math.floor(this.px / T.TILE);
+      if (materialOf(this.grid.tile(cc, rr))?.name === 'rest') this.enterRest();
+    }
+  }
+
+  /** Dropped dynamite: falls, lands, and goes off — or goes off when shot. */
+  private stepBombs(dt: number): void {
+    if (this.bombs.length === 0) return;
+    for (const b of this.bombs) {
+      if (b.arming > 0) b.arming -= dt;
+      b.vy = Math.min(b.vy + T.G * dt, PLACEMENT.chunkFallMax);
+      b.x += b.vx * dt;
+      b.x = Math.max(T.TILE + 4, Math.min(T.W - T.TILE - 4, b.x));
+      b.y += b.vy * dt;
+      b.vx *= 0.985;
+      const r = Math.floor((b.y + 8) / T.TILE);
+      const c = Math.floor(b.x / T.TILE);
+      if (this.grid.solid(c, r)) {
+        b.y = r * T.TILE - 8;
+        b.vy = 0;
+        b.vx *= 0.6;
+      }
+      b.fuse -= dt;
+      if (b.fuse <= 0) {
+        b.dead = true;
+        this.blastAt(b.x, b.y);
+      }
+    }
+    this.bombs = this.bombs.filter((b) => !b.dead);
+  }
+
+  // -------------------------------------------------------------- rest ---
+
+  /**
+   * Landing on the floor between two biomes.
+   *
+   * The water stops, nothing can reach the player, and the only pause in the
+   * game begins. GDD section 2 asks for exactly this — a game that never lets
+   * up has no shape, and the moment of standing still is what makes the next
+   * 120 m feel like a decision rather than a continuation.
+   */
+  private enterRest(): void {
+    const zone = this.zone;
+    if (this.phase === 'resting' || this.restDone.has(zone)) return;
+    /*
+     * The water is pushed back to a fixed head start.
+     *
+     * Freezing it, which is all this used to do, is not a rest: a player who
+     * arrives with the water at their heels leaves with the water still at
+     * their heels, and the room they were given to breathe in turns out to
+     * have been a countdown they were not allowed to spend. Every zone now
+     * starts from the same distance, so "I got to the room" always means the
+     * same thing.
+     */
+    this.waterY = Math.min(this.waterY, this.player.y - T.H * ZONE.restHeadStart);
+    // Reaching the room ends the fight. The boss breaks off and the reward
+    // goes with it: beating one is worth 60-120 crystals, so outrunning it is
+    // a real choice with a real cost rather than a way to skip content.
+    if (this.boss?.alive) {
+      this.emit({ t: 'bossFled', key: this.boss.key });
+      this.boss = null;
+    }
+    this.phase = 'resting';
+    this.restZone = zone;
+    this.restDone.add(zone);
+    this.offer = this.drawOffer();
+    // The combo upgrade refreshes its one free landing each zone.
+    if (this.has('comborun')) this.comboSaves = 1;
+    this.emit({ t: 'rest', zone, offer: this.offer.slice() });
+  }
+
+  /** Cards the player has not already taken, drawn without repeats. */
+  private drawOffer(): UpgradeId[] {
+    const pool = UPGRADES.map((u) => u.id).filter((id) => !this.upgrades.has(id));
+    const want = UPGRADE_CHOICES + (this.has('regular') ? 1 : 0);
+    const out: UpgradeId[] = [];
+    while (out.length < want && pool.length > 0) {
+      out.push(pool.splice(this.rng.play.int(0, pool.length), 1)[0]);
+    }
+    return out;
+  }
+
+  /** Take one of the cards on offer. */
+  chooseUpgrade(id: UpgradeId): boolean {
+    if (this.phase !== 'resting' || !this.offer.includes(id)) return false;
+    this.upgrades.add(id);
+    this.offer = [];
+    this.applyUpgrade(id);
+    this.emit({ t: 'upgrade', id });
+    return true;
+  }
+
+  /** The upgrades that change something the moment they are taken. */
+  private applyUpgrade(id: UpgradeId): void {
+    const p = this.player;
+    if (id === 'collector') {
+      // Doubling crystals costs a heart of headroom — GDD's own trade-off.
+      p.heartsMax = Math.max(1, p.heartsMax - 1);
+      p.hearts = Math.min(p.hearts, p.heartsMax);
+    }
+    if (id === 'twinguns') {
+      const others = GUN_KEYS.filter((k) => k !== this.gunKey);
+      this.gunKeyB = this.rng.play.pick(others);
+    }
+    if (id === 'comborun') this.comboSaves = 1;
+  }
+
+  /** Spend crystals in the rest room. */
+  buy(id: StockId): boolean {
+    if (this.phase !== 'resting') return false;
+    const price = this.priceFor(id);
+    if (this.gems < price) return false;
+    this.gems -= price;
+    const p = this.player;
+    if (id === 'heart') gainHeart(p);
+    if (id === 'battery') {
+      p.ammoBonus += 2;
+      p.ammoMax += 2;
+      p.ammo = p.ammoMax;
+    }
+    if (id === 'module') {
+      const others = GUN_KEYS.filter((k) => k !== this.gunKey);
+      this.gunKey = this.rng.play.pick(others);
+      p.ammoMax = GUNS[this.gunKey].ammo + p.ammoBonus;
+      refill(p);
+    }
+    if (id === 'shield') this.shield += 1;
+    this.emit({ t: 'bought', id, price });
+    return true;
+  }
+
+  /** Open the floor and carry on down. */
+  leaveRest(): void {
+    if (this.phase !== 'resting') return;
+    const p = this.player;
+    const r = Math.floor((p.y + p.h) / T.TILE);
+    const c = Math.floor((p.x + p.w / 2) / T.TILE);
+    for (const cc of [c - 1, c, c + 1]) {
+      if (cc > 0 && cc < T.COLS - 1 && this.grid.tile(cc, r) === REST) {
+        this.grid.set(cc, r, EMPTY);
+      }
+    }
+    this.phase = 'diving';
+    this.offer = [];
+    this.emit({ t: 'dive', zone: this.restZone });
+  }
+
+  private gameOver(reason: 'water' | 'hearts'): void {
+    if (this.state === 'over') return;
+    this.state = 'over';
+    this.emit({ t: 'gameover', reason });
+  }
+
+  // ----------------------------------------------------------------- step ---
+
+  step(input: StepInput): void {
+    if (this.state !== 'playing') return;
+    const dt = Run.DT;
+    const p = this.player;
+    this.prev.x = p.x;
+    this.prev.y = p.y;
+    this.prev.camY = this.camY;
+    this.time += dt;
+
+    if (input.press) {
+      if (p.ground) {
+        jump(p);
+        // A jump that blasts the floor is a different move: it makes leaving
+        // the ground an attack rather than a retreat.
+        if (this.has('jumpblast')) {
+          p.vy += ZONE.jumpBlastLift;
+          const r = Math.floor((p.y + p.h + 2) / T.TILE);
+          const c = Math.floor(this.px / T.TILE);
+          const R = ZONE.jumpBlastRadius;
+          for (let dc = -R; dc <= R; dc++) this.damageTile(c + dc, r, 255);
+        }
+        this.emit({ t: 'jump', x: this.px, y: this.py });
+      } else {
+        tryShootKick(p);
+      }
+    }
+
+    // Ice: the ground stops holding, so a change of direction costs distance.
+    const grip = this.biome.special === 'slippery' ? RULES.slipperyGrip : 18;
+    steer(p, input.dirX, dt, grip);
+
+    // --- gunboots ---
+    p.shooting = input.hold && !p.ground && p.ammo > 0;
+    if (p.shooting) {
+      p.vy += T.G * dt;
+      if (p.vy > T.HOVER_VY) p.vy = T.HOVER_VY;
+      this.fireT -= dt;
+      if (this.fireT <= 0) {
+        this.fireT = 1 / this.gun.rate;
+        p.ammo--;
+        const bonus = this.has('crystalshot')
+          ? Math.min(ZONE.crystalShotMax, Math.floor(this.gems / ZONE.crystalShotPer))
+          : 0;
+        for (const b of spawnShot(this.gun, this.px, p.y + p.h, this.rng.play)) {
+          b.dmg += bonus;
+          this.bullets.push(b);
+        }
+        // Ejected casings answer the "I want to shoot sideways" itch without
+        // adding a second button, which pillar 2 forbids.
+        if (this.has('casings')) this.ejectCasings();
+        this.emit({ t: 'shoot', x: this.px, y: p.y + p.h, gun: this.gunKey });
+      }
+    } else {
+      p.vy += T.G * dt;
+    }
+    p.vy = Math.min(p.vy, T.FALL_MAX);
+
+    // --- move ---
+    moveX(p, this.grid, dt);
+    const wasGround = p.ground;
+    p.ground = moveY(p, this.grid, dt);
+    if (p.ground && !wasGround) {
+      if (p.combo > 1) {
+        const paid = p.combo * PROTO.comboGems;
+        this.addGems(paid);
+        this.emit({ t: 'score', x: this.px, y: p.y, n: paid });
+      }
+      this.emit({ t: 'land', x: this.px, y: p.y + p.h, combo: p.combo });
+      // One landing a zone that does not break the chain, if the run took it.
+      if (p.combo > 1 && this.comboSaves > 0) this.comboSaves--;
+      else p.combo = 0;
+      p.squash = 0.7;
+      refill(p);
+      // Twin modules swap on every landing, so the run alternates two guns
+      // without a button — the same constraint the whole scheme is built on.
+      if (this.gunKeyB) {
+        const next = this.gunKeyB;
+        this.gunKeyB = this.gunKey;
+        this.gunKey = next;
+        p.ammoMax = GUNS[this.gunKey].ammo + p.ammoBonus;
+        refill(p);
+      }
+      this.standOnCracked();
+    }
+
+    /*
+     * Standing on the floor of a rest room opens it — every frame, not only on
+     * the frame the player lands.
+     *
+     * The floor of a rest room cannot be broken, so a player standing on one
+     * that has not opened has no way down, nothing to shoot and nothing to do
+     * but drown. That is one missed landing edge away from happening on the
+     * only screen in the game that is supposed to be safe, so it is checked
+     * from the state rather than from the transition.
+     */
+    if (p.ground && this.phase === 'diving') {
+      const onRest = materialOf(
+        this.grid.tile(Math.floor(this.px / T.TILE), Math.floor((p.y + p.h) / T.TILE))
+      )?.name === 'rest';
+      if (onRest) this.enterRest();
+    }
+    tickTimers(p, dt);
+    this.stepBiomeRule(dt);
+    this.stepUpgrades(dt);
+
+    this.stepFuses(dt);
+    this.stepChunks(dt);
+    this.stepBombs(dt);
+    this.stepBoss(dt);
+
+    // --- bullets ---
+    for (const b of this.bullets) {
+      stepBullet(b, this.bulletWorld, dt);
+      if (b.y > this.camY + T.H + PROTO.bulletCull) b.dead = true;
+    }
+    if (this.bullets.some((b) => b.dead)) this.bullets = this.bullets.filter((b) => !b.dead);
+
+    // --- enemies ---
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      updateEnemy(e, this.enemyWorld, dt);
+      if (e.role !== 'flier' && e.y > this.waterY + 2000) e.alive = false;
+      if (p.inv > 0 || !overlaps(p, e)) continue;
+
+      const fromTop = p.vy > 0 && p.y + p.h - e.y < PROTO.stompReach;
+      if (fromTop && stompable(e)) {
+        e.alive = false;
+        p.vy = -T.STOMP_BOUNCE;
+        p.combo++;
+        if (p.combo > p.comboBest) p.comboBest = p.combo;
+        p.squash = 1.4;
+        refill(p);
+        this.addGems(PROTO.stompGems);
+        this.emit({ t: 'stomp', x: e.x + e.w / 2, y: e.y + e.h / 2, combo: p.combo });
+        if (this.has('stompblast')) this.stompBlast(e.x + e.w / 2, e.y + e.h / 2);
+        this.payReward(p.combo, e.x + e.w / 2, e.y);
+      } else if (fromTop) {
+        this.hurt(p.vx < 0 ? PROTO.spikeKnock : -PROTO.spikeKnock, 'spike');
+      } else if (this.has('spikearmor') && this.spikeCool <= 0 && e.w <= 24) {
+        // Spiked armour: brushing a small one kills it instead of you, then
+        // needs time to recover — so it changes how you move rather than
+        // switching side collisions off.
+        this.spikeCool = ZONE.spikeArmorCooldown;
+        this.kill(e);
+      } else {
+        this.hurt((p.x < e.x ? -1 : 1) * PROTO.hurtKnock, 'enemy');
+      }
+    }
+    if (this.enemies.some((e) => !e.alive)) this.enemies = this.enemies.filter((e) => e.alive);
+
+    this.stepItems(dt);
+
+    // --- camera, depth, water ---
+    this.camY = approach(this.camY, p.y - T.H * PROTO.camAnchor, PROTO.camEase, dt);
+    this.depth = Math.max(this.depth, depthOf(p));
+
+    // The rest room is the one place the water stops. That is what makes it a
+    // rest rather than a shop counter you are being chased past.
+    if (this.phase === 'diving') {
+      const slow = this.has('slowwater') ? 1 - ZONE.slowWater : 1;
+      this.waterY += waterSpeed(this.depth, p.y, this.waterY) * slow * dt;
+      if (drowned(this.waterY, p.y)) this.gameOver('water');
+    }
+
+    // --- stream the world ---
+    this.gen.to(
+      this.grid,
+      Math.ceil((this.camY + T.H) / T.TILE) + PROTO.genAhead,
+      this.enemies
+    );
+    this.grid.prune(Math.floor((this.waterY - PROTO.pruneAbove) / T.TILE));
+  }
+
+  /**
+   * A stomp that goes off.
+   *
+   * It reaches blocks and enemies alike, which is what turns a combo chain
+   * into a way of clearing a path rather than only a way of scoring.
+   */
+  private stompBlast(x: number, y: number): void {
+    const reach = ZONE.stompBlast;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (Math.abs(e.x + e.w / 2 - x) < reach && Math.abs(e.y + e.h / 2 - y) < reach) {
+        this.damage(e, 2, e.x + e.w / 2, e.y + e.h / 2);
+      }
+    }
+    const c = Math.floor(x / T.TILE);
+    const r = Math.floor(y / T.TILE);
+    for (let dr = 0; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) this.damageTile(c + dc, r + dr, 2);
+    }
+    this.emit({ t: 'explode', x, y, cells: 0 });
+  }
+
+  /** Two shells out of the sides of the boots, doing very little. */
+  private ejectCasings(): void {
+    const p = this.player;
+    for (const dir of [-1, 1]) {
+      this.bullets.push({
+        x: this.px, y: p.y + p.h - 6,
+        vx: dir * ZONE.casingSpeed, vy: 40,
+        dmg: ZONE.casingDamage, pierce: 0, life: 0.18,
+        col: '#ffe08a', dead: false,
+      });
+    }
+  }
+
+  /** Upgrades that tick rather than trigger. */
+  private stepUpgrades(dt: number): void {
+    if (this.spikeCool > 0) this.spikeCool -= dt;
+    if (!this.has('drone')) return;
+    this.droneT -= dt;
+    if (this.droneT > 0) return;
+    this.droneT = 1 / ZONE.droneRate;
+    // The drone shoots sideways at whichever side the nearest enemy is on —
+    // the player still never aims, which is what pillar 2 protects.
+    const p = this.player;
+    let dir = p.face;
+    let best = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.abs(e.y + e.h / 2 - this.py);
+      if (d < best && d < T.TILE * 3) {
+        best = d;
+        dir = e.x + e.w / 2 < this.px ? -1 : 1;
+      }
+    }
+    this.bullets.push({
+      x: this.px + dir * 14, y: this.py,
+      vx: dir * ZONE.droneSpeed, vy: 0,
+      dmg: 1, pierce: 0, life: 0.5,
+      col: '#a5f3ff', dead: false,
+    });
+  }
+
+  /**
+   * What the ground does when you land on it.
+   *
+   * Two blocks break underfoot and they mean opposite things: cracked ground
+   * is a floor that betrays you, and a bubble is a prize you can only claim by
+   * landing on it — shooting one wastes it, which is the "shoot or stomp"
+   * decision GDD section 3.1 asks for.
+   */
+  private standOnCracked(): void {
+    const p = this.player;
+    const r = Math.floor((p.y + p.h) / T.TILE);
+    const c0 = Math.floor(p.x / T.TILE);
+    const c1 = Math.floor((p.x + p.w - 1) / T.TILE);
+    for (let c = c0; c <= c1; c++) {
+      const tile = this.grid.tile(c, r);
+      const mat = materialOf(tile);
+      if (!mat?.stepBreak) continue;
+      if (mat.grants === 'air') {
+        p.air = p.airMax;
+        refill(p);
+        this.emit({ t: 'pickup', x: Run.cellX(c), y: Run.cellY(r), kind: 'air' });
+      }
+      this.damageTile(c, r, 255);
+    }
+  }
+
+  /**
+   * The biome's own rule, ticked once a step.
+   *
+   * Underwater the air runs out unless the player keeps finding bubbles; on
+   * lava, standing still on hot rock costs a heart. Both exist to make the
+   * player move differently in that biome rather than just look at a different
+   * colour — which is the whole test GDD section 2 sets for a biome.
+   */
+  private stepBiomeRule(dt: number): void {
+    const p = this.player;
+    const special = this.biome.special;
+
+    if (special === 'drowning') {
+      p.air -= dt;
+      if (p.air <= 0) {
+        p.air = RULES.air.damageEvery;
+        this.hurt(0, 'enemy');
+      }
+    } else if (p.air < p.airMax) {
+      // Above water it comes back, so the meter never follows you out.
+      p.air = Math.min(p.airMax, p.air + dt * 6);
+    }
+
+    if (special === 'scorching' && p.ground) {
+      const r = Math.floor((p.y + p.h) / T.TILE);
+      const c = Math.floor((p.x + p.w / 2) / T.TILE);
+      if (this.grid.tile(c, r) === HOT) {
+        p.burn += dt;
+        if (p.burn >= RULES.burnGrace) {
+          p.burn = 0;
+          this.hurt(0, 'enemy');
+        }
+        return;
+      }
+    }
+    if (p.burn > 0) p.burn = Math.max(0, p.burn - dt * 2);
+  }
+
+  private stepFuses(dt: number): void {
+    if (this.fuses.length === 0) return;
+    const going: Fuse[] = [];
+    for (const f of this.fuses) {
+      f.t -= dt;
+      if (f.t > 0) going.push(f);
+      else this.explode(f.c, f.r);
+    }
+    this.fuses = going.filter((f) => this.grid.tile(f.c, f.r) === TNT);
+  }
+
+  /**
+   * Rock falling out of a broken boulder.
+   *
+   * It only threatens what is below it, never the player: GDD section 3.1
+   * describes it as a way to crush enemies, and a hazard the player cannot see
+   * coming from directly overhead would punish the one move the whole game is
+   * built on.
+   */
+  private stepChunks(dt: number): void {
+    if (this.chunks.length === 0) return;
+    for (const k of this.chunks) {
+      const cap = k.pierces ? RULES.spearFallMax : PLACEMENT.chunkFallMax;
+      k.vy = Math.min(k.vy + T.G * dt, cap);
+      k.y += k.vy * dt;
+
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if (Math.abs(e.x + e.w / 2 - k.x) < (e.w + k.w) / 2 && Math.abs(e.y + e.h / 2 - k.y) < (e.h + k.h) / 2) {
+          this.damage(e, k.pierces ? RULES.spearDamage : PLACEMENT.chunkDamage, k.x, k.y);
+          this.emit({ t: 'crush', x: k.x, y: k.y });
+          // A falling spear runs the whole column through — GDD section 2
+          // calls a stalactite dropped onto a queue of enemies a free combo.
+          if (!k.pierces) {
+            k.dead = true;
+            break;
+          }
+        }
+      }
+      if (k.dead) continue;
+
+      // Rock falling on the player is a real hazard — that is why an upgrade
+      // exists to remove it. It only ever comes from something the player
+      // broke, so it is always something they can see coming.
+      if (!this.has('rockproof') && Math.abs(this.px - k.x) < (this.player.w + k.w) / 2 &&
+          Math.abs(this.py - k.y) < (this.player.h + k.h) / 2) {
+        this.hurt(this.px < k.x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
+        this.emit({ t: 'crush', x: k.x, y: k.y });
+        k.dead = true;
+        continue;
+      }
+
+      const r = Math.floor((k.y + k.h / 2) / T.TILE);
+      const c = Math.floor(k.x / T.TILE);
+      if (this.grid.solid(c, r)) {
+        this.emit({ t: 'crush', x: k.x, y: k.y });
+        k.dead = true;
+      } else if (k.y > this.camY + T.H + PROTO.bulletCull) {
+        k.dead = true;
+      }
+    }
+    this.chunks = this.chunks.filter((k) => !k.dead);
+  }
+
+  private stepItems(dt: number): void {
+    for (const it of this.items) {
+      it.vy += PROTO.itemG * dt;
+      it.x += it.vx * dt;
+      it.y += it.vy * dt;
+      it.vx *= 0.96;
+      const r = Math.floor((it.y + 6) / T.TILE);
+      const c = Math.floor(it.x / T.TILE);
+      if (this.grid.solid(c, r)) {
+        it.y = r * T.TILE - 6;
+        it.vy = 0;
+        it.vx *= 0.7;
+      }
+      if (Math.hypot(this.px - it.x, this.py - it.y) < PROTO.pickupRadius) {
+        it.got = true;
+        this.collect(it);
+      }
+    }
+    this.items = this.items.filter((it) => !it.got && it.y < this.camY + T.H + 200);
+  }
+
+  private payReward(combo: number, x: number, y: number): void {
+    const kind = rewardAt(combo);
+    if (!kind) return;
+    const p = this.player;
+    if (kind === 'gems') {
+      this.addGems(PROTO.comboBonusGems);
+      this.emit({ t: 'score', x, y, n: PROTO.comboBonusGems });
+    }
+    if (kind === 'ammo') {
+      p.ammoBonus++;
+      p.ammoMax++;
+      p.ammo = p.ammoMax;
+    }
+    if (kind === 'heart') gainHeart(p);
+    this.emit({ t: 'reward', x, y, kind, combo });
+  }
+
+  private collect(it: Item): void {
+    const p = this.player;
+    if (it.kind === 'gem') {
+      this.addGems(1);
+      if (this.has('crystalammo')) {
+        p.ammo = Math.min(p.ammoMax, p.ammo + ZONE.crystalAmmoRounds);
+      }
+    }
+    if (it.kind === 'heart') gainHeart(p);
+    if (it.kind === 'ammo') refill(p);
+    if (it.kind === 'gun') {
+      const others = GUN_KEYS.filter((k) => k !== this.gunKey);
+      this.gunKey = this.rng.play.pick(others);
+      // The new gun brings its own magazine, but rounds earned at combo 15 are
+      // the run's, not the gun's — losing them to a lucky ? box would punish
+      // the player for picking up a reward.
+      p.ammoMax = GUNS[this.gunKey].ammo + p.ammoBonus;
+      refill(p);
+    }
+    this.emit({ t: 'pickup', x: it.x, y: it.y, kind: it.kind });
+  }
+
+  /** Drain the events collected since the last call. */
+  drain(): RunEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+}
+
+export { BIGROCK, CRACKED, EMPTY, GEM, TNT };

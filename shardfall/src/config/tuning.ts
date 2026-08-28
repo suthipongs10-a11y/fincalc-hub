@@ -1,0 +1,445 @@
+/**
+ * Every physics and balance number in the game, in one place.
+ *
+ * CLAUDE.md section 7: nothing here may be hardcoded anywhere else, and any
+ * change needs a reason written into STATUS.md. The feel is the product.
+ *
+ * The values come from `docs/prototype/dig-down-v3.html`, which CLAUDE.md
+ * names as the standard for how the game must feel. They were checked against
+ * that file rather than copied on trust: all twelve constants the prototype
+ * defines — gravity, fall cap, hover speed, shoot kick, move speed, jump,
+ * stomp bounce, water base/curve/rubber-band, pixels per metre, invulnerability
+ * — match this table exactly.
+ */
+export const T = {
+  // --- screen and grid ---
+  /** Logical width. All layout is authored against this, never device pixels. */
+  W: 360,
+  H: 640,
+  /** Tile size in logical px. The grid is the game; 3D is only how it is drawn. */
+  TILE: 24,
+  /** Columns including the two solid wall columns at each edge. */
+  COLS: 15,
+  /** Logical px per in-game metre, for the depth readout. */
+  PX_PER_M: 10,
+
+  // --- movement ---
+  G: 1700,
+  /** Terminal velocity falling. Reached only with the gun off. */
+  FALL_MAX: 760,
+  /** Descent speed while the gunboots fire. This is what "hover" means here. */
+  HOVER_VY: 70,
+  /**
+   * Upward nudge when firing starts. Once per airtime — reset on landing or on
+   * a stomp — so holding and tapping cannot be turned into free flight.
+   */
+  SHOOT_KICK: -170,
+  JUMP_VY: -430,
+  MOVE_SPD: 190,
+  /** Screen fractions between which a touch means "hold still". */
+  MOVE_DEAD_ZONE: [0.36, 0.64],
+
+  // --- combat ---
+  STOMP_BOUNCE: 420,
+  /** Seconds of invulnerability after a hit. */
+  INV_TIME: 1.5,
+
+  // --- hearts ---
+  HEARTS_START: 3,
+  HEARTS_MAX: 6,
+  /** Hearts collected past the cap that convert into one extra max heart. */
+  BONUS_HEART_STACK: 4,
+
+  /** Combo counts that pay out, in order: crystals, +1 max ammo, +1 heart. */
+  COMBO: { gems: 8, ammo: 15, heart: 25 },
+
+  /**
+   * The water chasing from above — the reason to keep moving.
+   *
+   * Speed is `base + min(maxBonus, depth * perM)`, and once the player is more
+   * than `rubberGap` screens ahead it closes the gap at `rubberK` of the
+   * surplus, so running away is possible but never permanent.
+   */
+  WATER: { base: 26, perM: 0.32, maxBonus: 70, rubberGap: 1.05, rubberK: 0.25 },
+
+  /** Metres per zone, between rest rooms. */
+  ZONE_M: 120,
+
+  GEN: {
+    /** One floor row then three open rows, repeating. */
+    rowsPerLayer: 4,
+    bigClusterEvery: [6, 10],
+    veinLen: [2, 5],
+    qEvery: 2,
+    hiddenEvery: 6,
+    tntEvery: 3,
+  },
+
+  JUICE: {
+    hitStopMs: { soft: 0, hard: 40, crystal: 60, boss: 120 },
+    shake: [0, 0.15, 0.35],
+    slowMoS: 0.25,
+    debrisMin: 6,
+    debrisLife: 0.6,
+  },
+
+  /** Section 3's budget, as numbers the debug overlay can check itself against. */
+  BUDGET: { drawCalls: 60, tris: 50000, debris: 500, particles: 800 },
+} as const;
+
+export type Tuning = typeof T;
+
+/**
+ * Numbers the prototype defines that CLAUDE.md section 5 does not list.
+ *
+ * They live outside `T` on purpose: section 5 is reproduced in `T` exactly, and
+ * a test compares the two, so growing `T` would mean editing the owner's spec.
+ * These are just as binding — section 7 forbids hardcoding a tuning value
+ * anywhere else — they simply have a different source, which is the prototype
+ * rather than the spec. Every value below was read out of
+ * `docs/prototype/dig-down-v3.html`, not invented.
+ */
+export const PROTO = {
+  /** Difficulty ramps from 0 to 1 over this many metres. */
+  DIFF_OVER_M: 200,
+
+  /** Floor rows: chance a cell is unbreakable stone, at difficulty 0 and 1. */
+  stoneChance: [0.1, 0.28],
+  /** Chance a non-stone floor cell holds a crystal. */
+  gemChance: 0.1,
+  /** Chance a floor row gets one gap rather than two. */
+  oneGapChance: 0.5,
+  /** Gap width is 2 with this chance (else 3), rising with difficulty. */
+  narrowGapChance: [0.5, 0.8],
+  /** Chance a floor row turns one dirt cell into a ? box. */
+  boxChance: 0.12,
+
+  /** Chance a floor row spawns an enemy, at difficulty 0 and 1, capped. */
+  enemyChance: [0.25, 0.75],
+  enemyChanceMax: 0.8,
+  /** Of those, the chance it is the spiked kind you must shoot. */
+  spikyChance: [0.2, 0.5],
+  /** Open rows at phase 1: chance of a bat. */
+  batChance: [0.15, 0.5],
+  /** Open rows: chance of a shelf clinging to one wall. */
+  shelfChance: 0.25,
+  /** Cells of a shelf that come out as stone rather than dirt. */
+  shelfStoneChance: 0.15,
+
+  /** Walker and bat speeds, at difficulty 0 and 1. */
+  walkerSpeed: [50, 110],
+  batSpeed: [90, 160],
+  /** Bat hover: amplitude in px and radians per second. */
+  batBob: { amp: 14, rate: 3 },
+
+  /** Player box. */
+  player: { w: 20, h: 24 },
+  /** Ground enemies are square; bats are flatter. */
+  enemySize: { w: 20, h: 20 },
+  batSize: { w: 20, h: 14 },
+
+  /** How far below the player's feet a stomp still counts. */
+  stompReach: 14,
+  /** Sideways knock when hurt, and the smaller one from a spiked top hit. */
+  hurtKnock: 220,
+  spikeKnock: 200,
+  /** Upward kick when hurt. */
+  hurtLift: -300,
+
+  /** Gravity on loose items, and the pickup radius. */
+  itemG: 900,
+  pickupRadius: 22,
+  /** Upward pop when an item leaves the block it was in. */
+  gemPop: -120,
+  boxPop: -200,
+  /** ? box contents: heart, then gun, else ammo. */
+  boxHeartChance: 0.45,
+  boxGunChance: 0.5,
+
+  /** Camera sits the player this far down the screen, easing at this rate. */
+  camAnchor: 0.42,
+  camEase: 7,
+
+  /** Crystals paid for a kill and for a stomp. */
+  killGems: 2,
+  stompGems: 2,
+  /** Crystals per combo step, paid when the combo lands. */
+  comboGems: 5,
+  /**
+   * The bonus for reaching combo 8. GDD section 1 says "bonus crystal" without
+   * saying how many; two combo steps' worth is the smallest choice that still
+   * reads as a reward. Recorded as a question in STATUS.md.
+   */
+  comboBonusGems: 10,
+
+  /** Depth is measured from the third row down, where the player starts. */
+  depthOriginRows: 3,
+  /** Rows are generated this far past the bottom of the view. */
+  genAhead: 6,
+  /** Rows this far above the water are dropped from the grid. */
+  pruneAbove: 300,
+  /** A bullet is gone this far below the camera. */
+  bulletCull: 60,
+  /** Bullet sub-stepping: no step may cover more than this many px. */
+  bulletStepPx: 12,
+} as const;
+
+/**
+ * Where the M2 block types go, and how often.
+ *
+ * These numbers are NEW — they are not in CLAUDE.md section 5 and not in the
+ * prototype, because the prototype has none of these blocks. GDD section 3.3
+ * fixes the cadences (a ? every 2 layers, a hidden block every 6, TNT every 3
+ * from the third biome, veins of 2-5, a big cluster every 6-10 layers); the
+ * rest are chosen here, and every choice is written up in STATUS.md as section
+ * 7 requires.
+ */
+export const PLACEMENT = {
+  /**
+   * Chance a floor cell is rock rather than soil, at difficulty 0 and 1. This
+   * is the prototype's old "stone" roll — but stone used to mean unbreakable,
+   * and now it splits into three grades below, so the same roll produces a
+   * floor that gets harder rather than one that gets impassable.
+   */
+  rockChance: [0.1, 0.28],
+  /** Of those rocks: gravel / hard / bedrock, at difficulty 0 and at 1. */
+  rockGrades: {
+    shallow: [0.75, 0.25, 0],
+    deep: [0.25, 0.5, 0.25],
+  },
+  /** Chance a soil cell is packed rather than loose, at difficulty 0 and 1. */
+  packedChance: [0.12, 0.4],
+
+  /** Crystals come in seams, never scattered. Chance a floor row carries one. */
+  veinChance: 0.34,
+  /** A big rock sits on the floor and blocks the way for four shots. */
+  bigRockChance: [0.06, 0.22],
+  /** A floor cell that looks solid and gives way underfoot. */
+  crackedChance: [0.1, 0.2],
+  /** TNT only appears once the ground is rock — the third biome and below. */
+  tntFromDiff: 0.35,
+
+  /** Big dirt cluster: 5 wide, the full height of a layer. */
+  cluster: { width: 5 },
+  /** Chance a cluster cell is packed rather than loose — it should cost time. */
+  clusterPacked: 0.35,
+
+  /** A ? block's contents, dropped when it pops. GDD section 4.4, trimmed to
+   *  what exists at M2: coins, ammo, hearts, and a different gun. */
+  boxDrops: { gem: 0.45, ammo: 0.2, heart: 0.15, gun: 0.2 },
+  /** A hidden block pays better than a ? — that is the reason to look for it. */
+  hiddenDrops: { gem: 0.15, ammo: 0.15, heart: 0.3, gun: 0.4 },
+
+  /** TNT clears this radius in cells (1 = the 3x3 GDD asks for). */
+  blastRadius: 1,
+  /** A blast sets off TNT it touches after this much of a fuse. */
+  chainFuse: 0.12,
+
+  /** A chunk falling from a big rock. Speed cap and the damage it does. */
+  chunkFallMax: 620,
+  chunkDamage: 3,
+
+  /** Drops leave a broken block sideways as well as up. */
+  dropKickX: 90,
+} as const;
+
+/**
+ * The special rule each biome runs on.
+ *
+ * GDD section 2 says a biome must differ in three ways at once, and the third
+ * — one rule that changes how the player moves or thinks — is the one that
+ * needs numbers. They are here rather than in `biomes.ts` because section 5
+ * says every value that decides how the game feels lives in one file.
+ */
+export const RULES = {
+  /**
+   * Ice. The ground grip drops from the usual 18 to this, so a change of
+   * direction costs distance instead of happening instantly — which turns
+   * lining up with a gap into a decision made early.
+   */
+  slipperyGrip: 3.5,
+
+  /** Underwater. Seconds of air, and what running out costs. */
+  air: { max: 20, damageEvery: 2.2, warnAt: 6 },
+
+  /** Lava. Seconds of standing on hot rock before it costs a heart. */
+  burnGrace: 0.6,
+
+  /** How often each biome's own block appears in a layer. */
+  stalactiteChance: 0.55,
+  bubbleChance: 0.6,
+  hotChance: 0.35,
+  /** Dynamite is the mine's rule, so it is common there and absent elsewhere. */
+  blastingTntChance: 0.8,
+
+  /** A stalactite spear falls faster than a rock chunk and runs enemies through. */
+  spearFallMax: 900,
+  spearDamage: 4,
+} as const;
+
+/**
+ * How the five enemy roles move.
+ *
+ * The numbers are here rather than in `enemies.ts` because section 5 says
+ * every value that decides how the game feels lives in one file — `enemies.ts`
+ * says what each of the thirty IS, this says how its role behaves.
+ */
+export const ENEMY = {
+  /** A hopper's jump, and how often it takes one. */
+  hopVy: -330,
+  hopEvery: [0.7, 1.5],
+  /** Fliers drift up and down as they patrol. */
+  flierBob: { amp: 14, rate: 3 },
+  /** A chaser accelerates toward the player rather than snapping to them, so
+   *  it can be outmanoeuvred instead of only outrun. */
+  chaseAccel: 300,
+  chaseMax: 1.6,
+  /** How far up and down a wall-clinger patrols. */
+  wallSpan: 90,
+  /** An ambusher drops when the player is within this many px horizontally. */
+  ambushRange: 46,
+  /** A split-on-death enemy's children, as a fraction of the parent. */
+  splitScale: 0.62,
+  splitKick: 120,
+} as const;
+
+/**
+ * Rest rooms, the shop, and what the sixteen upgrades actually do.
+ *
+ * Section 5 keeps every number that decides how the game feels in one file;
+ * `items.ts` says what an upgrade IS and this says how strong it is.
+ */
+export const ZONE = {
+  /**
+   * Screens of clear water above the player when a rest room opens.
+   *
+   * The room is the only pause in the game, so it has to actually pause
+   * something. A shade over a screen: enough that the next zone starts as a
+   * dive rather than as a sprint already lost, and not so much that outrunning
+   * the water stops being worth doing.
+   */
+  restHeadStart: 1.2,
+  /**
+   * The regular-customer discount.
+   *
+   * The card GDD sketches is "rest rooms more often", and it cannot be built:
+   * where the rest rooms are is a pure function of the layer, which is what
+   * makes one seed the same cave for everyone. An upgrade that moved them
+   * would make the level depend on how the run was played, and the Daily Dive
+   * would stop meaning anything. So the card buys what going to the shop more
+   * often would have bought — a discount, and a fourth card to choose from.
+   */
+  restDiscount: 0.1,
+
+  /** Exploding dirt clears this radius in cells. */
+  blastDirtRadius: 1,
+  /** A stomp that explodes reaches this far, in px. */
+  stompBlast: 46,
+  /** A jump that blasts the floor: extra lift, and the reach of the blast. */
+  jumpBlastLift: -140,
+  jumpBlastRadius: 1,
+  /** An ejected casing: how far sideways it goes and what it does. */
+  casingSpeed: 260,
+  casingDamage: 1,
+  /** The drone fires sideways this often, at this speed. */
+  droneRate: 1.6,
+  droneSpeed: 520,
+  /** Crystals returned per pickup with crystal-ammo, and the crystal-shot cap. */
+  crystalAmmoRounds: 1,
+  crystalShotPer: 25,
+  crystalShotMax: 3,
+  /** Enemies per free heart, with blood-money. */
+  bloodEvery: 10,
+  /** Spiked armour: side contact kills, then rests this long. */
+  spikeArmorCooldown: 5,
+  /** Slow water takes this much off the rise rate. */
+  slowWater: 0.15,
+  /** A collector doubles crystals and costs a heart of headroom. */
+  collectorMult: 2,
+} as const;
+
+/**
+ * Boss fights.
+ *
+ * They happen while the player is still falling, so every number here is about
+ * keeping the boss on screen without taking control of the descent away.
+ */
+export const BOSS = {
+  /**
+   * The fight starts this many metres before the zone's rest room.
+   *
+   * Long, because the whole fight has to fit inside the fall. The first
+   * version was 26 m and had the boss guard the rest room so the fight could
+   * last — which put the player on an unbreakable floor with a boss sweeping
+   * through the only place to stand, and cost 96 runs in 100. Falling is where
+   * this game works; the fight belongs there.
+   */
+  bandM: 70,
+  /** How hard a boss holds its distance from the player, in px/s. */
+  follow: 200,
+  /**
+   * How far above or below the player a boss holds station.
+   *
+   * Deliberately less than one layer (rowsPerLayer * TILE = 96 px). At 150 the
+   * boss sat a whole floor away and every pistol shot died in the ground
+   * between them — the fight was unwinnable and nothing about it looked wrong.
+   * Inside a layer, the boss shares the open band the player is falling
+   * through.
+   */
+  offsetY: 74,
+
+  /**
+   * How far across the shaft the centipede sweeps.
+   *
+   * Bounded so the body never reaches either wall. The body reaches
+   * 2 * segmentGap + half a segment either side of its centre, so the lane
+   * left at each wall is W/2 - TILE - (sweepAmp + 71) — at 40 that is 45 px,
+   * a bit over two player widths, and it is there at every phase of the
+   * sweep.
+   *
+   * Sweeping the full width left nowhere to stand and every single bot run
+   * died at the first boss. Measured across 300 bot runs per value: at 120
+   * the bot beat 61 bosses and averaged 299 m, at 40 it beat 85 and averaged
+   * 357 m. With lanes at the edges the fight is "dart in, shoot, get out"
+   * instead of "be somewhere the body is not, which is nowhere".
+   */
+  sweepAmp: 40,
+  /** Centipede: how far the body undulates, and how fast. */
+  waveAmp: 34,
+  waveRate: 1.7,
+  segmentGap: 30,
+  /** How far the soft joints hang below the armoured plates. */
+  jointDrop: 16,
+
+  /** Digger: seconds between bombs, and between dives. */
+  bombEvery: 2.2,
+  /** Sideways throw on a dropped bomb, so it lands clear of the player. */
+  bombThrow: 150,
+  /** A bomb cannot be set off for this long, so it cannot go off in your face. */
+  bombArm: 0.45,
+  /**
+   * How long a dropped bomb lies there before going off by itself.
+   *
+   * Longer than the dive cycle on purpose. At 2.4 s every bomb burned out
+   * before the digger came down to where it lay, so the one thing that can
+   * hurt it and the boss were never in the same place at the same time.
+   */
+  bombFuse: 7.5,
+  diveEvery: 2.8,
+  // Long enough to be an opening rather than a glimpse: the digger is only
+  // vulnerable while it is down here, and at 1.4 s the window closed before a
+  // pistol could empty into it.
+  diveSeconds: 2.2,
+  /** A blast within this many px of the digger hurts it. */
+  blastReach: 70,
+
+  /** Naga: phases at these fractions of its health, and what each one adds. */
+  phaseAt: [0.66, 0.33],
+  summonEvery: 3.2,
+  phaseSpeed: 1.35,
+
+  /** Crystals burst out over this long, so the screen fills rather than pops. */
+  rewardSpread: 0.9,
+  /** A boss taking a hit stops the world briefly, like a crystal does. */
+  hitStop: 'boss',
+} as const;

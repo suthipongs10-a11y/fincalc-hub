@@ -1,0 +1,420 @@
+import { T, PROTO, PLACEMENT, RULES } from '@/config/tuning';
+import {
+  BEDROCK, BIGROCK, BOX, BUBBLE, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT,
+  PACKED, REST, STALACTITE, TNT,
+} from '@/config/materials';
+import { breakable } from '@/config/materials';
+import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
+import { isBossLayer, isRestLayer } from './Zone';
+import type { Grid } from './Grid';
+import { clamp, ramp } from './math';
+import { makeEnemy, type Enemy } from './Enemy';
+import { GROUND_ROLES, enemyDef } from '@/config/enemies';
+import type { Rng } from './Rng';
+
+/**
+ * Procedural levels, one layer at a time.
+ *
+ * A layer is four rows: one floor and three open. That single rule is what
+ * makes the game readable at speed, and everything else here is decoration on
+ * top of it.
+ *
+ * Generating a whole layer at once, rather than a row at a time as the
+ * prototype does, is what makes the M2 blocks possible: a big rock is two rows
+ * tall, a dirt cluster is four, and a crystal seam wants to be seen as one
+ * thing. Row-at-a-time generation would need each of those to be remembered
+ * across calls, which is the sort of state that quietly stops being
+ * deterministic.
+ *
+ * The one invariant that must never break: every layer that is not a
+ * deliberate cluster has a hole the player can fall through without firing a
+ * shot. `npm run bot` checks it on tens of thousands of rows.
+ */
+
+export interface LayerResult {
+  /** Exactly `T.GEN.rowsPerLayer` rows, top to bottom. */
+  rows: Uint8Array[];
+  spawns: Enemy[];
+}
+
+const PER_LAYER = T.GEN.rowsPerLayer;
+/** Index of the floor row inside a layer. */
+const FLOOR = PER_LAYER - 1;
+
+/** Difficulty at a row, 0 at the surface and 1 from 200 m down. */
+export function difficultyAt(row: number): number {
+  const metres = (row * T.TILE) / T.PX_PER_M;
+  return clamp(metres / PROTO.DIFF_OVER_M, 0, 1);
+}
+
+/**
+ * Pick one of the biome's five by role.
+ *
+ * Weighted rather than uniform: the stompable one is what a combo is built
+ * from so it has to be common, the spiked one is the lesson so it appears
+ * often enough to be learned, and the tank is an event.
+ */
+function pickGround(biome: Biome, rng: Rng, diff: number): string {
+  const ground = biome.enemies.filter((k) => GROUND_ROLES.includes(enemyDef(k).role));
+  const spiky = ground.filter((k) => enemyDef(k).role === 'spike');
+  const tank = ground.filter((k) => enemyDef(k).role === 'tank');
+  const stomp = ground.filter((k) => enemyDef(k).role === 'stomp');
+  if (tank.length && rng.chance(0.12 + diff * 0.1)) return rng.pick(tank);
+  if (spiky.length && rng.chance(ramp(PROTO.spikyChance, diff))) return rng.pick(spiky);
+  return rng.pick(stomp.length ? stomp : ground);
+}
+
+/**
+ * Pick a rock grade from the biome's own mix.
+ *
+ * The weights are the biome's, not a depth ramp: the farmland has no bedrock
+ * at all so a beginner never meets a wall they cannot break, and the lava
+ * chimney has a quarter of it so late ground has real teeth. That is what
+ * "biomes differ in their blocks" means in practice.
+ */
+function rockGrade(rng: Rng, biome: Biome): number {
+  const table = rockTable(biome);
+  const total = table.reduce((n, [, w]) => n + w, 0);
+  let roll = rng.float() * total;
+  for (const [id, w] of table) {
+    roll -= w;
+    if (roll < 0) return id;
+  }
+  return table[0][0];
+}
+
+export class LevelGen {
+  /** Layer index at which the next big cluster starts. */
+  private nextCluster: number;
+  /**
+   * The floor of the layer above.
+   *
+   * Stalactites hang from a ceiling, and the ceiling of a layer is the floor
+   * of the one before it. Generating layers in order is what makes that
+   * knowable without reading back out of the grid.
+   */
+  private ceiling: Uint8Array | null = null;
+
+  constructor(private readonly rng: Rng) {
+    this.nextCluster = rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
+  }
+
+  /** Fill the grid down to at least `row`, collecting whatever spawns. */
+  to(grid: Grid, row: number, out: Enemy[]): void {
+    while (grid.maxRow < row) {
+      const layer = Math.floor((grid.maxRow + 1) / PER_LAYER);
+      const { rows, spawns } = this.layer(layer);
+      for (let i = 0; i < rows.length; i++) grid.put(layer * PER_LAYER + i, rows[i]);
+      for (const e of spawns) out.push(e);
+    }
+  }
+
+  layer(L: number): LayerResult {
+    const rng = this.rng;
+    const rows = Array.from({ length: PER_LAYER }, () => {
+      const row = new Uint8Array(T.COLS);
+      row[0] = BEDROCK;
+      row[T.COLS - 1] = BEDROCK;
+      return row;
+    });
+    const spawns: Enemy[] = [];
+
+    // Layer 0 is the shaft the run starts in, with one solid floor under the
+    // player's feet. Without it the run begins mid-fall and the first jump —
+    // the one that teaches the control — never happens.
+    if (L === 0) {
+      for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = DIRT;
+      this.ceiling = rows[FLOOR];
+      return { rows, spawns };
+    }
+
+    const floorRow = L * PER_LAYER + FLOOR;
+    const diff = difficultyAt(floorRow);
+    const biome = biomeAtRow(floorRow);
+
+    // A boss arena: floor to stand on, a wide way down, and nothing else. A
+    // fight against something that follows you needs room to fall through.
+    if (isBossLayer(L)) {
+      this.fillFloor(rows[FLOOR], biome);
+      const width = 5;
+      const at = rng.int(1, T.COLS - 1 - width);
+      for (let c = at; c < at + width; c++) rows[FLOOR][c] = EMPTY;
+      this.ceiling = rows[FLOOR];
+      return { rows, spawns };
+    }
+
+    // The seam between two biomes. Nothing else goes in it — a rest room with
+    // an enemy in it is not a rest room.
+    if (isRestLayer(L)) {
+      for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = REST;
+      this.ceiling = rows[FLOOR];
+      return { rows, spawns };
+    }
+
+    if (L >= this.nextCluster) {
+      this.nextCluster = L + rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
+      const out = this.cluster(rows, biome);
+      this.ceiling = out[FLOOR];
+      return { rows: out, spawns };
+    }
+
+    this.fillFloor(rows[FLOOR], biome);
+    this.punchGaps(rows[FLOOR], diff);
+    this.decorateFloor(rows[FLOOR], L, diff);
+    this.bigRock(rows, diff);
+    this.openRows(rows, L, diff, spawns, floorRow, biome);
+    this.wallEnemy(spawns, floorRow, diff, biome);
+    this.biomeRule(rows, biome);
+    this.floorEnemy(rows[FLOOR], floorRow, diff, spawns, biome);
+
+    this.ceiling = rows[FLOOR];
+    return { rows, spawns };
+  }
+
+  /**
+   * A wall of soil filling the whole layer, five columns wide.
+   *
+   * GDD section 3.3 calls for these and names the reason: in Downwell the
+   * caverns you have to dig through are the best part. It is the one place the
+   * free way down is deliberately absent, so it is also the one place the
+   * player has to spend ammunition to make progress.
+   */
+  private cluster(rows: Uint8Array[], biome: Biome): Uint8Array[] {
+    const rng = this.rng;
+    const width = PLACEMENT.cluster.width;
+    const from = rng.int(1, T.COLS - 1 - width);
+    for (const row of rows) {
+      for (let c = 1; c < T.COLS - 1; c++) {
+        row[c] =
+          c >= from && c < from + width
+            ? rng.chance(PLACEMENT.clusterPacked) ? PACKED : DIRT
+            : EMPTY;
+      }
+    }
+
+    // No gap is punched in a cluster layer. That is the whole point: this is
+    // the one place the player has to spend ammunition to keep going, and a
+    // hole beside the wall would turn it into scenery to walk around. Nothing
+    // in it is bedrock, so it always yields to enough shooting.
+    const floor = rows[FLOOR];
+    for (let c = 1; c < T.COLS - 1; c++) {
+      if (floor[c] !== EMPTY) continue;
+      floor[c] = rng.chance(biome.rockiness)
+        ? rockGrade(rng, biome)
+        : rng.chance(PLACEMENT.clusterPacked)
+          ? PACKED
+          : DIRT;
+    }
+    return rows;
+  }
+
+  private fillFloor(row: Uint8Array, biome: Biome): void {
+    const rng = this.rng;
+    for (let c = 1; c < T.COLS - 1; c++) {
+      row[c] = rng.chance(biome.rockiness)
+        ? rockGrade(rng, biome)
+        : rng.chance(biome.packed)
+          ? PACKED
+          : DIRT;
+    }
+  }
+
+  /** The holes that guarantee a layer is passable without firing a shot. */
+  private punchGaps(row: Uint8Array, diff: number): void {
+    const rng = this.rng;
+    const gaps = rng.chance(PROTO.oneGapChance) ? 1 : 2;
+    for (let g = 0; g < gaps; g++) {
+      const width = rng.chance(ramp(PROTO.narrowGapChance, diff)) ? 2 : 3;
+      const at = rng.int(1, T.COLS - 1 - width);
+      for (let c = at; c < at + width; c++) row[c] = EMPTY;
+    }
+  }
+
+  /** Seams, boxes, traps and explosives — everything that is not plain ground. */
+  private decorateFloor(row: Uint8Array, L: number, diff: number): void {
+    const rng = this.rng;
+
+    // A crystal seam. Laid as a run, not scattered: a line of them is
+    // something the player can see and decide to chase.
+    if (rng.chance(PLACEMENT.veinChance)) {
+      const len = rng.int(T.GEN.veinLen[0], T.GEN.veinLen[1] + 1);
+      const at = rng.int(1, Math.max(2, T.COLS - 1 - len));
+      for (let c = at; c < at + len && c < T.COLS - 1; c++) {
+        if (row[c] !== EMPTY) row[c] = GEM;
+      }
+    }
+
+    if (L % T.GEN.qEvery === 0) this.placeOn(row, BOX);
+    if (rng.chance(ramp(PLACEMENT.crackedChance, diff))) this.placeOn(row, CRACKED);
+  }
+
+  /**
+   * The one block that belongs to this biome and nowhere else.
+   *
+   * This is where "each biome differs in three ways at once" stops being a
+   * claim in a design document: the ceiling grows spears in the limestone, the
+   * mine is full of dynamite, the water has air in it, and the lava floor is
+   * hot. The rule and the block are the same thing.
+   */
+  private biomeRule(rows: Uint8Array[], biome: Biome): void {
+    const rng = this.rng;
+    switch (biome.special) {
+      case 'stalactite': {
+        if (!rng.chance(RULES.stalactiteChance)) return;
+        // Hang it from a solid cell of the layer above, so it reads as growing
+        // down off the ceiling rather than floating.
+        const ceiling = this.ceiling;
+        for (let tries = 0; tries < 10; tries++) {
+          const c = rng.int(2, T.COLS - 2);
+          const held = !ceiling || ceiling[c] !== EMPTY;
+          if (held && rows[0][c] === EMPTY) {
+            rows[0][c] = STALACTITE;
+            return;
+          }
+        }
+        return;
+      }
+      case 'blasting':
+        if (rng.chance(RULES.blastingTntChance)) this.placeOn(rows[FLOOR], TNT);
+        return;
+      case 'drowning': {
+        if (!rng.chance(RULES.bubbleChance)) return;
+        // In open air, where the player has to choose to land on it.
+        const row = rows[rng.int(0, FLOOR)];
+        for (let tries = 0; tries < 8; tries++) {
+          const c = rng.int(2, T.COLS - 2);
+          if (row[c] === EMPTY) {
+            row[c] = BUBBLE;
+            return;
+          }
+        }
+        return;
+      }
+      case 'scorching':
+        if (rng.chance(RULES.hotChance)) this.placeOn(rows[FLOOR], HOT);
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** Put `tile` on a random cell of the row that is not one of the gaps. */
+  private placeOn(row: Uint8Array, tile: number): boolean {
+    for (let tries = 0; tries < 8; tries++) {
+      const c = this.rng.int(1, T.COLS - 1);
+      if (row[c] !== EMPTY && row[c] !== BEDROCK) {
+        row[c] = tile;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A two-by-two boulder standing on the floor. Four shots, or go around. */
+  private bigRock(rows: Uint8Array[], diff: number): void {
+    if (!this.rng.chance(ramp(PLACEMENT.bigRockChance, diff))) return;
+    const at = this.rng.int(1, T.COLS - 2);
+    for (const r of [FLOOR - 1, FLOOR]) {
+      for (const c of [at, at + 1]) {
+        if (c > 0 && c < T.COLS - 1 && rows[r][c] !== EMPTY) rows[r][c] = BIGROCK;
+      }
+    }
+  }
+
+  /** Shelves to land on, bats to fall past, and the occasional hidden block. */
+  private openRows(
+    rows: Uint8Array[], L: number, diff: number, spawns: Enemy[], floorRow: number,
+    biome: Biome
+  ): void {
+    const rng = this.rng;
+    for (let i = 0; i < FLOOR; i++) {
+      const row = rows[i];
+      if (rng.chance(PROTO.shelfChance)) {
+        const left = rng.chance(0.5);
+        const len = rng.int(T.GEN.veinLen[0], T.GEN.veinLen[1]);
+        for (let k = 0; k < len; k++) {
+          const c = left ? 1 + k : T.COLS - 2 - k;
+          row[c] = rng.chance(PROTO.shelfStoneChance) ? GRAVEL : DIRT;
+        }
+      }
+      if (i === 1 && rng.chance(ramp(PROTO.batChance, diff))) {
+        const flier = biome.enemies.find((k) => enemyDef(k).role === 'flier');
+        if (flier) {
+          spawns.push(
+            makeEnemy(
+              flier,
+              rng.range(T.TILE * 2, T.W - T.TILE * 3),
+              (floorRow - FLOOR + i) * T.TILE + 2,
+              rng.sign(),
+              rng.range(0, Math.PI * 2)
+            )
+          );
+        }
+      }
+    }
+
+    // A hidden block hangs in open air. It is invisible, so it can only be
+    // found by shooting into a space that looks empty — which is the point.
+    if (L % T.GEN.hiddenEvery === 0) {
+      const row = rows[rng.int(0, FLOOR)];
+      for (let tries = 0; tries < 8; tries++) {
+        const c = rng.int(2, T.COLS - 2);
+        if (row[c] === EMPTY) {
+          row[c] = HIDDEN;
+          break;
+        }
+      }
+    }
+  }
+
+  private floorEnemy(
+    row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[], biome: Biome
+  ): void {
+    const rng = this.rng;
+    const chance = Math.min(ramp(PROTO.enemyChance, diff), PROTO.enemyChanceMax);
+    if (!rng.chance(chance)) return;
+    const c = rng.int(1, T.COLS - 1);
+    if (row[c] === EMPTY) return;
+
+    const key = pickGround(biome, rng, diff);
+    const def = enemyDef(key);
+    // An ambusher hangs from the ceiling instead of standing on the floor —
+    // it is only a surprise if it is above you.
+    const y = def.ambush
+      ? (floorRow - FLOOR) * T.TILE + 2
+      : floorRow * T.TILE - def.h;
+    spawns.push(makeEnemy(key, c * T.TILE + 2, y, rng.sign(), rng.range(0, 6.28)));
+  }
+
+  /**
+   * Something on the wall.
+   *
+   * The wall roles exist to make the easiest route cost something: hugging an
+   * edge and dropping past the middle of the level is the obvious strategy,
+   * and without these it would also be the best one.
+   */
+  private wallEnemy(spawns: Enemy[], floorRow: number, diff: number, biome: Biome): void {
+    const rng = this.rng;
+    if (!rng.chance(0.18 + diff * 0.22)) return;
+    const key = biome.enemies.find((k) => enemyDef(k).role === 'wall');
+    if (!key) return;
+    const def = enemyDef(key);
+    const side = rng.sign();
+    const x = side < 0 ? T.TILE : T.W - T.TILE - def.w;
+    spawns.push(makeEnemy(key, x, (floorRow - 2) * T.TILE, side, rng.range(0, 6.28)));
+  }
+}
+
+/** Is there a way down through this floor row without firing a shot? */
+export function hasFreeGap(row: Uint8Array): boolean {
+  for (let c = 1; c < T.COLS - 1; c++) if (row[c] === EMPTY) return true;
+  return false;
+}
+
+/** Is there any way down at all — a gap, or something that can be broken? */
+export function isPassable(row: Uint8Array): boolean {
+  for (let c = 1; c < T.COLS - 1; c++) {
+    if (row[c] === EMPTY || breakable(row[c])) return true;
+  }
+  return false;
+}

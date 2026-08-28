@@ -1,0 +1,66 @@
+/**
+ * What the core tells the outside world.
+ *
+ * ARCH.md section 3: core talks to everything else through events and nothing
+ * else. Sound and picture read the same list in the same frame, so an
+ * explosion can never play half a beat away from the flash that caused it, and
+ * a renderer can be replaced wholesale without the rules noticing — which is
+ * the trick that let the first game move from 2.5D to 3D by changing one line.
+ *
+ * Events carry positions in logical pixels, the same space the grid uses.
+ */
+
+export type RunEvent =
+  | { t: 'jump'; x: number; y: number }
+  | { t: 'land'; x: number; y: number; combo: number }
+  | { t: 'shoot'; x: number; y: number; gun: string }
+  /** A block came apart. `pieces` is how many — see the debris note in ARCH.md. */
+  | { t: 'break'; c: number; r: number; tile: number; x: number; y: number; pieces: number }
+  /** A block took a hit and held. The player must hear the difference. */
+  | { t: 'crack'; c: number; r: number; tile: number; x: number; y: number; left: number }
+  /** A hidden block gave itself away. */
+  | { t: 'reveal'; x: number; y: number }
+  /** A fuse is lit. */
+  | { t: 'fuse'; x: number; y: number; seconds: number }
+  /** It went off. */
+  | { t: 'explode'; x: number; y: number; cells: number }
+  /** A chunk broke free of a big rock and started falling. */
+  | { t: 'chunk'; x: number; y: number }
+  /** A falling chunk landed on something. */
+  | { t: 'crush'; x: number; y: number }
+  /** A number to float up from a point: crystals gained, combo paid. */
+  | { t: 'score'; x: number; y: number; n: number }
+  /** A bullet hit unbreakable stone. */
+  | { t: 'spark'; x: number; y: number }
+  | { t: 'hit'; x: number; y: number }
+  | { t: 'kill'; x: number; y: number; kind: string }
+  /** Shot and survived. It is dangerous now, and the player has to be told. */
+  | { t: 'enrage'; x: number; y: number; kind: string }
+  /** A bullet bounced off something armoured. */
+  | { t: 'clang'; x: number; y: number }
+  | { t: 'stomp'; x: number; y: number; combo: number }
+  | { t: 'hurt'; x: number; y: number; reason: 'enemy' | 'spike' }
+  | { t: 'pickup'; x: number; y: number; kind: string }
+  /** A combo crossed 8, 15 or 25. */
+  | { t: 'reward'; x: number; y: number; kind: 'gems' | 'ammo' | 'heart'; combo: number }
+  /** The player reached a rest room. The water is held; here are the cards. */
+  | { t: 'rest'; zone: number; offer: string[] }
+  /** An upgrade was taken. */
+  | { t: 'upgrade'; id: string }
+  /** Something was bought in the shop. */
+  | { t: 'bought'; id: string; price: number }
+  /** The floor opened and the descent continues. */
+  | { t: 'dive'; zone: number }
+  /** A boss arrived. */
+  | { t: 'bossIn'; key: string; name: string }
+  /** A boss took damage, or a shot rang off its armour. */
+  | { t: 'bossHit'; x: number; y: number }
+  /** The player reached the rest room with the boss still up. It breaks off. */
+  | { t: 'bossFled'; key: string }
+  /** A boss died. The screen is about to fill with crystals. */
+  | { t: 'bossDown'; key: string; x: number; y: number; reward: number }
+  /** A shield soaked a hit that would have cost a heart. */
+  | { t: 'shielded'; x: number; y: number }
+  | { t: 'gameover'; reason: 'water' | 'hearts' };
+
+export type EventSink = RunEvent[];

@@ -23,3 +23,9 @@
 
 ## Known issues / notes
 - (empty)
+
+## Unrelated: `/sky-climber/`
+- 2026-08-27 — A separate game project ("ปีนฟ้า / Sky Climber") was parked in
+  `sky-climber/` because the owner could not create a second repo. It is **not**
+  part of FinCalc Hub and does not affect any milestone here. It has its own
+  CLAUDE.md and STATUS.md; see `sky-climber/README.md`.

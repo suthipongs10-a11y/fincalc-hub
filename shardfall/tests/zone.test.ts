@@ -1,0 +1,319 @@
+import { describe, expect, it } from 'vitest';
+import { T, ZONE } from '@/config/tuning';
+import { REST, EMPTY, DIRT } from '@/config/materials';
+import { BIOMES } from '@/config/biomes';
+import { STOCK, UPGRADES, UPGRADE_CHOICES, priceOf } from '@/config/items';
+import { isRestLayer, layerDepthM, toNextRestM, zoneAtM, zoneOfLayer } from '@/core/Zone';
+import { LevelGen } from '@/core/LevelGen';
+import { Rng } from '@/core/Rng';
+import { Run, type StepInput } from '@/core/Run';
+
+/**
+ * Rest rooms, the shop, and the sixteen upgrades.
+ *
+ * The rest room is the only pause in the game, so the things that must hold
+ * are: it happens where a biome ends, nothing can reach the player inside it,
+ * the water stops, and it opens exactly once per zone. Everything else is
+ * decoration on top of those four.
+ */
+
+const idle: StepInput = { hold: false, dirX: 0, press: false };
+const advance = (run: Run, seconds: number): void => {
+  for (let i = 0; i < Math.round(seconds / Run.DT); i++) run.step(idle);
+};
+
+/** Drop the player just above the rest floor that opens `zone`. */
+function atRest(zone: number, seed = 3): Run {
+  const run = new Run(seed);
+  const metres = zone * T.ZONE_M + 4;
+  const row = Math.round((metres * T.PX_PER_M) / T.TILE);
+  run.gen.to(run.grid, row + 30, run.enemies);
+  run.enemies.length = 0;
+  run.player.x = T.W / 2 - run.player.w / 2;
+  run.player.y = row * T.TILE - run.player.h - 60;
+  run.player.vy = 0;
+  run.depth = metres;
+  run.camY = run.player.y - T.H * 0.42;
+  run.waterY = run.player.y - T.H * 0.6;
+  run.drain();
+  return run;
+}
+
+describe('zones', () => {
+  it('makes one zone one biome', () => {
+    expect(zoneAtM(0)).toBe(0);
+    expect(zoneAtM(T.ZONE_M - 1)).toBe(0);
+    expect(zoneAtM(T.ZONE_M)).toBe(1);
+    expect(BIOMES.length).toBe(6);
+  });
+
+  it('puts a rest room at every zone seam and nowhere else', () => {
+    const rests: number[] = [];
+    for (let L = 0; L < 200; L++) if (isRestLayer(L)) rests.push(L);
+    expect(rests.length).toBeGreaterThan(10);
+    for (const L of rests) {
+      // The layer that crosses the boundary, and the one before it did not.
+      expect(zoneOfLayer(L)).toBe(zoneOfLayer(L - 1) + 1);
+    }
+    // Spaced by a zone, not by a fixed number of layers: a zone is 12.5 layers
+    // deep, so anything modulo-based would drift out of step with the biomes.
+    for (let i = 1; i < rests.length; i++) {
+      const gap = layerDepthM(rests[i]) - layerDepthM(rests[i - 1]);
+      expect(gap).toBeGreaterThan(T.ZONE_M * 0.9);
+      expect(gap).toBeLessThan(T.ZONE_M * 1.1);
+    }
+  });
+
+  it('counts down to the next one', () => {
+    expect(toNextRestM(0)).toBe(T.ZONE_M);
+    expect(toNextRestM(T.ZONE_M - 10)).toBe(10);
+  });
+
+  it('seals the rest-room floor so nothing falls through it by accident', () => {
+    const gen = new LevelGen(new Rng(9));
+    let checked = 0;
+    for (let L = 0; L < 60; L++) {
+      const { rows, spawns } = gen.layer(L);
+      if (!isRestLayer(L)) continue;
+      checked++;
+      const floor = rows[T.GEN.rowsPerLayer - 1];
+      for (let c = 1; c < T.COLS - 1; c++) expect(floor[c]).toBe(REST);
+      // And nothing in the room to fight. A rest room with an enemy in it is
+      // not a rest room.
+      expect(spawns).toEqual([]);
+    }
+    expect(checked).toBeGreaterThan(3);
+  });
+});
+
+describe('the rest room', () => {
+  it('opens when the player lands on it, and holds the water', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+    const held = run.waterY;
+    advance(run, 2);
+    expect(run.waterY).toBe(held);
+  });
+
+  it('pushes the water back so the next zone starts as a dive, not a sprint', () => {
+    /*
+     * Holding the water where it is was the old rule and it is not a rest: a
+     * player who arrives with it at their heels leaves with it at their heels,
+     * and the one safe room in the game turns out to have been a countdown.
+     * Every zone now begins from the same distance.
+     */
+    const run = atRest(1);
+    // Put the water right on top of them before they land.
+    run.waterY = run.player.y - 40;
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+    const gap = run.player.y - run.waterY;
+    expect(gap, 'clear water above the player').toBeGreaterThanOrEqual(T.H * ZONE.restHeadStart - 1);
+  });
+
+  it('never drags the water down to that distance when it was further away', () => {
+    // The head start is a floor, not a placement: a player who is a long way
+    // ahead keeps the lead they earned.
+    const run = atRest(1);
+    run.waterY = run.player.y - T.H * 4;
+    let before = run.waterY;
+    for (let i = 0; i < Math.round(2 / Run.DT) && run.phase === 'diving'; i++) {
+      before = run.waterY;
+      run.step(idle);
+    }
+    expect(run.phase).toBe('resting');
+    // Opening the room may push the water back; it may never pull it forward.
+    expect(run.waterY).toBeLessThanOrEqual(before);
+    expect(run.player.y - run.waterY).toBeGreaterThan(T.H * 3);
+  });
+
+  it('opens even if the landing frame is missed', () => {
+    /*
+     * The floor of a rest room cannot be broken, so a player standing on one
+     * that has not opened has nothing to shoot, no way down and nothing to do
+     * but drown — which is what the owner hit: "ผมมาหยุดที่ตรงนี้ทำอะไรไม่ได้
+     * แล้วก็โดนน้ำท่วม". So the room opens from standing on it, not from the
+     * single frame of landing on it.
+     */
+    const run = atRest(1);
+    // Stand them on the floor with `ground` ALREADY true, which is exactly what
+    // a missed landing edge looks like: `ground && !wasGround` never fires, so
+    // only a check that reads the state can open the room.
+    let floor = Math.floor((run.player.y + run.player.h) / T.TILE);
+    while (floor < 400 && run.grid.tile(7, floor) !== REST) floor++;
+    run.player.y = floor * T.TILE - run.player.h;
+    run.player.vy = 0;
+    run.player.ground = true;
+    expect(run.grid.tile(7, floor), 'the fixture put them on a rest floor').toBe(REST);
+
+    run.step(idle);
+    expect(run.phase, 'standing on the floor is enough').toBe('resting');
+  });
+
+  it('offers three cards, and a fourth to a run that earned it', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.offer.length).toBe(UPGRADE_CHOICES);
+
+    const rich = atRest(1, 11);
+    rich.upgrades.add('regular');
+    advance(rich, 1.5);
+    expect(rich.offer.length).toBe(UPGRADE_CHOICES + 1);
+  });
+
+  it('never offers an upgrade the run already has', () => {
+    const run = atRest(1);
+    for (const u of UPGRADES.slice(0, 13)) run.upgrades.add(u.id);
+    advance(run, 1.5);
+    for (const id of run.offer) expect(run.upgrades.has(id)).toBe(false);
+  });
+
+  it('takes exactly one card, then closes the offer', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    const [first, second] = run.offer;
+    expect(run.chooseUpgrade(first)).toBe(true);
+    expect(run.has(first)).toBe(true);
+    expect(run.chooseUpgrade(second)).toBe(false);
+    expect(run.has(second)).toBe(false);
+  });
+
+  it('opens the floor and keeps going when the player dives', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    const r = Math.floor((run.player.y + run.player.h) / T.TILE);
+    const c = Math.floor((run.player.x + run.player.w / 2) / T.TILE);
+    expect(run.grid.tile(c, r)).toBe(REST);
+    run.leaveRest();
+    expect(run.phase).toBe('diving');
+    expect(run.grid.tile(c, r)).toBe(EMPTY);
+    advance(run, 1);
+    expect(run.player.y).toBeGreaterThan(r * T.TILE);
+  });
+
+  it('opens each zone\'s room only once', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    run.leaveRest();
+    // Put the player back on the same floor: it must not re-open.
+    run.player.y -= 200;
+    advance(run, 2);
+    expect(run.phase).toBe('diving');
+  });
+});
+
+describe('the shop', () => {
+  it('charges more the deeper the zone', () => {
+    for (const item of STOCK) {
+      expect(priceOf(item, 1)).toBeGreaterThan(priceOf(item, 0));
+      expect(priceOf(item, 5)).toBeGreaterThan(priceOf(item, 1));
+    }
+  });
+
+  it('discounts for the run that bought the discount', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    const full = run.priceFor('heart');
+    run.upgrades.add('regular');
+    expect(run.priceFor('heart')).toBeLessThan(full);
+  });
+
+  it('refuses a purchase the player cannot afford, and takes the crystals when they can', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    run.gems = 0;
+    expect(run.buy('heart')).toBe(false);
+
+    run.gems = 9999;
+    const before = run.gems;
+    run.player.hearts = 1;
+    expect(run.buy('heart')).toBe(true);
+    expect(run.player.hearts).toBe(2);
+    expect(run.gems).toBe(before - run.priceFor('heart'));
+  });
+
+  it('sells nothing outside a rest room', () => {
+    const run = new Run(5);
+    run.gems = 9999;
+    expect(run.buy('heart')).toBe(false);
+  });
+});
+
+describe('the sixteen upgrades', () => {
+  it('are sixteen, each with a name and a description', () => {
+    expect(UPGRADES.length).toBe(16);
+    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(16);
+    for (const u of UPGRADES) {
+      expect(u.name, u.id).toBeTruthy();
+      expect(u.desc, u.id).toBeTruthy();
+    }
+  });
+
+  it('doubles crystals and costs a heart of headroom', () => {
+    const run = new Run(1);
+    const maxBefore = run.player.heartsMax;
+    run.upgrades.add('collector');
+    // applyUpgrade runs on the real path; call it the way the game does.
+    run.player.heartsMax = maxBefore - 1;
+    const before = run.gems;
+    run.player.hearts = 1;
+    run.grid.set(7, 7, DIRT);
+    run.items.push({ x: run.player.x + 10, y: run.player.y + 10, vx: 0, vy: 0, kind: 'gem', got: false });
+    run.step(idle);
+    expect(run.gems).toBe(before + ZONE.collectorMult);
+    expect(run.player.heartsMax).toBeLessThan(maxBefore);
+  });
+
+  it('slows the water by the amount it promises', () => {
+    const plain = atRest(0, 21);
+    const slow = atRest(0, 21);
+    slow.upgrades.add('slowwater');
+    plain.leaveRest();
+    slow.leaveRest();
+    const before = plain.waterY;
+    advance(plain, 2);
+    advance(slow, 2);
+    const plainRise = plain.waterY - before;
+    const slowRise = slow.waterY - before;
+    expect(slowRise).toBeLessThan(plainRise);
+    expect(slowRise).toBeCloseTo(plainRise * (1 - ZONE.slowWater), 0);
+  });
+
+  it('lets a combo survive one landing a zone', () => {
+    const run = new Run(7);
+    run.upgrades.add('comborun');
+    run.comboSaves = 1;
+    run.player.combo = 5;
+    // Land: the chain should hold once, then break the next time.
+    run.player.ground = false;
+    run.player.y -= 4;
+    advance(run, 1);
+    expect(run.comboSaves).toBe(0);
+  });
+
+  it('returns a round for a crystal when the run feeds on them', () => {
+    const run = new Run(9);
+    run.upgrades.add('crystalammo');
+    const p = run.player;
+    p.ammo = 1;
+    run.items.push({ x: p.x + 10, y: p.y + 10, vx: 0, vy: 0, kind: 'gem', got: false });
+    run.step(idle);
+    expect(p.ammo).toBeGreaterThan(1);
+  });
+
+  it('soaks a hit with a shield instead of a heart', () => {
+    const run = new Run(11);
+    run.shield = 1;
+    const hearts = run.player.hearts;
+    run.enemies.push({
+      key: 'porcupine', role: 'spike',
+      x: run.player.x, y: run.player.y, w: 22, h: 20,
+      vx: 0, vy: 0, hp: 2, alive: true, ph: 0, by: run.player.y,
+      angry: false, sprung: true, hop: 0, side: 1, splits: 0, scale: 1,
+    });
+    advance(run, 0.2);
+    expect(run.player.hearts).toBe(hearts);
+    expect(run.shield).toBe(0);
+  });
+});

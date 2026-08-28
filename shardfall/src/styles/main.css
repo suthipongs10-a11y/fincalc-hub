@@ -1,0 +1,832 @@
+/*
+ * The whole UI is HTML on top of the canvas — CLAUDE.md section 4 keeps UI out
+ * of three.js entirely. Text stays crisp and selectable-by-a-screen-reader,
+ * and none of it costs a draw call against the section 3 budget.
+ *
+ * Everything is sized in the logical 360x640 space. #frame carries a single
+ * transform: scale(), so no stylesheet ever needs a media query for phone
+ * size, and UI cannot drift away from what the renderer draws.
+ */
+
+/*
+ * Kanit, self-hosted.
+ *
+ * The UI reads as a mining game or it does not, and most of that is the
+ * lettering: this one is geometric and heavy enough to look stamped into
+ * metal, and — the part that rules most game fonts out — it carries Thai as
+ * well as Latin, which the whole UI needs (CLAUDE.md section 1).
+ *
+ * Two weights, two subsets, 66 KB in total, served from the app itself rather
+ * than from Google: a phone in a lift with no signal still has to render its
+ * own HUD. The unicode-range on each face is what keeps that cheap — a Latin
+ * device never downloads the Thai file.
+ *
+ * Kanit is by Cadson Demak under the SIL Open Font License 1.1; the licence
+ * sits next to the files in public/assets/fonts/.
+ */
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/assets/fonts/kanit-thai-600.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/assets/fonts/kanit-latin-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/assets/fonts/kanit-thai-800.woff2') format('woff2');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Kanit';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/assets/fonts/kanit-latin-800.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  --bg: #08060c;
+  --ink: #f2ecff;
+  --ink-dim: #a498c4;
+  --shard: #7c5cff;
+  --shard-lit: #b39bff;
+  --warn: #ff5c7c;
+  --ok: #5cffb0;
+
+  /*
+   * The mine: ore, cut rock and the steel that holds it up. Panels are stone
+   * faces, numbers are the seam of ore running through them, and every edge
+   * gets a lit top and a shadowed bottom, which is the whole trick behind
+   * something looking carved rather than printed.
+   */
+  --ore: #ffc247;
+  --ore-lit: #ffe6a6;
+  --ore-dim: #b8791f;
+  --rock: #241d2e;
+  --rock-lit: #4b4159;
+  --rock-dark: #120d1a;
+  --steel: #8f96ab;
+
+  /* The chamfer. Cut corners read as cut stone; rounded ones read as an app. */
+  --cut: 7px;
+  --plate: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+
+  --font: 'Kanit', system-ui, -apple-system, 'Noto Sans Thai', 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+}
+
+/*
+ * Carved text: a hard black shadow below and a thin light one above. Cheap,
+ * and it is what makes lettering sit *in* the rock rather than on top of it.
+ */
+.is-carved {
+  text-shadow:
+    0 2px 0 var(--rock-dark),
+    0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* A seam of ore. Used for the numbers that matter: depth, and the final score. */
+.is-ore {
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 48%, var(--ore-dim) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.65));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* The logical stage. --s is written by main.ts on every resize. */
+#frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 360px;
+  height: 640px;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  transform-origin: center center;
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* The overlay covers the stage but lets touches through to the canvas; each
+   interactive control opts back in. Once gameplay exists in M1 this is what
+   stops the HUD from eating a jump input. */
+#ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui button {
+  pointer-events: auto;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- title --- */
+
+.title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(120% 80% at 50% 12%, #1b1030 0%, rgba(8, 6, 12, 0.92) 62%);
+  transition: opacity 0.25s ease;
+}
+
+.title[hidden] {
+  display: none;
+}
+
+.title.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title__mark {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 10px;
+}
+
+.title__name {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 45%, var(--ore-dim) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 var(--rock-dark)) drop-shadow(0 0 22px rgba(255, 194, 71, 0.35));
+}
+
+.title__tagline {
+  margin: 0 0 22px;
+  font-size: 15px;
+  color: var(--ink-dim);
+}
+
+/*
+ * Buttons are stamped plates: chamfered, lit along the top edge, dark along
+ * the bottom, and they sink 2 px when pressed. The pill shape they had before
+ * belonged to a different kind of app.
+ */
+.title__play {
+  min-width: 200px;
+  padding: 14px 30px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #2a1a05;
+  background:
+    linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.title__play:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+.title__howto {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+  max-width: 300px;
+}
+
+.title__langs {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.title__langs-label {
+  font-size: 11px;
+  color: var(--ink-dim);
+  margin-right: 2px;
+}
+
+.lang {
+  min-width: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--rock-lit);
+  clip-path: var(--plate);
+  background: var(--rock);
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The language you are in is the one struck in ore. */
+.lang[aria-pressed='true'] {
+  border-color: var(--ore-lit);
+  background: linear-gradient(180deg, var(--ore-lit), var(--ore) 60%, var(--ore-dim));
+  color: #2a1a05;
+}
+
+/* ---------------------------------------------------------------- debug --- */
+
+.debug {
+  position: absolute;
+  left: 6px;
+  /* Below the HUD bar, not on top of it: a meter that hides the depth reading
+     makes the thing it is measuring impossible to judge. */
+  top: 58px;
+  /* Above every screen. A meter you cannot read while the title, the pause menu
+     or the shop is up is a meter that stops getting read. */
+  z-index: 10;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(8, 6, 12, 0.72);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.debug__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.debug__row.is-over {
+  color: var(--warn);
+}
+
+.debug__verdict {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--ok);
+}
+
+.debug__verdict.is-over {
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------------------ hud --- */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud[hidden] {
+  display: none;
+}
+
+.hud__bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 12px 10px;
+  /* A rock ledge the HUD is cut into, rather than a gradient fading to
+     nothing: the bottom edge is a lit rim, like the top face of a block. */
+  background: linear-gradient(180deg, rgba(8, 6, 12, 0.85), rgba(8, 6, 12, 0.1));
+  border-bottom: 1px solid rgba(255, 194, 71, 0.16);
+}
+
+/* The one number the whole run is about, so it is the seam of ore. */
+.hud__depth {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 50%, var(--ore-dim) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7));
+}
+
+.hud__sub {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--shard-lit);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+/* A destination, counted down. Same ore colour as the depth it counts in. */
+.hud__rest {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ore);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+.hud__rest[hidden] {
+  display: none;
+}
+
+.hud__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.hud__hearts {
+  font-size: 17px;
+  line-height: 1;
+  color: #ff4d6d;
+  letter-spacing: 1px;
+}
+
+/* One pip per round. Spent rounds stay in place so the magazine reads as a
+   bar that empties, not a number that jumps around. */
+.hud__ammo {
+  display: flex;
+  gap: 2px;
+}
+
+/* Rounds read as brass in a belt: lit top, dark base, square ends. */
+.hud__ammo i {
+  width: 5px;
+  height: 11px;
+  background: linear-gradient(180deg, #fff6c9, var(--ammo-col, #fff59d) 45%, #b8901f);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.hud__ammo i.is-spent {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hud__gun {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+
+.hud__combo {
+  position: absolute;
+  top: 78px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 800;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.hud__combo.is-on {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Each payout tier gets its own colour, so crossing one is legible without
+   reading the number. */
+.hud__combo { color: #ffd23f; }
+.hud__combo[data-tier='gems'] { color: var(--shard-lit); }
+.hud__combo[data-tier='ammo'] { color: #7ff6ff; }
+.hud__combo[data-tier='heart'] { color: #ff4d6d; }
+
+/* ------------------------------------------------------------ game over --- */
+
+.over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  pointer-events: auto;
+  background: radial-gradient(120% 80% at 50% 45%, rgba(28, 8, 20, 0.86), rgba(8, 6, 12, 0.95));
+}
+
+.over[hidden] {
+  display: none;
+}
+
+.over__title {
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+  font-size: 38px;
+  font-weight: 800;
+  color: #ff5c7c;
+  text-shadow: 0 0 26px rgba(255, 92, 124, 0.45);
+}
+
+/* The number they will screenshot. Same ore seam as the HUD it came from. */
+.over__depth {
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 50%, var(--ore-dim) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7));
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.over__detail,
+.over__best {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.over__best {
+  margin-top: 2px;
+  color: var(--shard-lit);
+}
+
+.over__again {
+  margin-top: 22px;
+  padding: 12px 26px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #2a1a05;
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.rest__dive:active,
+.over__again:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* --------------------------------------------------------- floating text --- */
+
+.floats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Positioned by transform in logical px — the play plane projects 1:1, so a
+   world point is simply (x, y - camY) here. No projection maths to drift. */
+.float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  color: #ffd23f;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  transform: translate(-1000px, -1000px);
+}
+
+.float[data-tier='1'] {
+  font-size: 19px;
+}
+
+.float[data-tier='2'] {
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+
+/* Air, underwater only. A bar rather than a number: what matters is how much
+   is left relative to none, and that is a length, not a count. */
+.hud__air {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  width: 110px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.hud__air[hidden] {
+  display: none;
+}
+
+.hud__air i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #6fe3ff;
+  transition: width 0.15s linear;
+}
+
+.hud__air.is-low i {
+  background: #ff5c7c;
+  animation: air-warn 0.5s steps(2, end) infinite;
+}
+
+@keyframes air-warn {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__air.is-low i { animation: none; }
+}
+
+/* ------------------------------------------------------------ rest room --- */
+
+.rest {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  /* The dive button is sticky at the bottom, so the scroll area has to end
+     above it or the last thing in the shop is unreadable and untappable. */
+  padding: 18px 16px 72px;
+  overflow-y: auto;
+  pointer-events: auto;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(20, 12, 34, 0.95), rgba(8, 6, 12, 0.98));
+}
+
+.rest[hidden] {
+  display: none;
+}
+
+.rest__title {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ore);
+  text-shadow: 0 2px 0 var(--rock-dark), 0 0 18px rgba(255, 194, 71, 0.3);
+}
+
+.rest__sub,
+.rest__gems {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.rest__gems {
+  color: #7ff6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one sentence that says what this screen is. */
+.rest__what {
+  margin: 2px 0 0;
+  max-width: 290px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ore-lit);
+}
+
+.rest__pick {
+  margin: 10px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.rest__pick.is-done {
+  color: var(--ok);
+}
+
+.rest__cards,
+.rest__shop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.rest__shoptitle {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  font-weight: 700;
+}
+
+/* An upgrade card leads with its name and says what it changes underneath —
+   the trade-off, when there is one, sits apart in warning colour so a card
+   that costs something cannot be mistaken for one that does not. */
+.card,
+.stall {
+  display: grid;
+  gap: 1px;
+  padding: 10px 13px;
+  border: 0;
+  clip-path: var(--plate);
+  /* A slab with a lit top edge, a shadowed base, and a seam of ore down the
+     left — the same three cues the blocks in the world are drawn with. */
+  background:
+    linear-gradient(90deg, var(--ore-dim) 0 3px, transparent 3px),
+    linear-gradient(180deg, var(--rock-lit) 0 1px, var(--rock) 1px 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  text-align: left;
+  font-family: inherit;
+}
+
+.card:active,
+.stall:active {
+  transform: translateY(2px);
+  background:
+    linear-gradient(90deg, var(--ore) 0 3px, transparent 3px),
+    linear-gradient(180deg, #3a3247 0 1px, #2e2739 1px 100%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.card__name,
+.stall__name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.card__desc,
+.stall__desc {
+  font-size: 11px;
+  color: var(--ink-dim);
+  line-height: 1.35;
+}
+
+.card__cost {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--warn);
+}
+
+.stall {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.stall__name { grid-column: 1; }
+.stall__desc { grid-column: 1; }
+
+.stall__price {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 14px;
+  font-weight: 700;
+  color: #7ff6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.stall.is-poor {
+  opacity: 0.45;
+}
+
+/* Sticky, because the panel scrolls: the way out of the room must never be
+   below the fold on a short screen. */
+.rest__dive {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 12px 30px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #2a1a05;
+  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.hud__shield {
+  font-size: 13px;
+  line-height: 1;
+  color: #7ff6ff;
+  letter-spacing: 1px;
+}
+
+/* A boss bar sits under the depth readout — the one thing that says how much
+   longer this is going to take. */
+.hud__boss {
+  position: absolute;
+  left: 50%;
+  top: 50px;
+  transform: translateX(-50%);
+  width: 190px;
+  text-align: center;
+}
+
+.hud__boss[hidden] {
+  display: none;
+}
+
+.hud__boss span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ff9db0;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.hud__boss i {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff5c7c, #ffb038);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 92, 124, 0.5);
+  transition: width 0.2s ease;
+}

@@ -1,0 +1,74 @@
+# CI for the Shardfall game (shardfall/).
+#
+# It lives at the repository root because GitHub Actions only reads workflows
+# from there — a file under `shardfall/.github/workflows/` would never run. The
+# path filter keeps it off every other project in this repo, and moving the game
+# to its own repository means moving this file with it (see shardfall/CLAUDE.md).
+name: shardfall ci
+
+on:
+  push:
+    paths:
+      - 'shardfall/**'
+      - 'arcade-kit/**'
+      - '.github/workflows/shardfall-ci.yml'
+  pull_request:
+    paths:
+      - 'shardfall/**'
+      - 'arcade-kit/**'
+      - '.github/workflows/shardfall-ci.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: shardfall
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: shardfall/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # 1,000 headless runs. The gate is that no generated layer can seal the
+      # shaft — a bug that would end a run the player had every right to
+      # survive, and that no screenshot would ever show.
+      - name: Bot play (reachability gate)
+        run: npm run bot
+
+      # The M0 gate itself: boot the page in a real browser, switch languages,
+      # and read the debug overlay back against the section 3 budget.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke (boots, plays, within budget)
+        run: npm run smoke
+
+      # The play plane must project 1:1 and everything gameplay must sit on it.
+      - name: Projection guard
+        run: npm run check:3d
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: shardfall/.smoke/
+          if-no-files-found: ignore
+          retention-days: 7

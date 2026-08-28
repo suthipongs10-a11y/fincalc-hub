@@ -1,0 +1,33 @@
+{
+  "name": "shardfall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "smoke": "node scripts/smoke.mjs",
+    "artifact": "npm run build && node scripts/build-artifact.mjs",
+    "bot": "vite-node scripts/bot-play.ts",
+    "check:3d": "node scripts/check-3d.mjs",
+    "art:sheet": "vite-node scripts/art-sheet.ts"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "@types/node": "^26.4.0",
+    "@types/three": "^0.185.0",
+    "playwright": "^1.62.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.3",
+    "vite-plugin-pwa": "^0.21.2",
+    "vitest": "^2.1.9"
+  }
+}

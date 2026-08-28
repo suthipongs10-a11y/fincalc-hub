@@ -79,3 +79,27 @@ RPM-positive, zero manual content maintenance.
 - User accounts, saved data, backend/API of any kind
 - Live mortgage-rate feeds (requires paid API — Phase 2 discussion)
 - Non-US localization
+
+## 8. Unrelated project parked in this repo: `/sky-climber/`
+
+The `sky-climber/` folder is a **completely separate project** (a Thai-language
+mobile game, Phaser 4 + Capacitor). It is parked here only because the owner
+could not create a second repo yet.
+
+- It has **nothing to do with FinCalc Hub** — different stack, different market,
+  different language, different milestones.
+- When working on the game, read `sky-climber/CLAUDE.md` + `sky-climber/STATUS.md`
+  and ignore this file entirely. When working on FinCalc Hub, ignore `sky-climber/`.
+- Never mix the two: no shared deps, no shared config, no cross-imports.
+  The game must stay independent of FinCalc Hub so it can be moved out as-is.
+
+**Also parked here: `/shardfall/`** — a second Thai-language mobile game
+(three.js, a vertical digging/falling game). Same rule as `sky-climber/`: nothing
+to do with FinCalc Hub, and it reads `shardfall/CLAUDE.md` + `shardfall/STATUS.md`
+only. It is a separate npm project with its own `package.json`.
+
+**Also parked here: `/arcade-kit/`** — shared meta-systems (save, login rewards,
+missions, season pass, leaderboard, ads, IAP, menu widgets) used by `sky-climber/`
+and available to `shardfall/` and any future game in this repo. Same rule: nothing to do with FinCalc Hub,
+no shared deps or config with it, and it is not part of the calculator site's
+build. Moving the game out means moving `arcade-kit/` with it.

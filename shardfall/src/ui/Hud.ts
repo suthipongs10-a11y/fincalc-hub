@@ -1,0 +1,204 @@
+import { T, RULES } from '@/config/tuning';
+import { GUNS } from '@/config/guns';
+import type { Run } from '@/core/Run';
+import { BOSSES } from '@/config/bosses';
+import { bossHealth } from '@/core/Boss';
+import { paletteAtM } from '@/render/palette';
+import { toNextRestM } from '@/core/Zone';
+
+/** How far out the rest room starts counting down, in metres. */
+const REST_WARN_M = 40;
+import { t } from '@/i18n';
+
+/**
+ * The heads-up display, in HTML on top of the canvas.
+ *
+ * It writes to the DOM only when a number actually changes. At 60 fps the
+ * naive version would touch a dozen nodes every frame for values that change a
+ * few times a second, and the layout work would come out of the frame budget
+ * the game is being measured against.
+ */
+
+function bossNameOf(key: string): string {
+  return BOSSES.find((b) => b.key === key)?.name ?? 'hud.boss';
+}
+
+export class Hud {
+  private readonly root: HTMLElement;
+  private readonly depth: HTMLElement;
+  private readonly sub: HTMLElement;
+  private readonly rest: HTMLElement;
+  private readonly hearts: HTMLElement;
+  private readonly shield: HTMLElement;
+  private readonly ammo: HTMLElement;
+  private readonly gun: HTMLElement;
+  private readonly combo: HTMLElement;
+  private readonly boss: HTMLElement;
+  private readonly bossName: HTMLElement;
+  private readonly bossBar: HTMLElement;
+  private readonly air: HTMLElement;
+  private readonly airBar: HTMLElement;
+
+  private last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
+  private lastGun = '';
+  private lastPalette = '';
+  private lastCombo = 0;
+  private lastAir = Number.NaN;
+  private lastShield = -1;
+  private lastBoss = Number.NaN;
+  private lastRest = -1;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud';
+    this.root.hidden = true;
+    this.root.innerHTML =
+      '<div class="hud__bar">' +
+      '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
+      '<div class="hud__rest" hidden></div></div>' +
+      '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
+      '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
+      '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
+      '<div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
+
+    this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
+    this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
+    this.rest = this.root.querySelector('.hud__rest') as HTMLElement;
+    this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
+    this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
+    this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
+    this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
+    this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
+    this.boss = this.root.querySelector('.hud__boss') as HTMLElement;
+    this.bossName = this.boss.querySelector('span') as HTMLElement;
+    this.bossBar = this.boss.querySelector('i') as HTMLElement;
+    this.air = this.root.querySelector('.hud__air') as HTMLElement;
+    this.airBar = this.air.querySelector('i') as HTMLElement;
+    parent.append(this.root);
+  }
+
+  show(): void {
+    this.root.hidden = false;
+    this.invalidate();
+  }
+
+  hide(): void {
+    this.root.hidden = true;
+  }
+
+  /** Force every field to be rewritten — after a language switch or a new run. */
+  invalidate(): void {
+    this.last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
+    this.lastGun = '';
+    this.lastPalette = '';
+    this.lastCombo = -1;
+    // NaN, not -1: -1 is the value meaning "no air meter", so starting there
+    // would skip the first write and leave the bar however the markup left it.
+    this.lastAir = Number.NaN;
+    this.lastShield = -1;
+    this.lastBoss = Number.NaN;
+    this.lastRest = -1;
+  }
+
+  update(run: Run): void {
+    const p = run.player;
+    const metres = Math.max(0, Math.floor(run.depth));
+
+    if (metres !== this.last.depth) {
+      this.last.depth = metres;
+      this.depth.textContent = `${metres} ${t('hud.depth')}`;
+    }
+
+    const palette = paletteAtM(Math.max(0, run.depth)).key;
+    if (run.gems !== this.last.gems || palette !== this.lastPalette) {
+      this.last.gems = run.gems;
+      this.lastPalette = palette;
+      this.sub.textContent = `◆ ${run.gems} · ${t(palette)}`;
+    }
+
+    /*
+     * The rest room, announced before you are standing on it.
+     *
+     * Landing on one with no warning is what turned the first one the owner
+     * reached into "ผมมาหยุดที่ตรงนี้ทำอะไรไม่ได้" — an unbreakable floor
+     * appears, the dive stops, and nothing has said why. Counting it down for
+     * the last stretch makes it a destination instead of an obstruction.
+     */
+    const toRest = run.phase === 'diving' ? Math.ceil(toNextRestM(Math.max(0, run.depth))) : -1;
+    const showRest = toRest >= 0 && toRest <= REST_WARN_M;
+    if (showRest !== !this.rest.hidden || (showRest && toRest !== this.lastRest)) {
+      this.lastRest = toRest;
+      this.rest.hidden = !showRest;
+      if (showRest) this.rest.textContent = t('hud.restIn', { n: toRest });
+    }
+
+    if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {
+      this.last.hearts = p.hearts;
+      this.last.heartsMax = p.heartsMax;
+      const full = Math.max(0, p.hearts);
+      this.hearts.textContent = '♥'.repeat(full) + '♡'.repeat(Math.max(0, p.heartsMax - full));
+    }
+
+    if (run.shield !== this.lastShield) {
+      this.lastShield = run.shield;
+      // Shown only while it is holding something back, so the bar does not
+      // carry a permanent zero.
+      this.shield.textContent = run.shield > 0 ? '◈'.repeat(Math.min(3, run.shield)) : '';
+    }
+
+    if (p.ammoMax !== this.last.ammoMax) {
+      this.last.ammoMax = p.ammoMax;
+      this.last.ammo = -1;
+      this.ammo.replaceChildren(
+        ...Array.from({ length: p.ammoMax }, () => document.createElement('i'))
+      );
+    }
+    if (p.ammo !== this.last.ammo) {
+      this.last.ammo = p.ammo;
+      const pips = this.ammo.children;
+      for (let i = 0; i < pips.length; i++) pips[i].classList.toggle('is-spent', i >= p.ammo);
+    }
+
+    if (run.gunKey !== this.lastGun) {
+      this.lastGun = run.gunKey;
+      this.gun.textContent = t(GUNS[run.gunKey].key);
+      this.ammo.style.setProperty('--ammo-col', GUNS[run.gunKey].col);
+    }
+
+    // A boss bar, only while there is a boss. It is the one thing on screen
+    // that says how much longer this is going to take.
+    const health = run.boss?.alive ? Math.round(bossHealth(run.boss) * 100) : -1;
+    if (health !== this.lastBoss) {
+      this.lastBoss = health;
+      this.boss.hidden = health < 0;
+      if (health >= 0 && run.boss) {
+        this.bossBar.style.width = `${health}%`;
+        this.bossName.textContent = t(bossNameOf(run.boss.key));
+      }
+    }
+
+    // The air meter appears only where the player can drown, so the HUD never
+    // shows a bar that does nothing.
+    const drowning = run.biome.special === 'drowning';
+    const air = drowning ? Math.max(0, Math.round((p.air / p.airMax) * 100)) : -1;
+    if (air !== this.lastAir) {
+      this.lastAir = air;
+      this.air.hidden = !drowning;
+      if (drowning) {
+        this.airBar.style.width = `${air}%`;
+        this.air.classList.toggle('is-low', p.air <= RULES.air.warnAt);
+      }
+    }
+
+    if (p.combo !== this.lastCombo) {
+      this.lastCombo = p.combo;
+      const on = p.combo > 1;
+      this.combo.textContent = on ? `${t('hud.combo')} ×${p.combo}` : '';
+      this.combo.classList.toggle('is-on', on);
+      // Each of the three tiers gets its own colour, so the player learns which
+      // threshold they just crossed without reading anything.
+      this.combo.dataset.tier =
+        p.combo >= T.COMBO.heart ? 'heart' : p.combo >= T.COMBO.ammo ? 'ammo' : p.combo >= T.COMBO.gems ? 'gems' : '';
+    }
+  }
+}

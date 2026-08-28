@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-artifact/
+dist-ssr/
+*.local
+.DS_Store
+.vite/
+coverage/
+# Capacitor native projects are generated; keep them out until M6 decides otherwise
+android/
+ios/
+.smoke/
+.env.local
+.env
