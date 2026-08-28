@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
+import { buildAtlas, coloursFor, uvRect } from '@/render/pixel/atlas';
+import { ENEMY_KEYS } from '@/config/enemies';
+import { BOSSES } from '@/config/bosses';
+
+/**
+ * The sprites, and the sheet they are painted into.
+ *
+ * None of this needs a GPU or a DOM, which is the point of building the atlas
+ * as raw RGBA: the pixels checked here are the pixels the shader samples.
+ */
+
+/** Everything the renderer asks for by name. */
+const ITEM_KINDS = ['gem', 'heart', 'gun', 'ammo'];
+const OTHER = ['player', 'flame', 'bomb', 'boss.plate', 'boss.joint'];
+
+describe('the sprites', () => {
+  it('covers every enemy in the game', () => {
+    // Thirty enemies and twenty-nine sprites would quietly draw one of them as
+    // another one, which is the exact failure the whole change exists to fix.
+    const missing = ENEMY_KEYS.filter((k) => !ART[k]);
+    expect(missing, `enemies with no sprite: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('covers the bosses, the items and the player', () => {
+    for (const b of BOSSES) {
+      // The centipede is drawn from its plates and joints, not as one body.
+      if (b.segments) continue;
+      expect(ART[`boss.${b.key}`], b.key).toBeDefined();
+    }
+    for (const k of [...ITEM_KINDS, ...OTHER]) expect(ART[k], k).toBeDefined();
+  });
+
+  it('draws nothing the game never asks for', () => {
+    const wanted = new Set([
+      ...ENEMY_KEYS,
+      ...BOSSES.filter((b) => !b.segments).map((b) => `boss.${b.key}`),
+      ...ITEM_KINDS,
+      ...OTHER,
+    ]);
+    const extra = ART_KEYS.filter((k) => !wanted.has(k));
+    expect(extra, `sprites nothing draws: ${extra.join(', ')}`).toEqual([]);
+  });
+
+  it('is made of rectangular grids of legal characters', () => {
+    for (const key of ART_KEYS) {
+      const rows = ART[key].rows;
+      expect(rows.length, `${key} is empty`).toBeGreaterThan(3);
+      expect(rows.length, `${key} is taller than a cell`).toBeLessThanOrEqual(MAX_ART.h);
+      for (const row of rows) {
+        // A row longer than the first one spills into the neighbouring cell of
+        // the sheet and paints over another creature.
+        expect(row.length, `${key} has a ragged row: ${row}`).toBe(rows[0].length);
+        expect(row.length, `${key} is wider than a cell`).toBeLessThanOrEqual(MAX_ART.w);
+        for (const ch of row) {
+          expect(ART_CHARS.includes(ch), `${key} uses "${ch}"`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('draws a creature rather than a smudge', () => {
+    for (const key of ART_KEYS) {
+      const filled = ART[key].rows.join('').replace(/\./g, '').length;
+      const area = ART[key].rows.length * ART[key].rows[0].length;
+      // A quarter of the cell, at least. Anything sparser reads as a mark.
+      expect(filled / area, `${key} fills only ${filled}/${area}`).toBeGreaterThan(0.25);
+      expect(ART[key].rows.join('').includes('#'), `${key} has no outline`).toBe(true);
+    }
+  });
+
+  it('gives every enemy the colour its own table already gives it', () => {
+    // Silhouette here, colour in config/enemies.ts. If a sprite carried its own
+    // colours the two would drift, and a biome's palette would stop meaning
+    // anything.
+    for (const key of ENEMY_KEYS) {
+      expect(coloursFor(key).base, key).toBeGreaterThan(0);
+    }
+    expect(coloursFor('worm').base).toBe(0xe08fa8);
+    expect(coloursFor('stonegolem').base).toBe(0x6d4c41);
+    expect(coloursFor(`boss.naga`).base).toBe(0x66d9a5);
+  });
+});
+
+describe('the sheet', () => {
+  const atlas = buildAtlas();
+
+  it('fits every sprite into its own cell without overlapping', () => {
+    const seen: Array<{ key: string; x: number; y: number }> = [];
+    for (const key of ART_KEYS) {
+      const r = atlas.rects[key];
+      expect(r, key).toBeDefined();
+      expect(r.x + r.w, `${key} runs off the right`).toBeLessThanOrEqual(atlas.w);
+      expect(r.y + r.h, `${key} runs off the bottom`).toBeLessThanOrEqual(atlas.h);
+      const cell = { x: Math.floor(r.x / MAX_ART.w), y: Math.floor(r.y / MAX_ART.h) };
+      const clash = seen.find((s) => s.x === cell.x && s.y === cell.y);
+      expect(clash, `${key} shares a cell with ${clash?.key}`).toBeUndefined();
+      seen.push({ key, ...cell });
+    }
+  });
+
+  it('paints the pixels the art asks for, in the right places', () => {
+    const at = (x: number, y: number): number[] => {
+      const p = (y * atlas.w + x) * 4;
+      return [atlas.pixels[p], atlas.pixels[p + 1], atlas.pixels[p + 2], atlas.pixels[p + 3]];
+    };
+    for (const key of ART_KEYS) {
+      const r = atlas.rects[key];
+      const rows = ART[key].rows;
+      for (let y = 0; y < rows.length; y++) {
+        for (let x = 0; x < rows[y].length; x++) {
+          const opaque = at(r.x + x, r.y + y)[3] === 255;
+          expect(opaque, `${key} at ${x},${y}`).toBe(rows[y][x] !== '.');
+        }
+      }
+    }
+  });
+
+  it('uses the creature colour for `o` and a lighter one for `O`', () => {
+    const r = atlas.rects.worm;
+    const rows = ART.worm.rows;
+    const find = (ch: string): [number, number] => {
+      for (let y = 0; y < rows.length; y++) {
+        const x = rows[y].indexOf(ch);
+        if (x >= 0) return [x, y];
+      }
+      throw new Error(ch);
+    };
+    const px = ([x, y]: [number, number]): number[] => {
+      const p = ((r.y + y) * atlas.w + r.x + x) * 4;
+      return [atlas.pixels[p], atlas.pixels[p + 1], atlas.pixels[p + 2]];
+    };
+    const base = px(find('o'));
+    const light = px(find('O'));
+    expect(base).toEqual([0xe0, 0x8f, 0xa8]);
+    for (let i = 0; i < 3; i++) expect(light[i]).toBeGreaterThan(base[i]);
+  });
+
+  it('points a sprite at its own rows, and leaves the flip to the shader', () => {
+    /*
+     * The convention, and the reason it is pinned: the sheet is written
+     * top-down and a texture's v axis runs bottom-up, so exactly one flip has
+     * to happen. Doing it here, by returning `1 - (y + h) / H`, mirrors the
+     * whole sheet — every rect then lands on some other creature's cell, and
+     * the game drew the player as an upside-down piranha and the boss as three
+     * geckos. The flip belongs in the vertex shader, on the quad's own v.
+     */
+    for (const key of ART_KEYS) {
+      const r = atlas.rects[key];
+      expect(uvRect(atlas, key), key).toEqual([
+        r.x / atlas.w,
+        r.y / atlas.h,
+        r.w / atlas.w,
+        r.h / atlas.h,
+      ]);
+    }
+  });
+
+  it('stays small enough to be a rounding error in the build', () => {
+    // Forty-odd creatures for under 80 KB of RGBA, built at boot from text.
+    expect(atlas.pixels.length).toBeLessThan(100 * 1024);
+  });
+});
