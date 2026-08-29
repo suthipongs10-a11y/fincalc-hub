@@ -6,6 +6,7 @@ import { GUNS, GUN_KEYS } from '@/config/guns';
 import { STOCK, UPGRADES } from '@/config/items';
 import { BOSSES } from '@/config/bosses';
 import { MOUNTS } from '@/config/mounts';
+import { POWERS } from '@/config/powers';
 import thRaw from '@/i18n/th.json';
 import enRaw from '@/i18n/en.json';
 
@@ -105,6 +106,18 @@ describe('the tables cover the game', () => {
       expect(en[m.name], m.id).toBeTruthy();
       expect(th[m.blurb], m.id).toBeTruthy();
       expect(en[m.blurb], m.id).toBeTruthy();
+    }
+  });
+
+  it('names and explains every power-up', () => {
+    // The blurb is the whole answer to "ยัง งงๆ ว่าอะไรคืออะไร": a power-up is
+    // met once, mid-fall, and the line beside its name is the only place the
+    // game ever says what it does.
+    for (const pw of POWERS) {
+      expect(th[pw.name], pw.id).toBeTruthy();
+      expect(en[pw.name], pw.id).toBeTruthy();
+      expect(th[pw.blurb], pw.id).toBeTruthy();
+      expect(en[pw.blurb], pw.id).toBeTruthy();
     }
   });
 

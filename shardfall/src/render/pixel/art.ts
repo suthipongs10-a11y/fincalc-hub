@@ -849,6 +849,109 @@ const mountOtter: Art = {
 };
 
 
+// ---------------------------------------------------------------------------
+// 8. Power-ups. Small, because they lie on the floor next to crystals and
+//    hearts and have to be told apart from them at a glance while falling.
+// ---------------------------------------------------------------------------
+
+const powYantra: Art = {
+  rows: [
+    '########',
+    '#oaaaao#',
+    '#a#oo#a#',
+    '#aooooa#',
+    '#a#oo#a#',
+    '#oaaaao#',
+    '########',
+  ],
+  accent: 0x8b1a1a,
+};
+
+const powRaft: Art = {
+  rows: [
+    '.######.',
+    '#oxoxoxo',
+    '#oxoxoxo',
+    'axoxoxoa',
+    '#oxoxoxo',
+    '.######.',
+  ],
+  accent: 0x6b4b2a,
+};
+
+const powTime: Art = {
+  rows: [
+    '.######.',
+    '#wwwwww#',
+    '.#Oooo#.',
+    '..#oo#..',
+    '.#oooO#.',
+    '#wwwwww#',
+    '.######.',
+  ],
+};
+
+const powMagnet: Art = {
+  rows: [
+    '.##..##.',
+    '#Oo##oO#',
+    '#oo##oo#',
+    '#oo##oo#',
+    '#oooooo#',
+    '.#Oooo#.',
+    '..####..',
+  ],
+};
+
+const powWings: Art = {
+  rows: [
+    '.##....##.',
+    '#Ooo##ooO#',
+    '#oooooooo#',
+    '#xoo##oox#',
+    '.#o#..#o#.',
+    '..##..##..',
+  ],
+};
+
+const powBomb: Art = {
+  rows: [
+    '.....#a.',
+    '..###.a.',
+    '.#Oooo#.',
+    '#oooooo#',
+    '#Ooooox#',
+    '.#oxxx#.',
+    '..####..',
+  ],
+  accent: 0xffd23f,
+};
+
+const powStar: Art = {
+  rows: [
+    '...##...',
+    '..#oo#..',
+    '##oooo##',
+    '#oooooo#',
+    '.#oooo#.',
+    '.#o##o#.',
+    '.##..##.',
+  ],
+};
+
+const powGiant: Art = {
+  rows: [
+    '..####..',
+    '.#OwwO#.',
+    '#OowwooO',
+    '#owwwwo#',
+    '.######.',
+    '..#aa#..',
+    '..#aa#..',
+  ],
+  accent: 0xf3e0c0,
+};
+
 /**
  * Every sprite in the game, by key.
  *
@@ -918,6 +1021,16 @@ export const ART: Record<string, Art> = {
   'mount.beetle': mountBeetle,
   'mount.eel': mountEel,
   'mount.otter': mountOtter,
+
+  // power-ups
+  'power.yantra': powYantra,
+  'power.raft': powRaft,
+  'power.timecrystal': powTime,
+  'power.magnet': powMagnet,
+  'power.wings': powWings,
+  'power.pocketbomb': powBomb,
+  'power.star': powStar,
+  'power.giant': powGiant,
 };
 
 export const ART_KEYS = Object.keys(ART);

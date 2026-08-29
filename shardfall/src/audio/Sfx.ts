@@ -208,6 +208,19 @@ export class Sfx {
             this.tone(900, 0.1);
           }
           break;
+        case 'power':
+          // A rising three-note figure — the one sound in the game that only
+          // ever means something good, so it never has to be told apart from
+          // anything else.
+          this.tone(660, 0.08, 'sine', 0.08);
+          this.tone(880, 0.1, 'sine', 0.07);
+          this.tone(1320, 0.2, 'sine', 0.06);
+          break;
+        case 'powerEnd':
+          // And its mirror, quieter: something you had has stopped.
+          this.tone(520, 0.12, 'triangle', 0.05);
+          this.tone(330, 0.18, 'triangle', 0.04);
+          break;
         case 'hazard':
           // Each family sounds like what it does: steam hisses, a web is a
           // dull thud, mud is lower still, a column of bubbles rises.

@@ -139,6 +139,47 @@ try {
   await page.locator('.lang[data-lang="th"]').click();
   eq(await name(), th['game.title'], 'title after switching back to th');
 
+  // --- the guide: what everything is -------------------------------------
+
+  /*
+   * Checked here rather than only in a unit test because what can break it is
+   * not the data — that has its own test — but the page: a panel behind the
+   * canvas, a body that will not scroll, a row list that never gets rebuilt on
+   * a language switch. All three are invisible to vitest and obvious here.
+   */
+  await page.locator('.title__guide').click();
+  await page.waitForSelector('.guide:not([hidden])', { timeout: 3000 });
+  const guideRows = await page.locator('.guide__row').count();
+  // Six guns, eight power-ups, eight creatures, eight obstacles.
+  eq(guideRows, 30, 'rows in the guide');
+  eq(await page.locator('.guide__section').count(), 4, 'sections in the guide');
+  eq(
+    await page.locator('.guide__name').first().textContent(),
+    th['gun.pistol'],
+    'first row of the guide'
+  );
+  // It must be readable, not merely present: something has to be scrollable or
+  // thirty rows in 640 px means twenty of them are off the bottom for good.
+  const scrolls = await page.evaluate(() => {
+    const el = document.querySelector('.guide__body');
+    return el ? el.scrollHeight > el.clientHeight + 8 : false;
+  });
+  if (!scrolls) fail('the guide does not scroll — most of it cannot be reached');
+  await page.screenshot({ path: `${SHOTS}/6-guide.png` });
+
+  // Open, and the language switch behind it still reaches it.
+  await page.locator('.guide__close').click();
+  await page.waitForSelector('.guide[hidden]', { state: 'attached', timeout: 3000 });
+  await page.locator('.lang[data-lang="en"]').click();
+  await page.locator('.title__guide').click();
+  eq(
+    await page.locator('.guide__name').first().textContent(),
+    en['gun.pistol'],
+    'first row of the guide after switching to en'
+  );
+  await page.locator('.guide__close').click();
+  await page.locator('.lang[data-lang="th"]').click();
+
   // --- play: the run actually runs ---------------------------------------
 
   await page.locator('.title__play').click();

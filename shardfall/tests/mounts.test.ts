@@ -258,6 +258,7 @@ describe('the eight rules, each seen from outside', () => {
         vy: p.vy,
         alive: spike.alive,
         combo: p.combo,
+        vx: p.vx,
         riding: run.mount?.id ?? null,
       };
     };
@@ -278,6 +279,10 @@ describe('the eight rules, each seen from outside', () => {
      * separates "bounced off" from "that one cost me the pangolin".
      */
     expect(scaled.riding).toBe('pangolin');
+    // And sideways, not straight up. Straight up is a trampoline: the body
+    // comes down on the same spiked back and does it again forever, which is
+    // how twenty-three runs in six hundred ended on one stationary porcupine.
+    expect(Math.abs(scaled.vx), 'glanced off to one side').toBeGreaterThan(50);
     // Bounced, not stomped: it is still there and it paid no combo.
     expect(scaled.vy).toBeLessThan(0);
     expect(scaled.alive).toBe(true);

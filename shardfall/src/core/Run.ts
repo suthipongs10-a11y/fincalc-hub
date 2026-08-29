@@ -8,6 +8,7 @@ import {
   STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
 } from '@/config/items';
 import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
+import { POWER_IDS, powerOf, type Power, type PowerId } from '@/config/powers';
 import { zoneAtM } from './Zone';
 import { bossForZone } from '@/config/bosses';
 import {
@@ -52,7 +53,7 @@ export interface StepInput {
   press: boolean;
 }
 
-export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo' | 'mount';
+export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo' | 'mount' | 'power';
 
 export interface Item {
   x: number;
@@ -63,6 +64,16 @@ export interface Item {
   got: boolean;
   /** Which creature this is, when `kind` is 'mount'. */
   mount?: MountId;
+  /** Which power-up this is, when `kind` is 'power'. */
+  power?: PowerId;
+  /**
+   * Which gun this is, when `kind` is 'gun'.
+   *
+   * A specific one, always. A pod that hands over a random gun is a lottery;
+   * a pod you can see the colour of is a decision about whether the detour is
+   * worth it — which is what the owner asked for by naming Contra.
+   */
+  gun?: GunKey;
   /** Seconds before it can be picked up: a thrown creature runs first. */
   wait?: number;
 }
@@ -162,8 +173,28 @@ export class Run {
   private nextMountM: number = MOUNT.firstM;
   /** Hidden blocks the firefly has already pointed out, so it says it once. */
   private lit = new Set<number>();
+  /**
+   * Power-ups running, and the seconds left on each.
+   *
+   * The ones with no clock — a pocket bomb, which waits for a landing — sit
+   * here at `Infinity` until whatever spends them does. That keeps "is it on"
+   * a single question with a single answer, rather than two lists to forget
+   * to check.
+   */
+  readonly powers = new Map<PowerId, number>();
   /** The obstacle the player is standing in, so entering one is announced once. */
   private inHazard = '';
+  /**
+   * Seconds a rising column has been carrying the player.
+   *
+   * A column lifts, and then it gives out. Without this the bubbles were a
+   * trap rather than an obstacle: a body settles at a rise of about 210 px/s,
+   * bobs at the top of the column, and never comes down — twenty-two runs in
+   * six hundred ended that way and none of them was the level's fault.
+   */
+  private lifted = 0;
+  /** Seconds since the body was last inside a lifting column. */
+  private liftGap = 0;
   /** Enemies killed this run, for the upgrade that pays in hearts. */
   kills = 0;
   /** Combos the run may carry through a landing, from the combo upgrade. */
@@ -209,6 +240,52 @@ export class Run {
   /** Does the run have this upgrade? */
   has(id: UpgradeId): boolean {
     return this.upgrades.has(id);
+  }
+
+  /** Is this power-up running? */
+  on(id: PowerId): boolean {
+    return (this.powers.get(id) ?? 0) > 0;
+  }
+
+  /**
+   * The largest, or the smallest, value of one field across what is running.
+   *
+   * Two power-ups can be up at once, but they never multiply: two rafts are
+   * more raft, not slower water. A stack of multipliers is not something the
+   * player can read while falling, so the strongest single one wins.
+   *
+   * Which end is "strongest" depends on the field and cannot be guessed from
+   * the numbers — a bigger magnet is stronger, a smaller `calm` is stronger —
+   * so the caller says. Guessing it from the fallback is what the first
+   * version did, and it silently returned "nothing is running" for every
+   * field whose good direction is downward: the wings did not hold a fall,
+   * the raft did not slow the water, and the time crystal did nothing at all.
+   */
+  private strongest(
+    pick: (p: Power) => number | undefined,
+    fallback: number,
+    keep: (a: number, b: number) => number
+  ): number {
+    let out = fallback;
+    for (const id of this.powers.keys()) {
+      if (!this.on(id)) continue;
+      const v = pick(powerOf(id));
+      if (v !== undefined) out = keep(out, v);
+    }
+    return out;
+  }
+
+  private most(pick: (p: Power) => number | undefined, fallback: number): number {
+    return this.strongest(pick, fallback, Math.max);
+  }
+
+  private least(pick: (p: Power) => number | undefined, fallback: number): number {
+    return this.strongest(pick, fallback, Math.min);
+  }
+
+  /** How much slower everything hostile is moving. 1 when nothing is on. */
+  get slowFactor(): number {
+    return this.least((p) => p.slow, 1);
   }
 
   /** Which zone the player is in. One zone is one biome. */
@@ -406,12 +483,14 @@ export class Run {
   private drop(x: number, y: number, kind: ItemKind, pop: number = PROTO.gemPop): void {
     // Sideways as well as up: GDD section 3.2 asks drops to bounce out of the
     // block rather than rise from it, so a broken seam scatters.
-    this.items.push({
+    const it: Item = {
       x, y,
       vx: this.rng.play.range(-PLACEMENT.dropKickX, PLACEMENT.dropKickX),
       vy: pop,
       kind, got: false,
-    });
+    };
+    this.nameDrop(it);
+    this.items.push(it);
   }
 
   /**
@@ -475,6 +554,23 @@ export class Run {
       }
     }
     this.drop(x, y, 'gem', PROTO.boxPop);
+  }
+
+  /**
+   * Fill in which one a drop actually is.
+   *
+   * A gun and a power-up are both "one of several", and both have to be
+   * decided at the moment they leave the block rather than at the moment they
+   * are touched — that is the whole difference between a pod you can read on
+   * the way down and a surprise.
+   */
+  private nameDrop(it: Item): void {
+    if (it.kind === 'gun') {
+      it.gun = this.rng.play.pick(GUN_KEYS.filter((k) => k !== this.gunKey));
+    }
+    if (it.kind === 'power') {
+      it.power = this.rng.play.pick(POWER_IDS);
+    }
   }
 
   private kill(e: Enemy): void {
@@ -565,7 +661,9 @@ export class Run {
       px: this.px,
       py: this.py,
       time: this.time,
-      loopSpeed: loopSpeed(this.loop),
+      // A time crystal reaches everything hostile through this one number,
+      // which is the same number the loop uses to speed them up each pass.
+      loopSpeed: loopSpeed(this.loop) * this.slowFactor,
     };
   }
 
@@ -583,6 +681,9 @@ export class Run {
   private hurt(knock: number, reason: 'enemy' | 'spike'): void {
     const p = this.player;
     if (p.inv > 0) return;
+    // A star is the one thing that stops a hit before anything else is spent:
+    // not the creature, not the shield, not a heart.
+    if (this.on('star')) return;
     /*
      * The creature takes the hit and bolts.
      *
@@ -987,7 +1088,18 @@ export class Run {
     } else {
       p.vy += T.G * dt;
     }
-    p.vy = Math.min(p.vy, T.FALL_MAX);
+    /*
+     * Wings: a second, lower terminal velocity, for nothing.
+     *
+     * Applied here rather than earlier for the same reason `FALL_MAX` is —
+     * it is a cap on how fast a body may end a step falling, not a nudge
+     * before gravity gets its turn, and a cap applied before gravity is a cap
+     * the player never actually falls at. The magazine is the resource the
+     * whole control scheme runs on (GDD section 1), so ten seconds of holding
+     * the fall without spending it is a real change rather than a small one.
+     */
+    const glide = this.least((pw) => pw.glide, Infinity);
+    p.vy = Math.min(p.vy, glide, T.FALL_MAX);
 
     // --- move ---
     moveX(p, this.grid, dt);
@@ -1005,6 +1117,13 @@ export class Run {
       else p.combo = 0;
       p.squash = 0.7;
       refill(p);
+      // A pocket bomb is spent by landing, which is what makes it a decision:
+      // you choose where it goes off by choosing where to come down.
+      if (this.on('pocketbomb')) {
+        this.powers.delete('pocketbomb');
+        this.emit({ t: 'powerEnd', id: 'pocketbomb' });
+        this.blastAt(this.px, p.y + p.h);
+      }
       // Twin modules swap on every landing, so the run alternates two guns
       // without a button — the same constraint the whole scheme is built on.
       if (this.gunKeyB) {
@@ -1047,7 +1166,14 @@ export class Run {
         else this.enterRest();
       }
     }
+    // Big: the body itself breaks what it moves through. Run AFTER the move,
+    // so it clears the ground the player has already been stopped by rather
+    // than the ground they are about to reach — which is what makes it feel
+    // like shouldering through a wall instead of teleporting past one.
+    if (this.on('giant')) this.smash();
+
     tickTimers(p, dt);
+    this.stepPowers(dt);
     this.stepHazards(dt);
     this.stepMount();
     this.stepBiomeRule(dt);
@@ -1072,6 +1198,13 @@ export class Run {
       if (e.role !== 'flier' && e.y > this.waterY + 2000) e.alive = false;
       if (p.inv > 0 || !overlaps(p, e)) continue;
 
+      // A star kills whatever it touches, from any side. It is the only time
+      // in the game a spiked back is not a problem.
+      if (this.on('star')) {
+        this.kill(e);
+        continue;
+      }
+
       const fromTop = p.vy > 0 && p.y + p.h - e.y < PROTO.stompReach;
       if (fromTop && stompable(e)) {
         e.alive = false;
@@ -1094,7 +1227,18 @@ export class Run {
          * turned it into a stomp would delete one of the five roles the whole
          * bestiary is built from.
          */
+        /*
+         * Off, and to one side.
+         *
+         * Straight up was a trampoline: the player came down on the same
+         * spiked back, bounced again, and did it forever — the bot found one
+         * stationary porcupine that ended twenty-three runs in six hundred by
+         * sitting under a pangolin. Glancing off sends the body down beside
+         * the thing rather than back onto it, which is also what bouncing off
+         * something looks like.
+         */
         p.vy = -T.STOMP_BOUNCE * MOUNT.armourBounce;
+        p.vx = (this.px < e.x + e.w / 2 ? -1 : 1) * PROTO.hurtKnock;
         p.squash = 1.2;
         this.emit({ t: 'clang', x: e.x + e.w / 2, y: e.y });
       } else if (fromTop) {
@@ -1121,8 +1265,15 @@ export class Run {
     // rest rather than a shop counter you are being chased past.
     if (this.phase === 'diving') {
       const slow = this.has('slowwater') ? 1 - ZONE.slowWater : 1;
-      // An otter swims with it rather than away from it.
-      const calm = this.mount?.calm ?? 1;
+      // An otter swims with it rather than away from it; a raft rides it; a
+      // time crystal holds it with everything else. The strongest one wins
+      // rather than all three multiplying, so the player can read what is
+      // helping them.
+      const calm = Math.min(
+        this.mount?.calm ?? 1,
+        this.least((pw) => pw.calm, 1),
+        this.slowFactor
+      );
       this.waterY += waterSpeed(this.depth, p.y, this.waterY) * slow * calm * dt;
       if (drowned(this.waterY, p.y)) this.gameOver('water');
     }
@@ -1271,13 +1422,52 @@ export class Run {
       if (p.vy > hold) p.vy = hold;
       p.vx = Math.max(-hold, Math.min(hold, p.vx));
     }
-    if (lift > 0) p.vy = approach(p.vy, -lift, HAZARD.liftGrab, dt);
+    if (lift > 0) {
+      // It carries, then it gives out. Whatever is left of the burst is what
+      // it can still push with, so the last of a column feels like the last
+      // of it rather than switching off.
+      this.lifted = Math.min(HAZARD.liftHold, this.lifted + dt);
+      this.liftGap = 0;
+      const left = 1 - this.lifted / HAZARD.liftHold;
+      if (left > 0) p.vy = approach(p.vy, -lift * left, HAZARD.liftGrab, dt);
+    } else {
+      // Out of it: the column refills twice as fast as it empties, so leaving
+      // one and coming back is worth doing. But properly out of it — a body
+      // settled on the lip of a column leaves it and re-enters every couple of
+      // steps, and refilling on those would mean the burst never ran down.
+      this.liftGap += dt;
+      if (this.liftGap >= HAZARD.liftRest) this.lifted = Math.max(0, this.lifted - dt * 2);
+    }
     if (harm) this.hurt(0, 'spike');
 
     // Announced on the way in, not on every frame spent inside.
     if (name !== this.inHazard) {
       this.inHazard = name;
       if (name) this.emit({ t: 'hazard', x: this.px, y: this.py, kind: name });
+    }
+  }
+
+  /**
+   * Everything the player's own body is touching comes apart.
+   *
+   * One cell of slack around the box, so a body pressed against a wall clears
+   * it rather than grinding along it. Bedrock and the rest floor still hold —
+   * being big is not being allowed everywhere, and a rest room you could
+   * shoulder through would stop being a room.
+   */
+  private smash(): void {
+    const p = this.player;
+    // A whole cell of slack each way, counted in cells rather than pixels: a
+    // 20 px body sits inside a 24 px column, so "two pixels out" is usually
+    // still the same column and the wall it is pressed against never breaks.
+    const c0 = Math.floor(p.x / T.TILE) - 1;
+    const c1 = Math.floor((p.x + p.w - 1) / T.TILE) + 1;
+    const r0 = Math.floor(p.y / T.TILE) - 1;
+    const r1 = Math.floor((p.y + p.h - 1) / T.TILE) + 1;
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (breakable(this.grid.tile(c, r))) this.damageTile(c, r, 255);
+      }
     }
   }
 
@@ -1455,7 +1645,8 @@ export class Run {
       }
       // A dung beetle rolls things toward itself, which is the answer to ice:
       // you cannot stop where you meant to, so the crystals come to you.
-      const reach = PROTO.pickupRadius * (this.mount?.magnet ?? 1);
+      const reach =
+      PROTO.pickupRadius * (this.mount?.magnet ?? 1) * this.most((p) => p.magnet, 1);
       if (Math.hypot(this.px - it.x, this.py - it.y) < reach) {
         it.got = true;
         this.collect(it);
@@ -1501,16 +1692,60 @@ export class Run {
       this.emit({ t: 'mount', x: it.x, y: it.y, id: it.mount });
       return;
     }
+    if (it.kind === 'power' && it.power) {
+      this.takePower(it.power);
+      return;
+    }
     if (it.kind === 'gun') {
-      const others = GUN_KEYS.filter((k) => k !== this.gunKey);
-      this.gunKey = this.rng.play.pick(others);
+      // The one on the pod, not a fresh roll: what you saw is what you get.
+      this.gunKey = it.gun ?? this.rng.play.pick(GUN_KEYS.filter((k) => k !== this.gunKey));
       // The new gun brings its own magazine, but rounds earned at combo 15 are
       // the run's, not the gun's — losing them to a lucky ? box would punish
       // the player for picking up a reward.
       p.ammoMax = GUNS[this.gunKey].ammo + p.ammoBonus;
       refill(p);
     }
-    this.emit({ t: 'pickup', x: it.x, y: it.y, kind: it.kind });
+    this.emit({
+      t: 'pickup', x: it.x, y: it.y, kind: it.kind,
+      ...(it.gun ? { gun: it.gun } : {}),
+    });
+  }
+
+  /**
+   * Take a power-up.
+   *
+   * The ones with a clock start it, or restart it if the same one is already
+   * running — a second star should feel like more star, not like nothing. The
+   * ones without a clock either happen here and are gone (the yantra shoves
+   * the water down) or wait at `Infinity` for whatever spends them.
+   */
+  private takePower(id: PowerId): void {
+    const power = powerOf(id);
+    if (power.push !== undefined) {
+      // Straight down, and never upward: a player who is already far ahead
+      // keeps the lead they earned, exactly as the rest room does.
+      this.waterY = Math.min(this.waterY, this.player.y - T.H * power.push);
+    } else {
+      this.powers.set(id, power.seconds > 0 ? power.seconds : Infinity);
+    }
+    this.emit({
+      t: 'power', x: this.px, y: this.py, id, seconds: power.seconds,
+    });
+  }
+
+  /** Count the clocks down, and say when one runs out. */
+  private stepPowers(dt: number): void {
+    if (this.powers.size === 0) return;
+    for (const [id, left] of this.powers) {
+      if (!Number.isFinite(left)) continue;
+      const next = left - dt;
+      if (next > 0) {
+        this.powers.set(id, next);
+        continue;
+      }
+      this.powers.delete(id);
+      this.emit({ t: 'powerEnd', id });
+    }
   }
 
   /** Drain the events collected since the last call. */

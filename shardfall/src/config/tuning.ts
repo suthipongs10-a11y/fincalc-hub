@@ -60,7 +60,7 @@ export const T = {
    * than `rubberGap` screens ahead it closes the gap at `rubberK` of the
    * surplus, so running away is possible but never permanent.
    */
-  WATER: { base: 26, perM: 0.32, maxBonus: 70, rubberGap: 1.05, rubberK: 0.25 },
+  WATER: { base: 17, perM: 0.2, maxBonus: 50, rubberGap: 1.4, rubberK: 0.18 },
 
   /** Metres per zone, between rest rooms. */
   ZONE_M: 120,
@@ -226,9 +226,9 @@ export const PLACEMENT = {
 
   /** A ? block's contents, dropped when it pops. GDD section 4.4, trimmed to
    *  what exists at M2: coins, ammo, hearts, and a different gun. */
-  boxDrops: { gem: 0.45, ammo: 0.2, heart: 0.15, gun: 0.2 },
+  boxDrops: { gem: 0.45, ammo: 0.2, heart: 0.13, gun: 0.11, power: 0.11 },
   /** A hidden block pays better than a ? — that is the reason to look for it. */
-  hiddenDrops: { gem: 0.15, ammo: 0.15, heart: 0.3, gun: 0.4 },
+  hiddenDrops: { gun: 0.35, power: 0.3, heart: 0.15, gem: 0.2 },
 
   /** TNT clears this radius in cells (1 = the 3x3 GDD asks for). */
   blastRadius: 1,
@@ -392,6 +392,33 @@ export const HAZARD = {
    * water visibly carrying you back up the shaft.
    */
   liftGrab: 24,
+  /**
+   * How long a rising column will carry one body, in seconds.
+   *
+   * A column that never lets go is not an obstacle, it is a trap: a body that
+   * settles at a rise of 210 px/s and does nothing bobs at the top of it
+   * forever, and the bot found twenty-two runs in six hundred ending exactly
+   * that way. Bubbles come in bursts, so this one does too — it carries for a
+   * couple of seconds, gives out, and lets you sink through. Leave it and it
+   * recharges at twice that rate, so a column is worth re-entering.
+   */
+  liftHold: 2.2,
+  /**
+   * How long the body must be properly clear before the column refills.
+   *
+   * Without it "leave it and it recharges" had a hole in it, and the bot fell
+   * in: a column pushes until the push balances gravity, and the balance point
+   * sits on a tile seam, so a settled body overlaps the lifting cell for part
+   * of a step and clears it for the rest. Refilling on every one of those
+   * clear steps meant the burst never ran down — seed 1097 hovered on the lip
+   * of a vent in a one-cell pocket for the rest of its run, which is exactly
+   * the trap `liftHold` exists to prevent, reached by the other door.
+   *
+   * Short enough that a column really is worth re-entering — the wait is under
+   * a third of the 2.2 s it then carries you — and long enough that a seam,
+   * where the gaps last a step or two, never counts as leaving.
+   */
+  liftRest: 0.7,
 } as const;
 
 /**

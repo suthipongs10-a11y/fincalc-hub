@@ -4,6 +4,7 @@ import { buildAtlas, coloursFor, uvRect } from '@/render/pixel/atlas';
 import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
 import { MOUNT_IDS } from '@/config/mounts';
+import { POWER_IDS } from '@/config/powers';
 
 /**
  * The sprites, and the sheet they are painted into.
@@ -16,6 +17,8 @@ import { MOUNT_IDS } from '@/config/mounts';
 const ITEM_KINDS = ['gem', 'heart', 'gun', 'ammo'];
 /** A creature is drawn twice: loose on the floor, and under the player. */
 const MOUNT_KEYS = MOUNT_IDS.map((id) => `mount.${id}`);
+/** A power-up is drawn lying on the floor, and again on the HUD while it runs. */
+const POWER_KEYS = POWER_IDS.map((id) => `power.${id}`);
 const OTHER = ['player', 'flame', 'bomb', 'boss.plate', 'boss.joint'];
 
 describe('the sprites', () => {
@@ -32,7 +35,9 @@ describe('the sprites', () => {
       if (b.segments) continue;
       expect(ART[`boss.${b.key}`], b.key).toBeDefined();
     }
-    for (const k of [...ITEM_KINDS, ...MOUNT_KEYS, ...OTHER]) expect(ART[k], k).toBeDefined();
+    for (const k of [...ITEM_KINDS, ...MOUNT_KEYS, ...POWER_KEYS, ...OTHER]) {
+      expect(ART[k], k).toBeDefined();
+    }
   });
 
   it('draws nothing the game never asks for', () => {
@@ -41,6 +46,7 @@ describe('the sprites', () => {
       ...BOSSES.filter((b) => !b.segments).map((b) => `boss.${b.key}`),
       ...ITEM_KINDS,
       ...MOUNT_KEYS,
+      ...POWER_KEYS,
       ...OTHER,
     ]);
     const extra = ART_KEYS.filter((k) => !wanted.has(k));
@@ -166,7 +172,15 @@ describe('the sheet', () => {
   });
 
   it('stays small enough to be a rounding error in the build', () => {
-    // Forty-odd creatures for under 80 KB of RGBA, built at boot from text.
-    expect(atlas.pixels.length).toBeLessThan(100 * 1024);
+    /*
+     * Nothing here ships: the sheet is painted at boot from the text grids in
+     * `art.ts`, so this is one small texture in GPU memory rather than bytes
+     * in the 40 MB app budget (CLAUDE.md section 3). The cap is here to catch
+     * the cell size quietly doubling, not to ration sprites — the cast has
+     * gone from forty creatures to fifty-seven with the creatures you ride and
+     * the power-ups, and it is still smaller than a single 256x256 texture.
+     */
+    expect(atlas.pixels.length).toBeLessThan(256 * 1024);
+    expect(atlas.w * atlas.h * 4).toBe(atlas.pixels.length);
   });
 });

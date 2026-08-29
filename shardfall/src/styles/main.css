@@ -86,6 +86,34 @@
   --rock-dark: #120d1a;
   --steel: #8f96ab;
 
+  /*
+   * The three button colours, by what the button DOES.
+   *
+   * The owner asked for bright orange, green and blue — "ปุ่ม ui พยายามใช้สีส้ม
+   * เขียว ฟ้า ให้สดใส" — and the useful way to spend three colours is on three
+   * kinds of action rather than on three places. Orange goes, green takes,
+   * blue navigates, everywhere in the game, so a player learns the colour once
+   * and never has to read a button twice.
+   *
+   * Each is a family rather than a single value because every button in here
+   * is a stamped plate: a lit top edge, the face, and a shadowed base. One hex
+   * value would flatten all of them.
+   */
+  --go: #ff9d2e;
+  --go-lit: #ffc47d;
+  --go-dim: #c2620a;
+  --go-ink: #3a1d00;
+
+  --take: #3ad884;
+  --take-lit: #97f2c0;
+  --take-dim: #14874c;
+  --take-ink: #04301b;
+
+  --nav: #38b6ff;
+  --nav-lit: #96dcff;
+  --nav-dim: #0b6ba6;
+  --nav-ink: #032738;
+
   /* The chamfer. Cut corners read as cut stone; rounded ones read as an app. */
   --cut: 7px;
   --plate: polygon(
@@ -245,9 +273,9 @@ body {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #2a1a05;
+  color: var(--go-ink);
   background:
-    linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+    linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
@@ -300,9 +328,9 @@ body {
 
 /* The language you are in is the one struck in ore. */
 .lang[aria-pressed='true'] {
-  border-color: var(--ore-lit);
-  background: linear-gradient(180deg, var(--ore-lit), var(--ore) 60%, var(--ore-dim));
-  color: #2a1a05;
+  border-color: var(--nav-lit);
+  background: linear-gradient(180deg, var(--nav-lit), var(--nav) 60%, var(--nav-dim));
+  color: var(--nav-ink);
 }
 
 /* ---------------------------------------------------------------- debug --- */
@@ -421,6 +449,18 @@ body {
 
 .hud__mount[hidden] {
   display: none;
+}
+
+/* Everything running, with its clock. Empty most of the time, so it takes no
+   room when there is nothing to say. */
+.hud__powers {
+  margin-top: 3px;
+  max-width: 210px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffd23f;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
 }
 
 .hud__right {
@@ -552,8 +592,8 @@ body {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #2a1a05;
-  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+  color: var(--go-ink);
+  background: linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
 }
@@ -728,8 +768,10 @@ body {
   clip-path: var(--plate);
   /* A slab with a lit top edge, a shadowed base, and a seam of ore down the
      left — the same three cues the blocks in the world are drawn with. */
+  /* The seam down the left says what the row is for: green to take, blue to
+     buy. Each kind sets it below. */
   background:
-    linear-gradient(90deg, var(--ore-dim) 0 3px, transparent 3px),
+    linear-gradient(90deg, var(--seam, var(--ore-dim)) 0 3px, transparent 3px),
     linear-gradient(180deg, var(--rock-lit) 0 1px, var(--rock) 1px 100%);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
   color: var(--ink);
@@ -741,7 +783,7 @@ body {
 .stall:active {
   transform: translateY(2px);
   background:
-    linear-gradient(90deg, var(--ore) 0 3px, transparent 3px),
+    linear-gradient(90deg, var(--seam-lit, var(--ore)) 0 3px, transparent 3px),
     linear-gradient(180deg, #3a3247 0 1px, #2e2739 1px 100%);
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5);
 }
@@ -767,9 +809,24 @@ body {
   color: var(--warn);
 }
 
+.card {
+  --seam: var(--take-dim);
+  --seam-lit: var(--take);
+}
+
+.card__name {
+  color: var(--take-lit);
+}
+
 .stall {
+  --seam: var(--nav-dim);
+  --seam-lit: var(--nav);
   grid-template-columns: 1fr auto;
   align-items: center;
+}
+
+.stall__name {
+  color: var(--nav-lit);
 }
 
 .stall__name { grid-column: 1; }
@@ -780,7 +837,7 @@ body {
   grid-row: 1 / span 2;
   font-size: 14px;
   font-weight: 700;
-  color: #7ff6ff;
+  color: var(--nav-lit);
   font-variant-numeric: tabular-nums;
 }
 
@@ -800,8 +857,8 @@ body {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #2a1a05;
-  background: linear-gradient(180deg, var(--ore-lit) 0%, var(--ore) 42%, var(--ore-dim) 100%);
+  color: var(--go-ink);
+  background: linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
 }
@@ -845,4 +902,156 @@ body {
   background: linear-gradient(90deg, #ff5c7c, #ffb038);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 92, 124, 0.5);
   transition: width 0.2s ease;
+}
+
+/* ------------------------------------------------------------------ guide --- */
+
+/*
+ * "What is what" — the cast list.
+ *
+ * The owner's words after playing a build with four new systems in it were
+ * "ยัง งงๆ ว่าอะไรคืออะไร", and no amount of naming things as they fly past
+ * fixes that: a name you see once at 600 px/s is not a name you learned. This
+ * is a page you can sit on. It scrolls, because thirty rows never fit 640 px,
+ * and each row leads with the thing's own colour so the panel and the shaft
+ * agree about what a green pod is.
+ */
+.title__guide {
+  margin-top: 10px;
+  min-width: 140px;
+  padding: 9px 20px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--nav-ink);
+  background:
+    linear-gradient(180deg, var(--nav-lit) 0%, var(--nav) 42%, var(--nav-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.title__guide:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+}
+
+.guide {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px 12px;
+  gap: 10px;
+  background: linear-gradient(180deg, var(--rock-dark) 0%, var(--bg) 100%);
+  pointer-events: auto;
+}
+
+/*
+ * `display: flex` above beats the browser's own `[hidden] { display: none }`,
+ * so without this the closed panel is still there: a transparent sheet across
+ * the whole title screen swallowing every tap, which is the second time in two
+ * sessions that a panel has quietly eaten the controls behind it. Every other
+ * panel in here carries the same line — smoke catches it, and it caught this.
+ */
+.guide[hidden] {
+  display: none;
+}
+
+.guide__title {
+  margin: 0;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+/* The one scrolling region in the game. Momentum on, so a thumb flick works. */
+.guide__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+/*
+ * Section headings carry the family rule, not just a word: "guns — take the
+ * pod, swap at once" says the one thing you have to know about all six, so the
+ * six rows below only have to say what makes each different.
+ */
+.guide__section {
+  margin: 12px 0 2px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: var(--take-lit);
+}
+
+.guide__section:first-child {
+  margin-top: 0;
+}
+
+.guide__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 8px;
+  clip-path: var(--plate);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* The chip is the thing's own paint, straight off the config table. */
+.guide__chip {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  clip-path: var(--plate);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.62);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.guide__name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.guide__blurb {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+
+.guide__close {
+  flex: none;
+  align-self: center;
+  min-width: 140px;
+  padding: 11px 24px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--go-ink);
+  background:
+    linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.guide__close:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
 }

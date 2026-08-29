@@ -1,4 +1,5 @@
 import { getLang, LANGS, setLang, t, type Lang } from '@/i18n';
+import { Guide } from '@/ui/Guide';
 
 /**
  * The title screen.
@@ -11,6 +12,11 @@ import { getLang, LANGS, setLang, t, type Lang } from '@/i18n';
  * The how-to lines are here rather than in a tutorial because the whole control
  * scheme is three sentences long; section 1's "one finger" pillar only holds if
  * the player never has to be taught it twice.
+ *
+ * What the how-to lines cannot carry is the cast: six guns, eight power-ups,
+ * eight creatures and eight obstacles, which is far past three sentences. Those
+ * live behind the guide button, so the title stays a title and the player who
+ * wants to know what a green pod was has somewhere to go.
  */
 
 export interface TitleOptions {
@@ -32,6 +38,8 @@ export class Title {
   private readonly name: HTMLElement;
   private readonly tagline: HTMLElement;
   private readonly play: HTMLButtonElement;
+  private readonly guideBtn: HTMLButtonElement;
+  private readonly guide: Guide;
   private readonly langLabel: HTMLElement;
   private readonly langs: HTMLButtonElement[] = [];
   private readonly howto: HTMLElement[] = [];
@@ -60,6 +68,12 @@ export class Title {
     this.play.type = 'button';
     this.play.addEventListener('click', () => this.leave());
 
+    this.guide = new Guide(parent);
+    this.guideBtn = document.createElement('button');
+    this.guideBtn.className = 'title__guide';
+    this.guideBtn.type = 'button';
+    this.guideBtn.addEventListener('click', () => this.guide.show());
+
     const list = document.createElement('ul');
     list.className = 'title__howto';
     for (const key of HOWTO_KEYS) {
@@ -85,7 +99,7 @@ export class Title {
       this.langs.push(btn);
     }
 
-    this.root.append(langs, mark, this.name, this.tagline, this.play, list);
+    this.root.append(langs, mark, this.name, this.tagline, this.play, this.guideBtn, list);
     parent.append(this.root);
     this.refresh();
   }
@@ -95,6 +109,8 @@ export class Title {
     this.name.textContent = t('game.title');
     this.tagline.textContent = t('game.subtitle');
     this.play.textContent = t('title.play');
+    this.guideBtn.textContent = t('title.guide');
+    if (this.guide.visible) this.guide.refresh();
     this.langLabel.textContent = t('title.language');
     for (const li of this.howto) li.textContent = t(li.dataset.i18n ?? '');
     const current = getLang();
@@ -112,6 +128,7 @@ export class Title {
 
   /** Fade out, then hand over. The fade is 250ms; see `.title` in main.css. */
   private leave(): void {
+    this.guide.hide();
     this.root.classList.add('is-leaving');
     globalThis.setTimeout(() => {
       this.root.hidden = true;

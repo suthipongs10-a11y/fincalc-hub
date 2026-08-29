@@ -67,6 +67,43 @@ function nearestCol(run: Run, row: number, from: number, ok: (t: number) => bool
   return null;
 }
 
+/** The nearest column, out from `from`, that satisfies a test on the column. */
+function nearestColWhere(run: Run, from: number, ok: (c: number) => boolean): number | null {
+  for (let d = 0; d < T.COLS; d++) {
+    if (from - d > 0 && ok(from - d)) return from - d;
+    if (from + d < T.COLS - 1 && ok(from + d)) return from + d;
+  }
+  return null;
+}
+
+/**
+ * The first thing that would stop a fall down this column, within reach.
+ *
+ * "What is directly under the boots" is the wrong question wherever the answer
+ * is "nothing, for a moment". Seed 1123 put a single bedrock block in mid-shaft
+ * with gravel either side of the body: nothing under the boots, so the bot saw
+ * nothing to steer around, jumped straight up, landed on the same block and did
+ * it again for eleven seconds. Looking down the column says what the fall will
+ * actually meet, which is what the decision needed all along.
+ *
+ * EMPTY when there is nothing within reach — the honest answer to "you may fall
+ * a while yet", and one every caller already treats as no reason to steer.
+ */
+const LOOK_DOWN = 6;
+function firstFloor(run: Run, col: number, from: number): number {
+  for (let r = from; r < from + LOOK_DOWN; r++) {
+    const tile = run.grid.tile(col, r);
+    if (!free(tile)) return tile;
+  }
+  return EMPTY;
+}
+
+/** A column whose floor the boots can get through, rather than bounce off. */
+function diggable(run: Run, col: number, from: number): boolean {
+  const tile = firstFloor(run, col, from);
+  return free(tile) || breakable(tile);
+}
+
 /** Steer so the player's centre lands in the middle of `col`. */
 function alignTo(col: number, centre: number, tolerance: number): number {
   const want = col * T.TILE + T.TILE / 2;
@@ -191,7 +228,15 @@ function decide(run: Run): StepInput {
       const dirX = alignTo(soft, centre, 3);
       return { hold: false, dirX, press: dirX === 0 };
     }
-    return { hold: false, dirX: 0, press: true };
+    /*
+     * Nothing at boot level the body can walk to: it is in a pocket, with
+     * something unbreakable underneath and a wall at body height each side.
+     * A jump straight up lands it back in the same pocket, which is the whole
+     * of a stall — so jump *towards* the nearest floor it could dig, and let
+     * the airborne rule keep going that way. The jump is what clears the wall.
+     */
+    const out = nearestColWhere(run, col, (c) => diggable(run, c, floor));
+    return { hold: false, dirX: out === null ? 0 : Math.sign(out - col), press: true };
   }
 
   /*
@@ -208,7 +253,16 @@ function decide(run: Run): StepInput {
   // The same rows the rules themselves read, top of the box to bottom of it.
   // Checking only the middle missed a body whose feet were in the column and
   // whose waist was above it, which is exactly where one settles.
-  const rows = [Math.floor(p.y / T.TILE), Math.floor((p.y + p.h - 1) / T.TILE)];
+  const rows = [
+    Math.floor(p.y / T.TILE),
+    Math.floor((p.y + p.h - 1) / T.TILE),
+    // And the row under the feet, which is where a settled body actually is.
+    // A column pushes until the push balances gravity, and the balance point
+    // sits on the seam: the body overlaps the lifting cell for part of a step
+    // and clears it for the rest. Seed 1097 bobbed on that seam for seven
+    // seconds while a scan of the body alone reported open air.
+    Math.floor((p.y + p.h + 2) / T.TILE),
+  ];
   const cols = [Math.floor(p.x / T.TILE), Math.floor((p.x + p.w - 1) / T.TILE)];
   let dirX = 0;
   // Every cell the body actually touches, which is what the rules read too. A
@@ -228,8 +282,8 @@ function decide(run: Run): StepInput {
     // Straight out of it, whichever side is nearer. A rising column is a few
     // cells wide at most, so there is no need to look for anything better.
     dirX = centre <= inColumn * T.TILE + T.TILE / 2 ? -1 : 1;
-  } else if (!breakable(run.grid.tile(col, under)) && !free(run.grid.tile(col, under))) {
-    const soft = nearestCol(run, under, col, (t) => free(t) || breakable(t));
+  } else if (!diggable(run, col, under)) {
+    const soft = nearestColWhere(run, col, (c) => diggable(run, c, under));
     if (soft !== null) dirX = alignTo(soft, centre, 3);
   }
   return { hold: true, dirX, press: false };
@@ -352,8 +406,11 @@ function playOne(seed: number): Report {
       const p = run.player;
       const col = Math.floor((p.x + p.w / 2) / T.TILE);
       const r0 = Math.floor(p.y / T.TILE);
-      console.log(`  player col ${col}, rows ${r0 - 3}..${r0 + 3}`);
-      for (let r = r0 - 3; r <= r0 + 3; r++) {
+      // Down further than up: a stall is nearly always a floor the bot could
+      // not get through, and the floor is below. Three rows of headroom is
+      // enough to see where it came from.
+      console.log(`  player col ${col}, rows ${r0 - 3}..${r0 + 8}`);
+      for (let r = r0 - 3; r <= r0 + 8; r++) {
         let line = '';
         for (let c = 0; c < T.COLS; c++) {
           const t = run.grid.tile(c, r);

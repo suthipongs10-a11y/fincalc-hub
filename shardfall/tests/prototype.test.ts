@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { T, PROTO } from '@/config/tuning';
-import { GUNS, GUN_KEYS } from '@/config/guns';
+import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
 
 /**
  * The port against the thing it is a port of.
@@ -81,10 +81,17 @@ describe('the port matches prototype v3', () => {
   /*
    * The water is the one place the port deliberately leaves the prototype, and
    * it is here rather than deleted so the gap stays a decision instead of
-   * becoming drift. The owner played the built game and asked for it: "น้ำไม่
-   * ต้องเร่งให้ลงมาไวขนาดนี้ก็ได้ครับ". Every number below is slower than v3
-   * and the shape of the rule is untouched — a floor that grows with depth,
-   * plus a rubber band on a player who is far ahead.
+   * becoming drift. The owner played the built game and asked for it twice:
+   * "น้ำไม่ต้องเร่งให้ลงมาไวขนาดนี้ก็ได้ครับ", and then again once the game
+   * had enough in it to want to look at — "น้ำไม่ต้องลงมาเร็วขนาดนี้ครับ จะได้
+   * เล่นให้ได้นานๆ ... เพราะกำลังสนุกๆ แต่น้ำมาไวเกินไป". Every number below
+   * is slower than v3 and the shape of the rule is untouched — a floor that
+   * grows with depth, plus a rubber band on a player who is far ahead.
+   *
+   * The floor on the floor moved with the second request: a rise the player
+   * can outrun by standing still is not a chase, so it stays above half the
+   * prototype's, and three power-ups now answer the water directly rather
+   * than the rate having to carry the whole argument.
    */
   it('runs the water slower than the prototype, on purpose', () => {
     expect(T.WATER.base).toBeLessThan(P.WATER_BASE);
@@ -93,8 +100,9 @@ describe('the port matches prototype v3', () => {
     // More slack before the chase starts, and a gentler pull once it does.
     expect(T.WATER.rubberGap).toBeGreaterThan(0.85);
     expect(T.WATER.rubberK).toBeLessThan(0.4);
-    // Still a threat, though: the floor is most of what v3 had.
-    expect(T.WATER.base).toBeGreaterThan(P.WATER_BASE * 0.8);
+    // Still a threat, though: the rest room head start and the yantra are
+    // reprieves, and a reprieve from nothing is not worth taking.
+    expect(T.WATER.base).toBeGreaterThan(P.WATER_BASE * 0.5);
   });
 
   it('carries the numbers the prototype writes inline', () => {
@@ -112,14 +120,23 @@ describe('the port matches prototype v3', () => {
     expect(T.GEN.rowsPerLayer).toBe(4);
   });
 
-  it('reproduces the gun table exactly', () => {
+  it('reproduces the prototype\u2019s four guns exactly, and only adds beside them', () => {
+    /*
+     * The four the prototype had are untouched, value for value — the M1 gate
+     * is that the port feels like v3, and a re-tuned pistol fails that on its
+     * own. The two beside them are GDD section 6's, added when the owner asked
+     * for weapons that work the way Contra's do; the prototype never had them,
+     * so there is nothing to compare them against except the rule that they
+     * must not quietly replace one of the four.
+     */
     const proto = protoGuns();
-    expect(Object.keys(proto).sort()).toEqual([...GUN_KEYS].sort());
-    for (const key of GUN_KEYS) {
-      const mine = GUNS[key];
-      const theirs = proto[key];
-      expect({ key, ...pick(mine) }, key).toEqual({ key, ...pick(theirs) });
+    const ported = Object.keys(proto).sort();
+    for (const key of ported) {
+      expect(GUN_KEYS, `${key} is missing from the port`).toContain(key);
+      expect({ key, ...pick(GUNS[key as GunKey]) }, key).toEqual({ key, ...pick(proto[key]) });
     }
+    const added = GUN_KEYS.filter((k) => !ported.includes(k)).sort();
+    expect(added).toEqual(['bouncer', 'hammer']);
   });
 
   it('keeps the ported constants that live outside section 5', () => {

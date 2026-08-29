@@ -1,6 +1,7 @@
 import { ART, ART_KEYS, MAX_ART, type Art } from './art';
 import { ENEMIES } from '@/config/enemies';
 import { MOUNTS } from '@/config/mounts';
+import { POWERS } from '@/config/powers';
 import { BOSSES } from '@/config/bosses';
 import { GEM_COLOR } from '../palette';
 
@@ -74,6 +75,11 @@ export function coloursFor(key: string): SpriteColours {
   // measures — nothing may be readable only where it was found.
   const mount = MOUNTS.find((m) => `mount.${m.id}` === key);
   if (mount) return { base: mount.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
+
+  // A power-up is read off the floor in a crowd of crystals and hearts, so
+  // each one owns a colour and the sprite is painted from it.
+  const power = POWERS.find((pw) => `power.${pw.id}` === key);
+  if (power) return { base: power.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
 
   const fixed: Record<string, number> = {
     // The player is the same person in every biome, so it takes no palette

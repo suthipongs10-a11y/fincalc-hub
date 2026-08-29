@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { T } from '@/config/tuning';
 import { materialOf } from '@/config/materials';
+import { powerOf, type PowerId } from '@/config/powers';
+import { mountOf, type MountId } from '@/config/mounts';
+import { GUNS, type GunKey } from '@/config/guns';
+import { t } from '@/i18n';
 import type { Run } from '@/core/Run';
 import type { RunEvent } from '@/core/events';
 import { ActorRenderer } from './ActorRenderer';
@@ -12,6 +16,9 @@ import { Scene } from './Scene';
 import { WaterRenderer } from './WaterRenderer';
 import { paletteAtM, paletteAtRow } from './palette';
 import type { FloatText } from '@/ui/FloatText';
+
+/** `#rrggbb` for the float text, which is CSS rather than three.js. */
+const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 /**
  * Draws one run. Reads the core, never writes to it — ARCH.md section 1.
@@ -138,13 +145,40 @@ export class GameRenderer {
           this.debris.spawn(e.x, e.y, 3, 0xd8d8d8, [1, 1.8]);
           this.fx.spark(e.x, e.y, 5, 0xfff0c0, 300);
           break;
+        case 'pickup':
+          // A gun says which gun, with the letter off its pod. Everything
+          // else the player already knows by its shape.
+          if (e.gun) {
+            const gun = GUNS[e.gun as GunKey];
+            this.floats?.add(`${gun.mark} ${t(gun.key)}`, e.x, e.y - 14, 1.15, gun.col);
+            this.juice.ring(e.x, e.y, Number.parseInt(gun.col.slice(1), 16));
+          }
+          break;
+        case 'power':
+          /*
+           * Say what it was.
+           *
+           * The owner, playing the built game: "ยัง งงๆ ว่าอะไรคืออะไร" —
+           * still not sure what anything is. A power-up is met once, in the
+           * middle of a fall, and if the game does not name it at that moment
+           * it never does. So the name goes up where it was taken, in its own
+           * colour, and the line saying what it does goes to the HUD.
+           */
+          this.floats?.add(t(`power.${e.id}`), e.x, e.y - 14, 1.15, hex(powerOf(e.id as PowerId).colour));
+          this.juice.ring(e.x, e.y, powerOf(e.id as PowerId).colour);
+          this.juice.burst(powerOf(e.id as PowerId).colour);
+          this.fx.spark(e.x, e.y, 14, powerOf(e.id as PowerId).colour, 320);
+          break;
         case 'hazard':
           // A puff where the player went in, so entering one is visible even
           // when the tile itself is behind them.
           this.fx.puff(e.x, e.y, 8, e.kind === 'jet' ? 0x9fe8ff : 0xd8d4ea, 160, 9);
           break;
         case 'mount':
-          this.juice.ring(e.x, e.y, 0xa8ff9e);
+          // Named for the same reason the power-ups are: it is met once,
+          // mid-fall, and the HUD line is easy to miss on the way past.
+          this.floats?.add(t(mountOf(e.id as MountId).name), e.x, e.y - 14, 1.1, hex(mountOf(e.id as MountId).colour));
+          this.juice.ring(e.x, e.y, mountOf(e.id as MountId).colour);
           this.fx.spark(e.x, e.y, 10, 0xd8ffcf, 260);
           break;
         case 'dismount':

@@ -26,6 +26,14 @@ export interface Bullet {
   dead: boolean;
   /** Enemies already hit, so one piercing shot cannot hit the same one twice. */
   hit?: Set<Enemy>;
+  /**
+   * Bounces left before the shot gives up.
+   *
+   * The bouncer's whole point: a shot that survives the floor keeps travelling
+   * sideways and reaches what the boots are not pointed at. It is the answer
+   * to "I want to shoot sideways" that costs no second button — pillar 2.
+   */
+  bounce?: number;
 }
 
 /** What a bullet is allowed to do to the world. Kept narrow so tests can fake it. */
@@ -44,6 +52,9 @@ export interface BulletWorld {
   special?(b: Bullet, x: number, y: number): boolean;
 }
 
+/** How much of its speed a bounced shot keeps. Enough to leave the ground. */
+const BOUNCE_KEEP = 0.72;
+
 /**
  * One trigger pull. A multi-pellet gun fans out evenly — a spread you can aim —
  * while a single-pellet gun jitters randomly, which is what makes the SMG feel
@@ -57,6 +68,7 @@ export function spawnShot(gun: Gun, x: number, y: number, rng: Rng): Bullet[] {
         ? ((i - (gun.n - 1) / 2) / ((gun.n - 1) / 2)) * gun.spread
         : rng.range(-gun.spread, gun.spread);
     out.push({
+      ...(gun.bounce !== undefined ? { bounce: gun.bounce } : {}),
       x,
       y,
       vx,
@@ -94,6 +106,21 @@ export function stepBullet(b: Bullet, world: BulletWorld, dt: number): void {
         }
       } else {
         world.spark(b.x, b.y);
+      }
+      /*
+       * A bouncer rides it instead of ending on it.
+       *
+       * Off whatever it met — a floor it could not break, or one it just did.
+       * The shot is lifted clear of the cell it hit and given most of its
+       * speed back upward, so it arcs along the ground rather than skimming
+       * it: a bounce the player cannot see happen is not a bounce.
+       */
+      if (b.bounce !== undefined && b.bounce > 0) {
+        b.bounce--;
+        b.y = r * T.TILE - 2;
+        b.vy = -Math.abs(b.vy) * BOUNCE_KEEP;
+        if (Math.abs(b.vx) < 40) b.vx = b.vx >= 0 ? 120 : -120;
+        continue;
       }
       b.dead = true;
       break;

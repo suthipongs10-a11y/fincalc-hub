@@ -40,7 +40,7 @@ export type RunEvent =
   | { t: 'clang'; x: number; y: number }
   | { t: 'stomp'; x: number; y: number; combo: number }
   | { t: 'hurt'; x: number; y: number; reason: 'enemy' | 'spike' }
-  | { t: 'pickup'; x: number; y: number; kind: string }
+  | { t: 'pickup'; x: number; y: number; kind: string; gun?: string }
   /** A combo crossed 8, 15 or 25. */
   | { t: 'reward'; x: number; y: number; kind: 'gems' | 'ammo' | 'heart'; combo: number }
   /** The player reached a rest room. The water is held; here are the cards. */
@@ -64,6 +64,10 @@ export type RunEvent =
    * bubbles. Sent on entry only, not for every frame spent inside one.
    */
   | { t: 'hazard'; x: number; y: number; kind: string }
+  /** A power-up was taken. `seconds` is 0 for the ones that happen at once. */
+  | { t: 'power'; x: number; y: number; id: string; seconds: number }
+  /** One ran out. */
+  | { t: 'powerEnd'; id: string }
   /** A creature was tamed. The one being ridden, if any, has just run off. */
   | { t: 'mount'; x: number; y: number; id: string }
   /**

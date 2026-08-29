@@ -3,6 +3,7 @@ import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
 import { SpriteBatch } from './pixel/SpriteBatch';
 import { shade } from '@/config/colour';
+import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
 
 /**
  * Everything that moves: the player, the enemies, loose items, shots.
@@ -30,6 +31,11 @@ const MAX_CHUNKS = 24;
 
 /** How much bigger the player is drawn than the box it collides with. */
 const PLAYER_SCALE = 1.25;
+
+/** Each gun's own colour, as a number, so a pod can be told apart at a glance. */
+const GUN_TINT: Record<GunKey, number> = Object.fromEntries(
+  GUN_KEYS.map((k) => [k, Number.parseInt(GUNS[k].col.slice(1), 16)])
+) as Record<GunKey, number>;
 
 /** A creature, loose on the floor or under the boots. Wider than the player. */
 const MOUNT_SIZE = 32;
@@ -215,6 +221,21 @@ export class ActorRenderer {
     for (const it of run.items) {
       // A dropped thing bobs, so it reads as loose rather than embedded.
       const bob = Math.sin(run.time * 6 + it.x * 0.1) * 1.5;
+      if (it.kind === 'gun' && it.gun) {
+        // Same pod, its own colour. Six sprites would say no more than six
+        // colours do at 18 px, and the name is spoken when it is taken.
+        this.sprites.add('gun', it.x, it.y + bob, 18, {
+          tint: GUN_TINT[it.gun],
+          mix: 0.8,
+        });
+        continue;
+      }
+      if (it.kind === 'power' && it.power) {
+        // Bigger than a crystal and lit by its own colour, because it lies in
+        // a crowd of crystals and has to be worth the detour at a glance.
+        this.sprites.add(`power.${it.power}`, it.x, it.y + bob, 18);
+        continue;
+      }
       if (it.kind === 'mount' && it.mount) {
         // A loose creature is drawn as itself, at the size it will be when it
         // is under your boots — you have to recognise it from across the shaft

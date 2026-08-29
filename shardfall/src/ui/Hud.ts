@@ -29,6 +29,7 @@ export class Hud {
   private readonly sub: HTMLElement;
   private readonly rest: HTMLElement;
   private readonly mount: HTMLElement;
+  private readonly powers: HTMLElement;
   private readonly hearts: HTMLElement;
   private readonly shield: HTMLElement;
   private readonly ammo: HTMLElement;
@@ -49,6 +50,7 @@ export class Hud {
   private lastBoss = Number.NaN;
   private lastRest = -1;
   private lastMount = '';
+  private lastPowers = '';
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -57,7 +59,8 @@ export class Hud {
     this.root.innerHTML =
       '<div class="hud__bar">' +
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
-      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div></div>' +
+      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div>' +
+      '<div class="hud__powers"></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
       '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
@@ -66,6 +69,7 @@ export class Hud {
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
     this.mount = this.root.querySelector('.hud__mount') as HTMLElement;
+    this.powers = this.root.querySelector('.hud__powers') as HTMLElement;
     this.rest = this.root.querySelector('.hud__rest') as HTMLElement;
     this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
     this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
@@ -104,6 +108,7 @@ export class Hud {
     // '\0' rather than '': '' is the value meaning "riding nothing", so a
     // language switch while on foot has to still count as a change.
     this.lastMount = '\0';
+    this.lastPowers = '\0';
   }
 
   update(run: Run): void {
@@ -155,6 +160,24 @@ export class Hud {
       }
     }
 
+    /*
+     * What is running, and how long is left of it.
+     *
+     * Written as name + seconds rather than as a bare icon: the owner's
+     * complaint about the whole game was "ยัง งงๆ ว่าอะไรคืออะไร", and an
+     * unlabelled icon on a bar is exactly the thing that produces it. The
+     * clock is the part that changes a decision — a star with a second left
+     * is not a star.
+     */
+    const running = [...run.powers.entries()]
+      .filter(([, left]) => left > 0)
+      .map(([id, left]) => `${t(`power.${id}`)}${Number.isFinite(left) ? ` ${Math.ceil(left)}` : ''}`)
+      .join(' · ');
+    if (running !== this.lastPowers) {
+      this.lastPowers = running;
+      this.powers.textContent = running;
+    }
+
     if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {
       this.last.hearts = p.hearts;
       this.last.heartsMax = p.heartsMax;
@@ -184,7 +207,9 @@ export class Hud {
 
     if (run.gunKey !== this.lastGun) {
       this.lastGun = run.gunKey;
-      this.gun.textContent = t(GUNS[run.gunKey].key);
+      // The letter as well as the name: it is the same mark that was on the
+      // pod, so what you picked up and what you are holding read as one thing.
+      this.gun.textContent = `${GUNS[run.gunKey].mark} ${t(GUNS[run.gunKey].key)}`;
       this.ammo.style.setProperty('--ammo-col', GUNS[run.gunKey].col);
     }
 
