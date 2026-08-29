@@ -138,6 +138,11 @@ export class GameRenderer {
           this.debris.spawn(e.x, e.y, 3, 0xd8d8d8, [1, 1.8]);
           this.fx.spark(e.x, e.y, 5, 0xfff0c0, 300);
           break;
+        case 'hazard':
+          // A puff where the player went in, so entering one is visible even
+          // when the tile itself is behind them.
+          this.fx.puff(e.x, e.y, 8, e.kind === 'jet' ? 0x9fe8ff : 0xd8d4ea, 160, 9);
+          break;
         case 'mount':
           this.juice.ring(e.x, e.y, 0xa8ff9e);
           this.fx.spark(e.x, e.y, 10, 0xd8ffcf, 260);

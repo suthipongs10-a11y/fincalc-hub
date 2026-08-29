@@ -208,6 +208,20 @@ export class Sfx {
             this.tone(900, 0.1);
           }
           break;
+        case 'hazard':
+          // Each family sounds like what it does: steam hisses, a web is a
+          // dull thud, mud is lower still, a column of bubbles rises.
+          if (e.kind === 'steam' || e.kind === 'ember') {
+            this.scatter(3200, 0.3, 0.05);
+          } else if (e.kind === 'jet') {
+            this.tone(300, 0.28, 'sine', 0.06);
+            this.tone(520, 0.34, 'sine', 0.04);
+          } else if (e.kind === 'web' || e.kind === 'mud') {
+            this.tone(e.kind === 'mud' ? 90 : 150, 0.16, 'triangle', 0.07);
+          } else {
+            this.tone(200, 0.1, 'triangle', 0.06);
+          }
+          break;
         case 'mount':
           // Two notes up: something joined you.
           this.tone(520, 0.09, 'sine', 0.08);

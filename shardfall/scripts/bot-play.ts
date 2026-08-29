@@ -14,12 +14,25 @@
  *   npm run bot -- 50      # fewer, while iterating
  */
 import { T } from '@/config/tuning';
-import { EMPTY, BEDROCK, breakable } from '@/core/Grid';
+import { EMPTY, BEDROCK, breakable, hazardOf, passableOf } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
 import { hasFreeGap, isPassable } from '@/core/LevelGen';
 import { isRestLayer } from '@/core/Zone';
 
-const RUNS = Number(process.argv[2] ?? 1000);
+const REQUESTED = Number(process.argv[2] ?? 1000);
+/**
+ * One seed, traced.
+ *
+ * `SEED=1524 npm run bot` replays exactly that run and, if it stalls, prints
+ * the last few seconds of it a line at a time. A report that says "one run in
+ * a thousand stopped making progress" is only useful if the run can be got
+ * back, and the first time this happened the seed was all there was to go on.
+ */
+const ONLY = process.env.SEED ? Number(process.env.SEED) : null;
+/** One seed means one run, whatever the argument said. */
+const RUNS = ONLY !== null ? 1 : REQUESTED;
+/** Steps of history kept for the trace. Two seconds is plenty to see a loop. */
+const TRACE = Number(process.env.TRACE ?? 240);
 /** Simulated seconds before a run is cut short. Real runs drown long before. */
 const MAX_SECONDS = 240;
 /** No progress for this long, while alive, means the bot is stuck. */
@@ -61,21 +74,15 @@ function alignTo(col: number, centre: number, tolerance: number): number {
 }
 
 /**
- * Is there a wall in the way of walking that direction?
+ * A way down that costs nothing: a hole, or something you fall through.
  *
- * Without this the bot shoves against a shelf forever. It used to get away
- * with it: a collision bug let the boots fire while standing, so it dug out of
- * anything it walked into. With that fixed, walking has to be checked — which
- * is what a person does when the way is blocked, too.
+ * "There is no tile here" and "nothing stops me here" used to be the same
+ * question. They are not any more — a web hangs in the air and a mirage sits
+ * in the floor, and both are walked straight through — so everything below
+ * that used to ask the first one asks this instead.
  */
-function blocked(run: Run, dirX: number): boolean {
-  if (dirX === 0) return false;
-  const p = run.player;
-  const bodyRow = Math.floor(p.y / T.TILE);
-  const ahead = dirX > 0
-    ? Math.floor((p.x + p.w + 2) / T.TILE)
-    : Math.floor((p.x - 2) / T.TILE);
-  return run.grid.tile(ahead, bodyRow) !== EMPTY;
+function free(tile: number): boolean {
+  return tile === EMPTY || passableOf(tile);
 }
 
 /**
@@ -138,29 +145,91 @@ function decide(run: Run): StepInput {
 
   if (p.ground) {
     const floor = Math.floor((p.y + p.h + 2) / T.TILE);
-    const hole = nearestCol(run, floor, col, (t) => t === EMPTY);
-    if (hole !== null) {
-      // Walk into it. Two pixels of tolerance is what fits a 20 px body in a
-      // 24 px tile; anything looser and the player stands on the edge.
-      const dirX = alignTo(hole, centre, 2);
-      if (!blocked(run, dirX)) return { hold: false, dirX, press: false };
-      // Walled off from the hole: dig down where it stands instead.
-    }
-    const soft = nearestCol(run, floor, col, (t) => t === EMPTY || breakable(t));
+    const bodyRow = Math.floor(p.y / T.TILE);
+
+    /*
+     * Can the body actually walk to that column?
+     *
+     * The whole path at body height, not the one cell in front of the boots.
+     * A two-pixel probe answers a different question and answers it
+     * differently on either side of a tile boundary: standing at x=194 it
+     * reported the space at column 8 and said "left is fine", and at x=193 it
+     * reported the wall at column 7 and said "left is blocked", so the bot
+     * paced between the two forever while an open shaft sat one step to its
+     * right. Sixty-nine runs in a thousand died of that dither, and the level
+     * was never at fault.
+     */
+    const pathClear = (target: number): boolean => {
+      const step = Math.sign(target - col);
+      if (step === 0) return true;
+      for (let c = col + step; ; c += step) {
+        if (run.grid.solid(c, bodyRow)) return false;
+        if (c === target) return true;
+      }
+    };
+
+    /** The nearest column matching `pred` that the body can get to. */
+    const reach = (pred: (t: number) => boolean): number | null => {
+      for (let d = 0; d < T.COLS; d++) {
+        for (const c of d === 0 ? [col] : [col - d, col + d]) {
+          if (c <= 0 || c >= T.COLS - 1) continue;
+          if (pred(run.grid.tile(c, floor)) && pathClear(c)) return c;
+        }
+      }
+      return null;
+    };
+
+    // A way down that costs nothing: centre the body over it and step off.
+    // Not a jump — the whole point of a hole is that it is free.
+    const hole = reach(free);
+    if (hole !== null) return { hold: false, dirX: alignTo(hole, centre, 2), press: false };
+
+    // Otherwise something that gives way. Line up first: jumping before the
+    // body is over it only spends the magazine on the wall.
+    const soft = reach((t) => free(t) || breakable(t));
     if (soft !== null) {
       const dirX = alignTo(soft, centre, 3);
-      // Only jump once lined up — jumping first just wastes the magazine.
-      if (!blocked(run, dirX)) return { hold: false, dirX, press: dirX === 0 };
+      return { hold: false, dirX, press: dirX === 0 };
     }
     return { hold: false, dirX: 0, press: true };
   }
 
-  // Airborne: hold the boots down to dig straight below, and drift sideways
-  // only when what is underneath cannot be broken at all.
+  /*
+   * Airborne: hold the boots down and dig straight below.
+   *
+   * Two things make it steer instead. Something unbreakable underneath, which
+   * is the old reason — and a rising column, which is the new one. A bubble
+   * column settles a body at a rise of about 210 px/s, so anything that stays
+   * in it and does nothing bobs at the top of it forever: thirty-six runs in a
+   * thousand ended that way, all of them a step away from open shaft. A player
+   * would simply steer out, so this does.
+   */
   const under = Math.floor((p.y + p.h + 2) / T.TILE);
+  // The same rows the rules themselves read, top of the box to bottom of it.
+  // Checking only the middle missed a body whose feet were in the column and
+  // whose waist was above it, which is exactly where one settles.
+  const rows = [Math.floor(p.y / T.TILE), Math.floor((p.y + p.h - 1) / T.TILE)];
+  const cols = [Math.floor(p.x / T.TILE), Math.floor((p.x + p.w - 1) / T.TILE)];
   let dirX = 0;
-  if (!breakable(run.grid.tile(col, under)) && run.grid.tile(col, under) !== EMPTY) {
-    const soft = nearestCol(run, under, col, (t) => t === EMPTY || breakable(t));
+  // Every cell the body actually touches, which is what the rules read too. A
+  // 20 px body in a 24 px tile straddles two columns most of the time, and a
+  // check on the centre column alone missed a column holding it up by its
+  // shoulder.
+  let inColumn: number | null = null;
+  for (const r of rows) {
+    // One column wider than the body on each side, so it keeps walking until
+    // it is properly clear. Leaving the moment the overlap ends put it back in
+    // on the next step, over and over, which is a stall with extra steps.
+    for (let c = cols[0] - 1; c <= cols[1] + 1; c++) {
+      if (hazardOf(run.grid.tile(c, r))?.lift !== undefined) inColumn = c;
+    }
+  }
+  if (inColumn !== null) {
+    // Straight out of it, whichever side is nearer. A rising column is a few
+    // cells wide at most, so there is no need to look for anything better.
+    dirX = centre <= inColumn * T.TILE + T.TILE / 2 ? -1 : 1;
+  } else if (!breakable(run.grid.tile(col, under)) && !free(run.grid.tile(col, under))) {
+    const soft = nearestCol(run, under, col, (t) => free(t) || breakable(t));
     if (soft !== null) dirX = alignTo(soft, centre, 3);
   }
   return { hold: true, dirX, press: false };
@@ -218,14 +287,36 @@ function playOne(seed: number): Report {
   let stuck = false;
   let bossSteps = 0;
   const maxBossSteps = Math.round(BOSS_LIMIT_SECONDS / Run.DT);
+  const trace: string[] = [];
 
   for (let i = 0; i < steps && run.state === 'playing'; i++) {
-    run.step(decide(run));
+    const input = decide(run);
+    run.step(input);
+    const traceNow = (note: string): void => {
+      if (ONLY === null) return;
+      const p = run.player;
+      const c = Math.floor((p.x + p.w / 2) / T.TILE);
+      const r = Math.floor((p.y + p.h) / T.TILE);
+      trace.push(
+        `${(run.time).toFixed(2)}s d=${run.depth.toFixed(1)} ` +
+          `x=${p.x.toFixed(0)} y=${p.y.toFixed(0)} vy=${p.vy.toFixed(0)} ` +
+          `${p.ground ? 'ground' : 'air  '} hp=${p.hearts} ammo=${p.ammo} ` +
+          `under=${run.grid.tile(c, r)} phase=${run.phase} ` +
+          `mount=${run.mount?.id ?? '-'} in=${input.dirX},${input.hold ? 'H' : '.'}${input.press ? 'P' : '.'}` +
+          note
+      );
+      if (trace.length > TRACE) trace.shift();
+    };
 
+    let note = '';
     for (const e of run.drain()) {
       if (e.t === 'pickup') pickups[e.kind] = (pickups[e.kind] ?? 0) + 1;
       if (e.t === 'bossDown') bossesBeaten++;
+      if (ONLY !== null && e.t !== 'break' && e.t !== 'shoot' && e.t !== 'crack') {
+        note += ` ${e.t}${e.t === 'hazard' ? ':' + e.kind : ''}`;
+      }
     }
+    traceNow(note);
 
     if (run.grid.maxRow > audited) {
       auditFloors(run, audited + 1, run.grid.maxRow, seed);
@@ -253,6 +344,26 @@ function playOne(seed: number): Report {
   }
 
   if (stuck) stuckRuns.push({ seed, depth: run.depth });
+  if (ONLY !== null) {
+    console.log(`seed ${seed}: ${stuck ? 'STUCK' : run.state} at ${run.depth.toFixed(1)} m`);
+    if (stuck) {
+      // The tiles around wherever it gave up. A trace of the body's position
+      // says what happened; only the grid says why.
+      const p = run.player;
+      const col = Math.floor((p.x + p.w / 2) / T.TILE);
+      const r0 = Math.floor(p.y / T.TILE);
+      console.log(`  player col ${col}, rows ${r0 - 3}..${r0 + 3}`);
+      for (let r = r0 - 3; r <= r0 + 3; r++) {
+        let line = '';
+        for (let c = 0; c < T.COLS; c++) {
+          const t = run.grid.tile(c, r);
+          line += t === EMPTY ? '.' : c === col && r === r0 ? '@' : t.toString(36);
+        }
+        console.log(`  ${String(r).padStart(4)} ${line}`);
+      }
+      for (const line of trace) console.log('  ' + line);
+    }
+  }
 
   const end: Report['end'] =
     run.state === 'playing' ? 'timeout' : run.player.hearts <= 0 ? 'hearts' : 'water';
@@ -272,7 +383,8 @@ function playOne(seed: number): Report {
 
 const started = Date.now();
 const reports: Report[] = [];
-for (let i = 0; i < RUNS; i++) reports.push(playOne(1000 + i));
+if (ONLY !== null) reports.push(playOne(ONLY));
+else for (let i = 0; i < RUNS; i++) reports.push(playOne(1000 + i));
 const elapsed = (Date.now() - started) / 1000;
 
 const nums = (pick: (r: Report) => number): number[] => reports.map(pick).sort((a, b) => a - b);

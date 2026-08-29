@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { T } from '@/config/tuning';
-import { BOX, EMPTY, GEM, TNT, materialOf } from '@/config/materials';
+import { BOX, EMPTY, GEM, TNT, hazardOn, materialOf } from '@/config/materials';
 import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
 import { paletteAtRow } from './palette';
@@ -26,6 +26,30 @@ const DEPTH = T.TILE;
 const MARGIN = 2;
 const MAX_ROWS = Math.ceil(T.H / T.TILE) + MARGIN * 2 + 2;
 const MAX_BLOCKS = MAX_ROWS * T.COLS;
+
+/**
+ * What each obstacle is shaped like, as a fraction of a cell.
+ *
+ * Same instanced cube as every block — the section 3 budget never notices a
+ * scale — but the silhouette is what tells the player which of the four
+ * families they are looking at before they find out the hard way. Everything
+ * grows from the BOTTOM of its cell, so a thicket sits on the floor and a
+ * column rises off it.
+ */
+const SHAPES: Record<string, [number, number, number]> = {
+  /** A low green mass on the floor. */
+  thicket: [0.92, 0.78, 0.92],
+  /** Lying in the ground, barely proud of it. */
+  pool: [1, 0.42, 1],
+  /** A full-height sheet with almost no thickness: you can see the shaft. */
+  curtain: [0.98, 0.98, 0.22],
+  /** Narrow and tall — steam, embers, a rope of bubbles. */
+  column: [0.55, 1, 0.55],
+  /** Ice, out of a ledge. */
+  spikes: [0.86, 1, 0.86],
+  /** The liar. Exactly the size of the wall it is imitating. */
+  block: [1, 1, 1],
+};
 
 /** Deterministic 0..1 from a cell, for speckling. Same cell, same shade. */
 function hash(c: number, r: number): number {
@@ -119,10 +143,42 @@ export class BlockRenderer {
         // simply not drawn until something hits it and it becomes a used box.
         if (mat && !mat.visible) continue;
 
+        /*
+         * Obstacles are not drawn as blocks, because they are not blocks.
+         *
+         * The shape says what the tile does before the player has to find out:
+         * a vent that is in has shrunk to a stub, a web is a thin curtain you
+         * can see the shaft through, a mud pot lies flat in the floor. All of
+         * it is the same instance with a different scale — no second mesh, no
+         * second draw call, and the section 3 budget never notices.
+         *
+         * Anything that grows on a cycle grows from the BOTTOM of its cell, so
+         * ice spikes come out of the ledge they are on rather than hovering in
+         * the middle of it.
+         */
+        const rule = mat?.hazard;
+        let sx = 1;
+        let sy = 1;
+        let sz = 1;
+        if (rule) {
+          [sx, sy, sz] = SHAPES[rule.shape ?? 'block'];
+          // On a cycle: pulled back into the floor while it is in, and a
+          // column narrows as well as shortens so it reads as a vent rather
+          // than as a step.
+          if (rule.period !== undefined && !hazardOn(rule, c, r, run.time)) {
+            sy *= 0.28;
+            if (rule.shape === 'column') {
+              sx *= 0.65;
+              sz *= 0.65;
+            }
+          }
+        }
+
         const x = Scene.x(c * T.TILE + T.TILE / 2);
-        const y = Scene.y(r * T.TILE + T.TILE / 2);
+        const y = Scene.y(r * T.TILE + T.TILE / 2 + ((1 - sy) * T.TILE) / 2);
         this.dummy.position.set(x, y, Scene.PLAY_PLANE);
         this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(sx, sy, sz);
         this.dummy.updateMatrix();
         this.blocks.setMatrixAt(n, this.dummy.matrix);
 
@@ -157,15 +213,39 @@ export class BlockRenderer {
           this.colour.lerp(this.tint.setHex(0xffffff), 0.5 + Math.sin(run.time * 40) * 0.4);
         }
 
+        /*
+         * The mirage's tell.
+         *
+         * It is painted from the biome's own stone — that is what makes it a
+         * lie rather than a differently-coloured block — so the only thing
+         * separating it from the wall is a slow breath of light, offset per
+         * cell so a row of them does not pulse in chorus. Faint on purpose: a
+         * deceiver nobody can ever read is a coin toss, and one anybody can
+         * read at a glance is not a deceiver.
+         */
+        if (rule?.fake) {
+          const breathe = 0.5 + Math.sin(run.time * 1.7 + hash(c, r) * 6.28) * 0.5;
+          this.colour.lerp(this.tint.setHex(0xffffff), 0.06 + breathe * 0.09);
+        }
+        // A vent that is out is lit from inside; one that is in has gone cold.
+        if (rule?.period !== undefined) {
+          const out = hazardOn(rule, c, r, run.time);
+          this.colour.lerp(this.tint.setHex(out ? 0xffffff : 0x000000), out ? 0.25 : 0.35);
+        }
+
         this.blocks.setColorAt(n, this.colour);
         n++;
 
         if (t === GEM && gems < this.crystals.count + 1 && gems < MAX_ROWS * 8) {
+          // Back to unit scale: the shared scratch object is still carrying
+          // whatever shape the obstacle above asked for.
+          this.dummy.scale.set(1, 1, 1);
           this.dummy.rotation.set(0.5, hash(c, r) * Math.PI, 0);
           this.dummy.updateMatrix();
           this.crystals.setMatrixAt(gems++, this.dummy.matrix);
         }
         if (t === BOX && marks < MAX_ROWS * 3) {
+          this.dummy.scale.set(1, 1, 1);
           this.dummy.rotation.set(0, Math.PI / 4, Math.PI / 4);
           this.dummy.updateMatrix();
           this.marks.setMatrixAt(marks++, this.dummy.matrix);

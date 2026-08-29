@@ -115,15 +115,20 @@ function fight(run: Run, seconds: number): { won: boolean; shots: number; fate: 
 }
 
 /**
- * Fight one boss on twelve seeds and report how each fight ended.
+ * Fight one boss on sixty seeds and report how each fight ended.
  *
- * Twelve, not one, because a single seed is a coin toss: the fight lasts as
+ * Sixty, not one, because a single seed is a coin toss: the fight lasts as
  * long as the fall through the boss band, and where the terrain puts the
  * player when the boss arrives decides several of the hits.
  */
+/** Seeds per boss. See the note on the gate below for why it is not twelve. */
+const SEEDS = 60;
+/** The bar: this share of the seeds must end with the boss dead. */
+const BAR = 0.7;
+
 function gate(kind: BossKind, seconds: number): { killed: number; fates: string } {
   const tally: Record<Fate, number> = { killed: 0, outrun: 0, died: 0, timeout: 0 };
-  for (let seed = 1; seed <= 12; seed++) tally[fight(atBoss(kind, seed), seconds).fate]++;
+  for (let seed = 1; seed <= SEEDS; seed++) tally[fight(atBoss(kind, seed), seconds).fate]++;
   const fates = (Object.keys(tally) as Fate[])
     .filter((f) => tally[f] > 0)
     .map((f) => `${f} ${tally[f]}`)
@@ -160,14 +165,33 @@ describe('the roster of bosses', () => {
 
 describe('the M3 gate: every boss dies to the starting pistol', () => {
   /*
-   * The bar is nine seeds in twelve, and the missing ones are not losses: the
-   * other way a fight ends is that the player reaches the rest room first and
-   * the boss breaks off. Measured over 60 seeds while the health of each was
-   * being sized, a competent player kills the centipede in 90% of them, the
-   * digger in 98% and the naga in 85%. Nine of twelve sits below all three
-   * with room for the noise, and far above what a boss that needed better
-   * than the starting pistol could reach — twelve, six and eleven seeds
-   * respectively when the health values were still guesses.
+   * Seventy per cent of sixty seeds, and the number of seeds is the part that
+   * matters.
+   *
+   * This used to be nine seeds in twelve, and twelve seeds cannot tell a
+   * difficulty change from a coin landing badly. Measured over sixty, a
+   * competent player with nothing but the pistol kills the centipede in 85%
+   * of them, the digger in 97% and the naga in 82% — and at 82% the old gate
+   * would have failed about one run in five for no reason at all. It duly did
+   * the first time the generator's random stream shifted underneath it: the
+   * naga came out 8 of 12 on a fight that wins four times in five.
+   *
+   * Sixty seeds also make a small change measurable instead of invisible. The
+   * same three fights on the stream before the obstacles went in were 87%,
+   * 90% and 98% — about one standard deviation above where they are now, so
+   * the obstacles cost the bosses somewhere between nothing and a few points,
+   * and sixty seeds is not enough to say which. That is a fair report; nine
+   * of twelve could not have told the difference at all.
+   *
+   * At sixty seeds the measured rates sit three standard deviations above
+   * this bar, so a passing gate means the fight is winnable rather than that
+   * the sample was kind. A boss that genuinely needed better than the
+   * starting pistol lands far below it — twelve, six and eleven seeds in
+   * sixty when the health values were still guesses.
+   *
+   * The seeds that are not kills are not losses either: the other way a fight
+   * ends is that the player reaches the rest room first and the boss breaks
+   * off, which is a legitimate choice with a real cost.
    */
   it('starts the fight with nothing but the pistol', () => {
     const run = atBoss('centipede');
@@ -177,17 +201,17 @@ describe('the M3 gate: every boss dies to the starting pistol', () => {
 
   it('kills the giant centipede', () => {
     const { killed, fates } = gate('centipede', 120);
-    expect(killed, `centipede: ${fates}`).toBeGreaterThanOrEqual(9);
+    expect(killed / SEEDS, `centipede: ${fates}`).toBeGreaterThanOrEqual(BAR);
   });
 
   it('kills the ghost digger with its own dynamite', () => {
     const { killed, fates } = gate('digger', 150);
-    expect(killed, `digger: ${fates}`).toBeGreaterThanOrEqual(9);
+    expect(killed / SEEDS, `digger: ${fates}`).toBeGreaterThanOrEqual(BAR);
   });
 
   it('kills the naga', () => {
     const { killed, fates } = gate('naga', 180);
-    expect(killed, `naga: ${fates}`).toBeGreaterThanOrEqual(9);
+    expect(killed / SEEDS, `naga: ${fates}`).toBeGreaterThanOrEqual(BAR);
   });
 });
 

@@ -1,7 +1,7 @@
-import { T, PROTO, PLACEMENT, RULES } from '@/config/tuning';
+import { T, HAZARD, PROTO, PLACEMENT, RULES } from '@/config/tuning';
 import {
   BEDROCK, BIGROCK, BOX, BUBBLE, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT,
-  PACKED, REST, STALACTITE, TNT,
+  MIRAGE, MUD, PACKED, REST, STALACTITE, TNT, WEB, hazardOf, passableOf,
 } from '@/config/materials';
 import { breakable } from '@/config/materials';
 import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
@@ -35,6 +35,17 @@ export interface LayerResult {
   /** Exactly `T.GEN.rowsPerLayer` rows, top to bottom. */
   rows: Uint8Array[];
   spawns: Enemy[];
+  /**
+   * The floor columns punched open as the free way down, if any.
+   *
+   * Reported rather than merely made, because the promise this game rests on
+   * is that every ordinary layer has a way through that costs no ammunition —
+   * and everything that runs after `punchGaps` writes into the same row. A
+   * decoration that quietly filled one of these would be invisible in a
+   * screenshot and fatal in a run, so `tests/hazards.test.ts` walks the list
+   * and checks each one is still open once the layer is finished.
+   */
+  gaps: number[];
 }
 
 const PER_LAYER = T.GEN.rowsPerLayer;
@@ -118,6 +129,7 @@ export class LevelGen {
       return row;
     });
     const spawns: Enemy[] = [];
+    const gaps: number[] = [];
 
     // Layer 0 is the shaft the run starts in, with one solid floor under the
     // player's feet. Without it the run begins mid-fall and the first jump —
@@ -125,7 +137,7 @@ export class LevelGen {
     if (L === 0) {
       for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = DIRT;
       this.ceiling = rows[FLOOR];
-      return { rows, spawns };
+      return { rows, spawns, gaps };
     }
 
     const floorRow = L * PER_LAYER + FLOOR;
@@ -138,9 +150,12 @@ export class LevelGen {
       this.fillFloor(rows[FLOOR], biome);
       const width = 5;
       const at = rng.int(1, T.COLS - 1 - width);
-      for (let c = at; c < at + width; c++) rows[FLOOR][c] = EMPTY;
+      for (let c = at; c < at + width; c++) {
+        rows[FLOOR][c] = EMPTY;
+        gaps.push(c);
+      }
       this.ceiling = rows[FLOOR];
-      return { rows, spawns };
+      return { rows, spawns, gaps };
     }
 
     // The seam between two biomes. Nothing else goes in it — a rest room with
@@ -148,27 +163,30 @@ export class LevelGen {
     if (isRestLayer(L)) {
       for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = REST;
       this.ceiling = rows[FLOOR];
-      return { rows, spawns };
+      return { rows, spawns, gaps };
     }
 
     if (L >= this.nextCluster) {
       this.nextCluster = L + rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
       const out = this.cluster(rows, biome);
       this.ceiling = out[FLOOR];
-      return { rows: out, spawns };
+      // A cluster has no free way down on purpose — it is the one place the
+      // player must spend ammunition — so it reports none.
+      return { rows: out, spawns, gaps };
     }
 
     this.fillFloor(rows[FLOOR], biome);
-    this.punchGaps(rows[FLOOR], diff);
+    this.punchGaps(rows[FLOOR], diff, gaps);
     this.decorateFloor(rows[FLOOR], L, diff);
     this.bigRock(rows, diff);
     this.openRows(rows, L, diff, spawns, floorRow, biome);
     this.wallEnemy(spawns, floorRow, diff, biome);
     this.biomeRule(rows, biome);
+    this.hazard(rows, biome, diff);
     this.floorEnemy(rows[FLOOR], floorRow, diff, spawns, biome);
 
     this.ceiling = rows[FLOOR];
-    return { rows, spawns };
+    return { rows, spawns, gaps };
   }
 
   /**
@@ -220,13 +238,16 @@ export class LevelGen {
   }
 
   /** The holes that guarantee a layer is passable without firing a shot. */
-  private punchGaps(row: Uint8Array, diff: number): void {
+  private punchGaps(row: Uint8Array, diff: number, out: number[]): void {
     const rng = this.rng;
-    const gaps = rng.chance(PROTO.oneGapChance) ? 1 : 2;
-    for (let g = 0; g < gaps; g++) {
+    const holes = rng.chance(PROTO.oneGapChance) ? 1 : 2;
+    for (let g = 0; g < holes; g++) {
       const width = rng.chance(ramp(PROTO.narrowGapChance, diff)) ? 2 : 3;
       const at = rng.int(1, T.COLS - 1 - width);
-      for (let c = at; c < at + width; c++) row[c] = EMPTY;
+      for (let c = at; c < at + width; c++) {
+        row[c] = EMPTY;
+        if (!out.includes(c)) out.push(c);
+      }
     }
   }
 
@@ -246,6 +267,67 @@ export class LevelGen {
 
     if (L % T.GEN.qEvery === 0) this.placeOn(row, BOX);
     if (rng.chance(ramp(PLACEMENT.crackedChance, diff))) this.placeOn(row, CRACKED);
+  }
+
+  /**
+   * One obstacle in the layer, of the two this biome grows.
+   *
+   * The shape follows the family rather than the tile: something that hurts or
+   * lifts is a vent and rises off the floor; something that holds you is strung
+   * across the air; something that lies about the ground is laid IN the ground.
+   *
+   * The invariant the whole game rests on is respected without a special case:
+   * a floor patch only ever replaces a cell that was already solid, so the free
+   * way down that `punchGaps` guaranteed is still exactly where it was. A vent
+   * and a web live in the open rows and cannot touch the floor at all.
+   */
+  private hazard(rows: Uint8Array[], biome: Biome, diff: number): void {
+    const rng = this.rng;
+    if (!rng.chance(ramp(HAZARD.chance, diff))) return;
+    const tile = rng.pick(biome.hazards);
+    const rule = hazardOf(tile);
+    if (!rule) return;
+
+    // Laid in the ground: mud you sink into, and stone that is not there.
+    if (tile === MUD || tile === MIRAGE) {
+      const width = rng.int(HAZARD.patch[0], HAZARD.patch[1] + 1);
+      const at = rng.int(1, Math.max(2, T.COLS - 1 - width));
+      for (let c = at; c < at + width && c < T.COLS - 1; c++) {
+        // Only over ground that was already there. A patch in the gap would
+        // take away the one thing every layer promises.
+        if (rows[FLOOR][c] !== EMPTY) rows[FLOOR][c] = tile;
+      }
+      return;
+    }
+
+    // Strung across the air, where a fall goes.
+    if (tile === WEB) {
+      const width = rng.int(HAZARD.web[0], HAZARD.web[1] + 1);
+      const row = rows[rng.int(0, FLOOR)];
+      const at = rng.int(1, Math.max(2, T.COLS - 1 - width));
+      for (let c = at; c < at + width && c < T.COLS - 1; c++) {
+        if (row[c] === EMPTY) row[c] = tile;
+      }
+      return;
+    }
+
+    // A vent, standing on the floor and reaching up into the fall. Solid ones
+    // (a thicket, ice spikes) are only one cell tall and grow out of the floor
+    // itself; passable ones (steam, embers, bubbles) rise through the air.
+    const solid = !passableOf(tile);
+    const from = rng.int(2, T.COLS - 2);
+    if (solid) {
+      const width = rng.int(1, 3);
+      for (let c = from; c < from + width && c < T.COLS - 1; c++) {
+        if (rows[FLOOR][c] !== EMPTY) rows[FLOOR][c] = tile;
+      }
+      return;
+    }
+    const height = rng.int(HAZARD.vent[0], HAZARD.vent[1] + 1);
+    for (let i = 0; i < height && FLOOR - 1 - i >= 0; i++) {
+      const row = rows[FLOOR - 1 - i];
+      if (row[from] === EMPTY) row[from] = tile;
+    }
   }
 
   /**
@@ -407,7 +489,13 @@ export class LevelGen {
 
 /** Is there a way down through this floor row without firing a shot? */
 export function hasFreeGap(row: Uint8Array): boolean {
-  for (let c = 1; c < T.COLS - 1; c++) if (row[c] === EMPTY) return true;
+  // A way down that costs no ammunition, which is what "free" means here —
+  // so a tile you simply fall through counts. A mud pot or a mirage laid in
+  // the floor is a hole as far as the player is concerned, and treating it as
+  // a wall would understate how open the level is.
+  for (let c = 1; c < T.COLS - 1; c++) {
+    if (row[c] === EMPTY || passableOf(row[c])) return true;
+  }
   return false;
 }
 

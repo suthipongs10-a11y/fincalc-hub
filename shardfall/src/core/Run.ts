@@ -1,8 +1,8 @@
-import { T, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
+import { T, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
   BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
-  breakable, materialOf,
+  breakable, hazardOf, hazardOn, materialOf,
 } from '@/config/materials';
 import {
   STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
@@ -151,6 +151,8 @@ export class Run {
   private nextMountM: number = MOUNT.firstM;
   /** Hidden blocks the firefly has already pointed out, so it says it once. */
   private lit = new Set<number>();
+  /** The obstacle the player is standing in, so entering one is announced once. */
+  private inHazard = '';
   /** Enemies killed this run, for the upgrade that pays in hearts. */
   kills = 0;
   /** Combos the run may carry through a landing, from the combo upgrade. */
@@ -985,6 +987,7 @@ export class Run {
       if (onRest) this.enterRest();
     }
     tickTimers(p, dt);
+    this.stepHazards(dt);
     this.stepMount();
     this.stepBiomeRule(dt);
     this.stepUpgrades(dt);
@@ -1158,6 +1161,62 @@ export class Run {
         this.emit({ t: 'pickup', x: Run.cellX(c), y: Run.cellY(r), kind: 'air' });
       }
       this.damageTile(c, r, 255);
+    }
+  }
+
+  /**
+   * The obstacles the player is standing in, or on.
+   *
+   * Four families and one pass: whatever is out right now either hurts, holds,
+   * lifts, or was never there in the first place. The tiles the box overlaps
+   * are checked, and — when the player is standing — the row under the feet as
+   * well, because the two solid obstacles are floors and a body resting on a
+   * floor does not overlap it.
+   *
+   * What holds you is a speed cap rather than a multiplier: a multiplier means
+   * nothing without knowing the step length — 0.38 a step at 120 Hz stops a
+   * body dead and 0.38 a second barely slows one — while "a fall through this
+   * runs at 105 instead of 760" is the same obstacle on every device.
+   */
+  private stepHazards(dt: number): void {
+    const p = this.player;
+    let hold = Infinity;
+    let lift = 0;
+    let harm = false;
+    let name = '';
+
+    const look = (c: number, r: number): void => {
+      const rule = hazardOf(this.grid.tile(c, r));
+      if (!rule || !hazardOn(rule, c, r, this.time)) return;
+      if (rule.hold !== undefined) hold = Math.min(hold, rule.hold);
+      if (rule.lift !== undefined) lift = Math.max(lift, rule.lift);
+      if (rule.harm) harm = true;
+      name = materialOf(this.grid.tile(c, r))?.name ?? name;
+    };
+
+    const c0 = Math.floor(p.x / T.TILE);
+    const c1 = Math.floor((p.x + p.w - 1) / T.TILE);
+    const r0 = Math.floor(p.y / T.TILE);
+    const r1 = Math.floor((p.y + p.h - 1) / T.TILE);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) look(c, r);
+    if (p.ground) {
+      const rFeet = Math.floor((p.y + p.h) / T.TILE);
+      for (let c = c0; c <= c1; c++) look(c, rFeet);
+    }
+
+    if (Number.isFinite(hold)) {
+      // A cap, both ways sideways and downward only in the fall — climbing out
+      // of a mud pot is meant to be possible, just not quick.
+      if (p.vy > hold) p.vy = hold;
+      p.vx = Math.max(-hold, Math.min(hold, p.vx));
+    }
+    if (lift > 0) p.vy = approach(p.vy, -lift, HAZARD.liftGrab, dt);
+    if (harm) this.hurt(0, 'spike');
+
+    // Announced on the way in, not on every frame spent inside.
+    if (name !== this.inHazard) {
+      this.inHazard = name;
+      if (name) this.emit({ t: 'hazard', x: this.px, y: this.py, kind: name });
     }
   }
 

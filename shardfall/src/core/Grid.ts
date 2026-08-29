@@ -1,5 +1,5 @@
 import { T } from '@/config/tuning';
-import { BEDROCK, EMPTY, hpOf } from '@/config/materials';
+import { BEDROCK, EMPTY, hpOf, passableOf } from '@/config/materials';
 
 export * from '@/config/materials';
 
@@ -33,8 +33,22 @@ export class Grid {
     return row ? row[c] : EMPTY;
   }
 
-  /** True for anything that stops a body. */
+  /**
+   * True for anything that stops a body.
+   *
+   * Not simply "there is a tile here": some obstacles are things you fall
+   * THROUGH — a web, a mud pot, a column of bubbles, and the one block in the
+   * game that is only pretending to be a floor. Passability is a property of
+   * the material, so bullets, items, enemies, falling rock and the player all
+   * agree about it without any of them being taught the exception.
+   */
   solid(c: number, r: number): boolean {
+    const tile = this.tile(c, r);
+    return tile !== EMPTY && !passableOf(tile);
+  }
+
+  /** A tile is present here, whether or not it stops anything. */
+  filled(c: number, r: number): boolean {
     return this.tile(c, r) !== EMPTY;
   }
 

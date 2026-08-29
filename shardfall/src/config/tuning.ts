@@ -359,6 +359,42 @@ export const ZONE = {
 } as const;
 
 /**
+ * How often the shaft grows an obstacle, and how big one is.
+ *
+ * What each obstacle DOES is in `config/materials.ts` beside the block it is —
+ * an obstacle is a tile, and a tile's behaviour belongs with its hp and its
+ * debris. What is here is how much of them the level makes, which is the part
+ * that decides how the game feels rather than how one tile behaves.
+ */
+export const HAZARD = {
+  /**
+   * Chance a layer grows one, from the surface to 200 m down.
+   *
+   * It ramps because the farm is where the controls are learned and an
+   * obstacle in the first ten metres is a difficulty spike, not a lesson.
+   */
+  chance: [0.3, 0.85] as [number, number],
+  /** A patch in the floor — mud, a mirage, a thicket — this many cells wide. */
+  patch: [2, 4] as [number, number],
+  /** A vent rises this many cells off the floor. */
+  vent: [2, 4] as [number, number],
+  /** A web is strung this many cells across. */
+  web: [2, 5] as [number, number],
+  /**
+   * How hard a rising column takes hold, per second.
+   *
+   * It has to beat gravity, and by how much is arithmetic rather than taste.
+   * The column pulls a body toward `-lift` at this rate while `G` pushes the
+   * other way, so they settle at `G / liftGrab - lift`: at 7 that is 1700/7 −
+   * 280 = a rise of 37 px/s, which is a fall that has merely stopped, and the
+   * first version of the bubbles read as a bug. At 24 it settles at a rise of
+   * about 210 and takes hold in a twentieth of a second, which is a column of
+   * water visibly carrying you back up the shaft.
+   */
+  liftGrab: 24,
+} as const;
+
+/**
  * The creatures you can ride, as numbers.
  *
  * `config/mounts.ts` says what each one DOES; this says how often you meet

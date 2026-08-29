@@ -1,5 +1,8 @@
 import { T } from '@/config/tuning';
-import { BEDROCK, GRAVEL, HARD, DIRT, PACKED } from './materials';
+import {
+  BEDROCK, GRAVEL, HARD, DIRT, PACKED,
+  EMBER, ICESPIKE, JET, MIRAGE, MUD, STEAM, THORN, WEB,
+} from './materials';
 
 /**
  * The six worlds of v1.0.
@@ -66,6 +69,14 @@ export interface Biome {
    * lands like a door opening.
    */
   bpm: number;
+  /**
+   * The two obstacles this depth grows, as material ids.
+   *
+   * Two rather than one so a biome is not a single trick repeated, and never
+   * two from the same family — a zone that only ever hurts you, or only ever
+   * slows you, has one idea in it however many tiles carry it.
+   */
+  hazards: [number, number];
   /** The five enemies, one per role. Keys into `config/enemies.ts`. */
   enemies: [string, string, string, string, string];
   /** i18n keys of the crystals that belong to this depth. For the codex, M4. */
@@ -86,6 +97,7 @@ export const BIOMES: Biome[] = [
     special: 'none',
     // A walking pace. It teaches the game, so it must not rush anyone.
     bpm: 96,
+    hazards: [THORN, MUD],
     enemies: ['worm', 'porcupine', 'grasshopper', 'centipede', 'fieldcrab'],
     crystals: ['crystal.quartz', 'crystal.salt'],
   },
@@ -102,6 +114,7 @@ export const BIOMES: Biome[] = [
     special: 'stalactite',
     // Caves are big and empty. The slowest music in the game.
     bpm: 72,
+    hazards: [WEB, MIRAGE],
     enemies: ['cavemoth', 'spinebat', 'batswarm', 'gecko', 'dripsnail'],
     crystals: ['crystal.amethyst', 'crystal.calcite'],
   },
@@ -118,6 +131,7 @@ export const BIOMES: Biome[] = [
     special: 'blasting',
     // Machinery, ore carts, things already in motion.
     bpm: 118,
+    hazards: [STEAM, WEB],
     enemies: ['minerat', 'spiketrap', 'lanternghost', 'ghostminer', 'ghostcart'],
     crystals: ['crystal.copper', 'crystal.goldleaf', 'crystal.pyrite'],
   },
@@ -134,6 +148,7 @@ export const BIOMES: Biome[] = [
     special: 'slippery',
     // Slippery: a change of direction costs you, so the music gives you room to think.
     bpm: 84,
+    hazards: [ICESPIKE, MIRAGE],
     enemies: ['penguin', 'icescorpion', 'snowowl', 'polarbear', 'icegiant'],
     crystals: ['crystal.sapphire', 'crystal.aquamarine', 'crystal.snowflake'],
   },
@@ -150,6 +165,7 @@ export const BIOMES: Biome[] = [
     special: 'drowning',
     // Everything down here is heavy and slow, the music included.
     bpm: 66,
+    hazards: [JET, WEB],
     enemies: ['flyingfish', 'seaurchin', 'piranha', 'wallsquid', 'giantturtle'],
     crystals: ['crystal.emerald', 'crystal.pearl', 'crystal.redcoral'],
   },
@@ -166,6 +182,7 @@ export const BIOMES: Biome[] = [
     special: 'scorching',
     // The fastest, and the last. It only reads as fast because the water above it was not.
     bpm: 138,
+    hazards: [EMBER, STEAM],
     enemies: ['lavafrog', 'hotrock', 'firespirit', 'firesnake', 'stonegolem'],
     crystals: ['crystal.ruby', 'crystal.garnet', 'crystal.obsidian'],
   },

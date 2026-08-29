@@ -59,6 +59,11 @@ export type RunEvent =
   | { t: 'bossFled'; key: string }
   /** A boss died. The screen is about to fill with crystals. */
   | { t: 'bossDown'; key: string; x: number; y: number; reward: number }
+  /**
+   * The player moved into an obstacle — a vent, a web, a mud pot, a column of
+   * bubbles. Sent on entry only, not for every frame spent inside one.
+   */
+  | { t: 'hazard'; x: number; y: number; kind: string }
   /** A creature was tamed. The one being ridden, if any, has just run off. */
   | { t: 'mount'; x: number; y: number; id: string }
   /**
