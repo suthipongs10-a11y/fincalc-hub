@@ -138,6 +138,15 @@ export class GameRenderer {
           this.debris.spawn(e.x, e.y, 3, 0xd8d8d8, [1, 1.8]);
           this.fx.spark(e.x, e.y, 5, 0xfff0c0, 300);
           break;
+        case 'mount':
+          this.juice.ring(e.x, e.y, 0xa8ff9e);
+          this.fx.spark(e.x, e.y, 10, 0xd8ffcf, 260);
+          break;
+        case 'dismount':
+          // A hit is the loud one: the creature bolts and the screen knows it.
+          this.juice.shake(e.hit ? 2 : 1);
+          this.fx.puff(e.x, e.y, 10, 0xd9d0ff, 180, 10);
+          break;
         case 'reveal':
           this.juice.burst(0xffd23f);
           this.juice.ring(e.x, e.y, 0xffd23f);

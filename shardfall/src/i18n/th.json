@@ -125,5 +125,22 @@
   "boss.naga": "พญานาค",
   "hud.boss": "บอส",
   "hud.restIn": "ห้องพัก อีก {n} ม.",
-  "boss.down": "บอสล้ม!"
+  "boss.down": "บอสล้ม!",
+  "hud.mount": "กำลังขี่",
+  "mount.mole": "ตุ่นขุดดิน",
+  "mount.mole.blurb": "ดินใต้เท้าพังเอง ไม่ต้องยิง",
+  "mount.frog": "อึ่งอ่างเด้ง",
+  "mount.frog.blurb": "กระโดดและเหยียบเด้งแรงขึ้น",
+  "mount.firefly": "หิ่งห้อยนำทาง",
+  "mount.firefly.blurb": "ส่องบล็อกซ่อนที่อยู่ใกล้",
+  "mount.pangolin": "ลิ่นเกราะเกล็ด",
+  "mount.pangolin.blurb": "หินร่วงและหนามไม่ทำอันตราย",
+  "mount.ant": "มดง่ามสะสม",
+  "mount.ant.blurb": "ทุบบล็อกแตกคืนกระสุน 1 นัด",
+  "mount.beetle": "แมงกุดจี่กลิ้ง",
+  "mount.beetle.blurb": "ดูดคริสตัลจากไกลขึ้นมาก",
+  "mount.eel": "ปลาไหลหายใจ",
+  "mount.eel.blurb": "อากาศไม่ลดเมื่ออยู่ใต้น้ำ",
+  "mount.otter": "นากน้ำ",
+  "mount.otter.blurb": "น้ำไล่ขึ้นมาช้าลง"
 }

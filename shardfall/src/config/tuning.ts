@@ -359,6 +359,41 @@ export const ZONE = {
 } as const;
 
 /**
+ * The creatures you can ride, as numbers.
+ *
+ * `config/mounts.ts` says what each one DOES; this says how often you meet
+ * one and how it behaves as an object in the world, which is section 5's rule
+ * — every number that decides how the game feels lives here.
+ */
+export const MOUNT = {
+  /**
+   * The first creature turns up almost immediately.
+   *
+   * A mechanic the player might never meet is not a mechanic, and the two farm
+   * creatures exist to teach the idea while nothing can kill you.
+   */
+  firstM: 18,
+  /**
+   * Metres between one creature and the next.
+   *
+   * A zone is 120 m, so this is a shade over two a zone: often enough that
+   * losing one is a setback rather than the end of the system, rare enough
+   * that meeting one is still an event and that swapping is a real decision
+   * rather than a formality.
+   */
+  everyM: 55,
+  /** It bursts out of the block like any other drop. */
+  pop: -180,
+  /** Thrown off: how hard the creature bolts, and how high. */
+  boltX: 210,
+  boltY: -260,
+  /** Half a second before a thrown creature can be caught again. */
+  recatch: 0.5,
+  /** The armoured one bounces off a spiked back this hard. */
+  armourBounce: 0.55,
+} as const;
+
+/**
  * Boss fights.
  *
  * They happen while the player is still falling, so every number here is about

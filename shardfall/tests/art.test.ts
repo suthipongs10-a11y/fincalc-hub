@@ -3,6 +3,7 @@ import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
 import { buildAtlas, coloursFor, uvRect } from '@/render/pixel/atlas';
 import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
+import { MOUNT_IDS } from '@/config/mounts';
 
 /**
  * The sprites, and the sheet they are painted into.
@@ -13,6 +14,8 @@ import { BOSSES } from '@/config/bosses';
 
 /** Everything the renderer asks for by name. */
 const ITEM_KINDS = ['gem', 'heart', 'gun', 'ammo'];
+/** A creature is drawn twice: loose on the floor, and under the player. */
+const MOUNT_KEYS = MOUNT_IDS.map((id) => `mount.${id}`);
 const OTHER = ['player', 'flame', 'bomb', 'boss.plate', 'boss.joint'];
 
 describe('the sprites', () => {
@@ -29,7 +32,7 @@ describe('the sprites', () => {
       if (b.segments) continue;
       expect(ART[`boss.${b.key}`], b.key).toBeDefined();
     }
-    for (const k of [...ITEM_KINDS, ...OTHER]) expect(ART[k], k).toBeDefined();
+    for (const k of [...ITEM_KINDS, ...MOUNT_KEYS, ...OTHER]) expect(ART[k], k).toBeDefined();
   });
 
   it('draws nothing the game never asks for', () => {
@@ -37,6 +40,7 @@ describe('the sprites', () => {
       ...ENEMY_KEYS,
       ...BOSSES.filter((b) => !b.segments).map((b) => `boss.${b.key}`),
       ...ITEM_KINDS,
+      ...MOUNT_KEYS,
       ...OTHER,
     ]);
     const extra = ART_KEYS.filter((k) => !wanted.has(k));

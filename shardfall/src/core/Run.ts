@@ -1,4 +1,4 @@
-import { T, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
+import { T, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
   BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
@@ -7,6 +7,7 @@ import {
 import {
   STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
 } from '@/config/items';
+import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
 import { zoneAtM } from './Zone';
 import { bossForZone } from '@/config/bosses';
 import {
@@ -51,7 +52,7 @@ export interface StepInput {
   press: boolean;
 }
 
-export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo';
+export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo' | 'mount';
 
 export interface Item {
   x: number;
@@ -60,6 +61,10 @@ export interface Item {
   vy: number;
   kind: ItemKind;
   got: boolean;
+  /** Which creature this is, when `kind` is 'mount'. */
+  mount?: MountId;
+  /** Seconds before it can be picked up: a thrown creature runs first. */
+  wait?: number;
 }
 
 /** A lit stick of dynamite, counting down where it stands. */
@@ -135,6 +140,17 @@ export class Run {
   private restDone = new Set<number>();
   /** Absorbs one hit. Bought in the shop. */
   shield = 0;
+  /**
+   * The creature being ridden, if any.
+   *
+   * One at a time, on purpose — `config/mounts.ts` explains why the limit is
+   * the whole design rather than a restriction on it.
+   */
+  mount: Mount | null = null;
+  /** Depth at which the next creature turns up. */
+  private nextMountM: number = MOUNT.firstM;
+  /** Hidden blocks the firefly has already pointed out, so it says it once. */
+  private lit = new Set<number>();
   /** Enemies killed this run, for the upgrade that pays in hearts. */
   kills = 0;
   /** Combos the run may carry through a landing, from the combo upgrade. */
@@ -265,6 +281,12 @@ export class Run {
 
     this.grid.set(c, r, mat?.becomes ?? EMPTY);
     this.dug++;
+    // A harvester ant turns digging itself into the reload, which is what
+    // makes it worth riding through a zone where everything has to be shot.
+    if (this.mount?.scavenge) {
+      this.player.ammo = Math.min(this.player.ammoMax, this.player.ammo + 1);
+    }
+    this.maybeMount(x, y);
     this.emit({ t: 'break', c, r, tile, x, y, pieces: mat?.debris ?? T.JUICE.debrisMin });
 
     // Exploding dirt: soil comes apart in a three-by-three. Guarded against
@@ -377,6 +399,57 @@ export class Run {
       vy: pop,
       kind, got: false,
     });
+  }
+
+  /**
+   * A creature comes out of the shaft, every `MOUNT.everyM` metres.
+   *
+   * Out of a broken block rather than off a spawn table, because that is the
+   * one thing the player is always doing: a creature you find by digging is a
+   * reward for playing the game, and one that waits in the open air below you
+   * is a reward for falling past it.
+   *
+   * Which creature is drawn from the ones this depth has unlocked, so the cast
+   * grows on the way down — CLAUDE.md section 1, pillar 3.
+   */
+  private maybeMount(x: number, y: number): void {
+    if (this.depth < this.nextMountM) return;
+    this.nextMountM = this.depth + MOUNT.everyM;
+    const pool = mountsAtM(this.depth);
+    const pick = this.rng.play.pick(pool);
+    this.items.push({
+      x, y,
+      vx: this.rng.play.range(-PLACEMENT.dropKickX, PLACEMENT.dropKickX),
+      vy: MOUNT.pop,
+      kind: 'mount',
+      mount: pick.id,
+      got: false,
+    });
+  }
+
+  /**
+   * The creature leaves, and it leaves as an object rather than a number.
+   *
+   * It is thrown clear and can be caught again, which is the difference
+   * between "you lost it" and "there it goes" — the second one is a chase, and
+   * a chase is the interesting version of a mistake.
+   */
+  private throwMount(hit: boolean): void {
+    const m = this.mount;
+    if (!m) return;
+    this.mount = null;
+    this.lit.clear();
+    this.items.push({
+      x: this.px,
+      y: this.py,
+      vx: this.rng.play.sign() * MOUNT.boltX,
+      vy: MOUNT.boltY,
+      kind: 'mount',
+      mount: m.id,
+      got: false,
+      wait: MOUNT.recatch,
+    });
+    this.emit({ t: 'dismount', x: this.px, y: this.py, id: m.id, hit });
   }
 
   private dropFrom(x: number, y: number, table: Readonly<Record<string, number>>): void {
@@ -497,6 +570,22 @@ export class Run {
   private hurt(knock: number, reason: 'enemy' | 'spike'): void {
     const p = this.player;
     if (p.inv > 0) return;
+    /*
+     * The creature takes the hit and bolts.
+     *
+     * Ahead of the shield, which is the shop's: a creature is found on the way
+     * down and a shield is bought with crystals, so spending the found one
+     * first is what keeps the purchase worth making. It is also the loud
+     * option — you watch your own mistake run away from you, and you can go
+     * after it.
+     */
+    if (this.mount) {
+      this.throwMount(true);
+      p.inv = T.INV_TIME;
+      p.vy = PROTO.hurtLift;
+      p.vx = knock;
+      return;
+    }
     // A shield is the one thing money buys that changes an outcome, so it has
     // to be spent visibly rather than quietly reducing damage.
     if (this.shield > 0) {
@@ -804,6 +893,8 @@ export class Run {
     if (input.press) {
       if (p.ground) {
         jump(p);
+        // A bullfrog throws you further off every floor you leave.
+        if (this.mount?.bounce) p.vy *= this.mount.bounce;
         // A jump that blasts the floor is a different move: it makes leaving
         // the ground an attack rather than a retreat.
         if (this.has('jumpblast')) {
@@ -894,6 +985,7 @@ export class Run {
       if (onRest) this.enterRest();
     }
     tickTimers(p, dt);
+    this.stepMount();
     this.stepBiomeRule(dt);
     this.stepUpgrades(dt);
 
@@ -919,7 +1011,7 @@ export class Run {
       const fromTop = p.vy > 0 && p.y + p.h - e.y < PROTO.stompReach;
       if (fromTop && stompable(e)) {
         e.alive = false;
-        p.vy = -T.STOMP_BOUNCE;
+        p.vy = -T.STOMP_BOUNCE * (this.mount?.bounce ?? 1);
         p.combo++;
         if (p.combo > p.comboBest) p.comboBest = p.combo;
         p.squash = 1.4;
@@ -928,6 +1020,19 @@ export class Run {
         this.emit({ t: 'stomp', x: e.x + e.w / 2, y: e.y + e.h / 2, combo: p.combo });
         if (this.has('stompblast')) this.stompBlast(e.x + e.w / 2, e.y + e.h / 2);
         this.payReward(p.combo, e.x + e.w / 2, e.y);
+      } else if (fromTop && this.mount?.armour) {
+        /*
+         * Scales, against a spiked back.
+         *
+         * It bounces you off unharmed — it does NOT kill the thing and it
+         * pays no combo. A spiked enemy is "looks stompable and is not", and
+         * it is the reason the gun exists (GDD section 5); a creature that
+         * turned it into a stomp would delete one of the five roles the whole
+         * bestiary is built from.
+         */
+        p.vy = -T.STOMP_BOUNCE * MOUNT.armourBounce;
+        p.squash = 1.2;
+        this.emit({ t: 'clang', x: e.x + e.w / 2, y: e.y });
       } else if (fromTop) {
         this.hurt(p.vx < 0 ? PROTO.spikeKnock : -PROTO.spikeKnock, 'spike');
       } else if (this.has('spikearmor') && this.spikeCool <= 0 && e.w <= 24) {
@@ -952,7 +1057,9 @@ export class Run {
     // rest rather than a shop counter you are being chased past.
     if (this.phase === 'diving') {
       const slow = this.has('slowwater') ? 1 - ZONE.slowWater : 1;
-      this.waterY += waterSpeed(this.depth, p.y, this.waterY) * slow * dt;
+      // An otter swims with it rather than away from it.
+      const calm = this.mount?.calm ?? 1;
+      this.waterY += waterSpeed(this.depth, p.y, this.waterY) * slow * calm * dt;
       if (drowned(this.waterY, p.y)) this.gameOver('water');
     }
 
@@ -1055,6 +1162,56 @@ export class Run {
   }
 
   /**
+   * The two rules that have to be checked rather than applied.
+   *
+   * The rest of `config/mounts.ts` is a multiplier read at the point it
+   * matters. These two need to look at the world every step: a mole eats
+   * whatever soil it is standing on, and a firefly lights whatever hidden
+   * block it happens to be near.
+   */
+  private stepMount(): void {
+    const m = this.mount;
+    if (!m) return;
+    const p = this.player;
+
+    if (m.digs && p.ground) {
+      // Only soil. Rock still stops you, which is what keeps a mole a change
+      // of pace rather than an autopilot to the bottom of the zone.
+      const r = Math.floor((p.y + p.h) / T.TILE);
+      const c0 = Math.floor(p.x / T.TILE);
+      const c1 = Math.floor((p.x + p.w - 1) / T.TILE);
+      for (let c = c0; c <= c1; c++) {
+        const tile = this.grid.tile(c, r);
+        if (tile === DIRT || tile === PACKED) this.damageTile(c, r, 255);
+      }
+    }
+
+    if (m.reveal) {
+      /*
+       * The block is NOT broken — it is pointed at.
+       *
+       * Opening it would hand over the prize for free and delete the thing a
+       * hidden block is for. The light says where; the player still has to
+       * spend a round on it. Each cell is announced once, or the sound would
+       * fire 120 times a second while standing next to one.
+       */
+      const cr = Math.floor(this.px / T.TILE);
+      const rr = Math.floor(this.py / T.TILE);
+      for (let dr = -m.reveal; dr <= m.reveal; dr++) {
+        for (let dc = -m.reveal; dc <= m.reveal; dc++) {
+          const c = cr + dc;
+          const r = rr + dr;
+          if (this.grid.tile(c, r) !== HIDDEN) continue;
+          const id = r * T.COLS + c;
+          if (this.lit.has(id)) continue;
+          this.lit.add(id);
+          this.emit({ t: 'reveal', x: Run.cellX(c), y: Run.cellY(r) });
+        }
+      }
+    }
+  }
+
+  /**
    * The biome's own rule, ticked once a step.
    *
    * Underwater the air runs out unless the player keeps finding bubbles; on
@@ -1066,7 +1223,9 @@ export class Run {
     const p = this.player;
     const special = this.biome.special;
 
-    if (special === 'drowning') {
+    // Gills: the meter simply does not run. The eel turns up a zone before
+    // the water does, so carrying one down is the reward for reading ahead.
+    if (special === 'drowning' && !this.mount?.gills) {
       p.air -= dt;
       if (p.air <= 0) {
         p.air = RULES.air.damageEvery;
@@ -1136,7 +1295,8 @@ export class Run {
       // Rock falling on the player is a real hazard — that is why an upgrade
       // exists to remove it. It only ever comes from something the player
       // broke, so it is always something they can see coming.
-      if (!this.has('rockproof') && Math.abs(this.px - k.x) < (this.player.w + k.w) / 2 &&
+      if (!this.has('rockproof') && !this.mount?.armour &&
+          Math.abs(this.px - k.x) < (this.player.w + k.w) / 2 &&
           Math.abs(this.py - k.y) < (this.player.h + k.h) / 2) {
         this.hurt(this.px < k.x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
         this.emit({ t: 'crush', x: k.x, y: k.y });
@@ -1169,7 +1329,14 @@ export class Run {
         it.vy = 0;
         it.vx *= 0.7;
       }
-      if (Math.hypot(this.px - it.x, this.py - it.y) < PROTO.pickupRadius) {
+      if (it.wait !== undefined && it.wait > 0) {
+        it.wait -= dt;
+        continue;
+      }
+      // A dung beetle rolls things toward itself, which is the answer to ice:
+      // you cannot stop where you meant to, so the crystals come to you.
+      const reach = PROTO.pickupRadius * (this.mount?.magnet ?? 1);
+      if (Math.hypot(this.px - it.x, this.py - it.y) < reach) {
         it.got = true;
         this.collect(it);
       }
@@ -1204,6 +1371,16 @@ export class Run {
     }
     if (it.kind === 'heart') gainHeart(p);
     if (it.kind === 'ammo') refill(p);
+    if (it.kind === 'mount' && it.mount) {
+      // Taking one means giving up the other. That is the decision, and it is
+      // made in the air with the water coming, which is the only place this
+      // game makes decisions.
+      if (this.mount) this.throwMount(false);
+      this.mount = mountOf(it.mount);
+      this.lit.clear();
+      this.emit({ t: 'mount', x: it.x, y: it.y, id: it.mount });
+      return;
+    }
     if (it.kind === 'gun') {
       const others = GUN_KEYS.filter((k) => k !== this.gunKey);
       this.gunKey = this.rng.play.pick(others);

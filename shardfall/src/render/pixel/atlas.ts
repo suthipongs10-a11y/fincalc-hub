@@ -1,5 +1,6 @@
 import { ART, ART_KEYS, MAX_ART, type Art } from './art';
 import { ENEMIES } from '@/config/enemies';
+import { MOUNTS } from '@/config/mounts';
 import { BOSSES } from '@/config/bosses';
 import { GEM_COLOR } from '../palette';
 
@@ -67,6 +68,12 @@ export function coloursFor(key: string): SpriteColours {
 
   const boss = BOSSES.find((b) => `boss.${b.key}` === key);
   if (boss) return { base: boss.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
+
+  // A creature you ride is drawn under your own boots and carried across
+  // biomes, so it takes its colour from the same table the contrast test
+  // measures — nothing may be readable only where it was found.
+  const mount = MOUNTS.find((m) => `mount.${m.id}` === key);
+  if (mount) return { base: mount.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
 
   const fixed: Record<string, number> = {
     // The player is the same person in every biome, so it takes no palette

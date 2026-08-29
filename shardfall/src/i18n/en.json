@@ -125,5 +125,22 @@
   "boss.naga": "Naga",
   "hud.boss": "Boss",
   "hud.restIn": "Rest room in {n} m",
-  "boss.down": "Boss down!"
+  "boss.down": "Boss down!",
+  "hud.mount": "riding",
+  "mount.mole": "Burrowing Mole",
+  "mount.mole.blurb": "Soil gives way under your feet",
+  "mount.frog": "Bounding Bullfrog",
+  "mount.frog.blurb": "Every jump and stomp throws you further",
+  "mount.firefly": "Guiding Firefly",
+  "mount.firefly.blurb": "Hidden blocks nearby give themselves away",
+  "mount.pangolin": "Scaled Pangolin",
+  "mount.pangolin.blurb": "Falling rock and spikes bounce off",
+  "mount.ant": "Harvester Ant",
+  "mount.ant.blurb": "Every block you break hands back a round",
+  "mount.beetle": "Rolling Beetle",
+  "mount.beetle.blurb": "Crystals come to you from far away",
+  "mount.eel": "Breathing Eel",
+  "mount.eel.blurb": "The air meter never runs down",
+  "mount.otter": "River Otter",
+  "mount.otter.blurb": "The water climbs more slowly"
 }

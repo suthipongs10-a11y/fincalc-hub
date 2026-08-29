@@ -730,6 +730,125 @@ const bomb: Art = {
   accent: 0xffd54f,
 };
 
+// ---------------------------------------------------------------------------
+// 7. The creatures you ride. Wide and low, because the player sits on top of
+//    one: anything tall would put a head where the boots go, and the feet line
+//    is what every landing in this game is judged by.
+// ---------------------------------------------------------------------------
+
+const mountMole: Art = {
+  rows: [
+    '....######......',
+    '..##OOOOOO##....',
+    '.#OoooooooooO#..',
+    '#Oooooo#woooooO#',
+    '#ooooooooooooaa#',
+    '#Ooooooooooooaa#',
+    '.#xxooooooxxx#..',
+    '..#a##xx##a#....',
+    '..#a#....#a#....',
+  ],
+  accent: 0xffc6d0,
+};
+
+const mountFrog: Art = {
+  rows: [
+    '..##........##..',
+    '.#wO#......#Ow#.',
+    '.#woo#....#oow#.',
+    '..#ooo####ooo#..',
+    '.#Ooooooooooo#..',
+    '#Oooooooooooox#.',
+    '#ooooooooooo#x#.',
+    '.#x##oooooo#x#..',
+    '..##a#####a##...',
+  ],
+  accent: 0xf6ffb0,
+};
+
+const mountFirefly: Art = {
+  rows: [
+    '...#######......',
+    '..#Owwwwwo#.....',
+    '.#Oowwwwwoo#....',
+    'aaxoooooooooO#..',
+    'aaaxoooooooowo#.',
+    'aaxoooooooooO#..',
+    '..#OoooooooO#...',
+    '...#########....',
+  ],
+  accent: 0xfff6c8,
+};
+
+const mountPangolin: Art = {
+  rows: [
+    '.......#####....',
+    '.....##xOxOx##..',
+    '...##xOxOxOxOx#.',
+    '..#xOxOxOxOxO#o#',
+    '.#xOxOxOxOxOx#ow',
+    '#xxOxOxOxOxOx#o#',
+    '.##xOxOxOxOx###.',
+    '...##x##x##x#...',
+  ],
+};
+
+const mountAnt: Art = {
+  rows: [
+    '..#####....###..',
+    '.#OooooO#.#OooO#',
+    '#Ooooooxxxoooo#a',
+    '#ooooooxxxooow#.',
+    '#Ooooooxxxoooo#a',
+    '.#OooooO#.#OooO#',
+    '..#####...#####.',
+    '..#..#....#..#..',
+  ],
+  accent: 0x6b4326,
+};
+
+const mountBeetle: Art = {
+  rows: [
+    '....######......',
+    '..##OoooooO#....',
+    '.#OooooxooooO#..',
+    '#OooooxxooooO#a#',
+    '#Oooooxxoooow#aa',
+    '#OooooxxooooO#a#',
+    '.#OooooxooooO#..',
+    '..#x#.#x#.#x#...',
+  ],
+  accent: 0x8c7a52,
+};
+
+const mountEel: Art = {
+  rows: [
+    '..........######',
+    '........##Ooooow',
+    '.....####oooooo#',
+    '..###Oooooooo##.',
+    '.#xoooooooo##...',
+    '#xxoooooo##.....',
+    '#xx#####........',
+    '.##.............',
+  ],
+};
+
+const mountOtter: Art = {
+  rows: [
+    '..........####..',
+    '........##OoooO#',
+    '.....###oooowoo#',
+    '..###Ooooooooo#a',
+    '#Ooooooooooooo#.',
+    '#oooooooooooo#..',
+    '.#xoooooooox#...',
+    '..##x##..##x#...',
+  ],
+  accent: 0xfff4d0,
+};
+
+
 /**
  * Every sprite in the game, by key.
  *
@@ -789,6 +908,16 @@ export const ART: Record<string, Art> = {
   gun: gunPickup,
   ammo,
   bomb,
+
+  // the creatures you ride
+  'mount.mole': mountMole,
+  'mount.frog': mountFrog,
+  'mount.firefly': mountFirefly,
+  'mount.pangolin': mountPangolin,
+  'mount.ant': mountAnt,
+  'mount.beetle': mountBeetle,
+  'mount.eel': mountEel,
+  'mount.otter': mountOtter,
 };
 
 export const ART_KEYS = Object.keys(ART);

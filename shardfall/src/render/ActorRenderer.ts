@@ -31,6 +31,21 @@ const MAX_CHUNKS = 24;
 /** How much bigger the player is drawn than the box it collides with. */
 const PLAYER_SCALE = 1.25;
 
+/** A creature, loose on the floor or under the boots. Wider than the player. */
+const MOUNT_SIZE = 32;
+/**
+ * How much of the creature's back the player is drawn up, while riding.
+ *
+ * The collision box does not move — the box is what a landing and a stomp are
+ * judged by, and moving it would make riding change the rules by accident. But
+ * the silhouette still has to read as one thing sitting on another, so the
+ * player's SPRITE lifts by most of the creature's height and the creature
+ * fills the gap. The bottom of the pair is still exactly the feet line, which
+ * is the part the player is actually reading. Slightly less than the whole
+ * height, so the two overlap rather than stack like two stickers.
+ */
+const MOUNT_LIFT = 0.78;
+
 /** The rim light around the player: a miner's lamp colour, and how far it reaches. */
 const RIM = 0xffd76a;
 const RIM_OFFSETS: ReadonlyArray<readonly [number, number]> = [
@@ -88,6 +103,9 @@ export class ActorRenderer {
 
   sync(run: Run): void {
     this.sprites.begin();
+    // Before the player, so the player sits on top of it: the batch draws in
+    // submission order and does not write depth.
+    this.syncMount(run);
     this.syncPlayer(run);
     this.syncEnemies(run);
     this.syncItems(run);
@@ -125,7 +143,7 @@ export class ActorRenderer {
     const size = Math.max(p.w, p.h) * PLAYER_SCALE;
     const cx = p.x + p.w / 2;
     const feet = p.y + p.h;
-    const cy = feet - (size * squash) / 2;
+    const cy = feet - this.mountTall(run) * MOUNT_LIFT - (size * squash) / 2;
     const shape = { flip: p.face < 0, sx: 1 / squash, sy: squash };
 
     /*
@@ -197,8 +215,53 @@ export class ActorRenderer {
     for (const it of run.items) {
       // A dropped thing bobs, so it reads as loose rather than embedded.
       const bob = Math.sin(run.time * 6 + it.x * 0.1) * 1.5;
+      if (it.kind === 'mount' && it.mount) {
+        // A loose creature is drawn as itself, at the size it will be when it
+        // is under your boots — you have to recognise it from across the shaft
+        // to decide whether it is worth the fall.
+        this.sprites.add(`mount.${it.mount}`, it.x, it.y + bob, MOUNT_SIZE);
+        continue;
+      }
       this.sprites.add(it.kind, it.x, it.y + bob, it.kind === 'gem' ? 14 : 18);
     }
+  }
+
+  /**
+   * The creature under the player's boots.
+   *
+   * Drawn before the player and low enough that the player sits ON it: the
+   * feet line is what every landing and every stomp is judged by (ARCH.md
+   * section 2), and it belongs to the pair, not to either half of it.
+   * The creature runs — the same distance-tied stride the enemies use, so it
+   * scrabbles when you are moving and settles when you are not.
+   */
+  /**
+   * How tall the creature being ridden is drawn, in logical px. 0 on foot.
+   *
+   * Measured from the sheet rather than assumed: the creatures are not all the
+   * same shape — an eel is seven rows and a mole is nine — and a hard-coded
+   * aspect would sink one of them into the floor and float the other.
+   */
+  private mountTall(run: Run): number {
+    const m = run.mount;
+    if (!m) return 0;
+    const art = this.sprites.atlas.rects[`mount.${m.id}`];
+    if (!art) return 0;
+    return (art.h / Math.max(art.w, art.h)) * MOUNT_SIZE;
+  }
+
+  private syncMount(run: Run): void {
+    const m = run.mount;
+    if (!m) return;
+    const p = run.player;
+    const step = Math.sin(p.x * 0.3) * 0.08;
+    // Its own feet on the floor: the creature is what is standing there now.
+    const tall = this.mountTall(run);
+    this.sprites.add(`mount.${m.id}`, p.x + p.w / 2, p.y + p.h - tall / 2, MOUNT_SIZE, {
+      flip: p.face < 0,
+      sy: 1 - step,
+      sx: 1 + step,
+    });
   }
 
   private syncBoss(run: Run): void {

@@ -139,6 +139,10 @@ function mount(): void {
     (globalThis as unknown as Record<string, unknown>).__shardfall = {
       stage,
       renderer,
+      // Exposed so the tempo can be read at a depth rather than taken on
+      // trust: the whole point of the score is that it is different in each
+      // biome, and that is a number, not an impression.
+      music,
       startRun,
       toZone,
       toBoss,

@@ -28,6 +28,7 @@ export class Hud {
   private readonly depth: HTMLElement;
   private readonly sub: HTMLElement;
   private readonly rest: HTMLElement;
+  private readonly mount: HTMLElement;
   private readonly hearts: HTMLElement;
   private readonly shield: HTMLElement;
   private readonly ammo: HTMLElement;
@@ -47,6 +48,7 @@ export class Hud {
   private lastShield = -1;
   private lastBoss = Number.NaN;
   private lastRest = -1;
+  private lastMount = '';
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -55,7 +57,7 @@ export class Hud {
     this.root.innerHTML =
       '<div class="hud__bar">' +
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
-      '<div class="hud__rest" hidden></div></div>' +
+      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
       '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
@@ -63,6 +65,7 @@ export class Hud {
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
+    this.mount = this.root.querySelector('.hud__mount') as HTMLElement;
     this.rest = this.root.querySelector('.hud__rest') as HTMLElement;
     this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
     this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
@@ -98,6 +101,9 @@ export class Hud {
     this.lastShield = -1;
     this.lastBoss = Number.NaN;
     this.lastRest = -1;
+    // '\0' rather than '': '' is the value meaning "riding nothing", so a
+    // language switch while on foot has to still count as a change.
+    this.lastMount = '\0';
   }
 
   update(run: Run): void {
@@ -130,6 +136,23 @@ export class Hud {
       this.lastRest = toRest;
       this.rest.hidden = !showRest;
       if (showRest) this.rest.textContent = t('hud.restIn', { n: toRest });
+    }
+
+    /*
+     * What you are riding, and what it does.
+     *
+     * The rule is printed next to the name rather than left to be discovered,
+     * because a creature is met once, mid-fall, with the water coming — there
+     * is no menu to read it in and no second chance to work it out. One short
+     * line, only while something is being ridden.
+     */
+    const riding = run.mount?.id ?? '';
+    if (riding !== this.lastMount) {
+      this.lastMount = riding;
+      this.mount.hidden = riding === '';
+      if (run.mount) {
+        this.mount.textContent = `${t('hud.mount')} ${t(run.mount.name)} · ${t(run.mount.blurb)}`;
+      }
     }
 
     if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {

@@ -5,6 +5,7 @@ import { BIOMES } from '@/config/biomes';
 import { GUNS, GUN_KEYS } from '@/config/guns';
 import { STOCK, UPGRADES } from '@/config/items';
 import { BOSSES } from '@/config/bosses';
+import { MOUNTS } from '@/config/mounts';
 import thRaw from '@/i18n/th.json';
 import enRaw from '@/i18n/en.json';
 
@@ -93,6 +94,17 @@ describe('the tables cover the game', () => {
     for (const b of BOSSES) {
       expect(th[b.name], b.key).toBeTruthy();
       expect(en[b.name], b.key).toBeTruthy();
+    }
+  });
+
+  it('names and explains every creature you can ride', () => {
+    // The blurb is not decoration: a creature is met once, mid-fall, and the
+    // one line next to its name is the only place its rule is ever stated.
+    for (const m of MOUNTS) {
+      expect(th[m.name], m.id).toBeTruthy();
+      expect(en[m.name], m.id).toBeTruthy();
+      expect(th[m.blurb], m.id).toBeTruthy();
+      expect(en[m.blurb], m.id).toBeTruthy();
     }
   });
 

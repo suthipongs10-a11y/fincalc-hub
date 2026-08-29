@@ -59,6 +59,16 @@ export type RunEvent =
   | { t: 'bossFled'; key: string }
   /** A boss died. The screen is about to fill with crystals. */
   | { t: 'bossDown'; key: string; x: number; y: number; reward: number }
+  /** A creature was tamed. The one being ridden, if any, has just run off. */
+  | { t: 'mount'; x: number; y: number; id: string }
+  /**
+   * Thrown off.
+   *
+   * `hit` is false when the creature was swapped for another one, and true
+   * when something hurt the player — which is the whole point of riding, so
+   * the difference has to reach the sound and the screen.
+   */
+  | { t: 'dismount'; x: number; y: number; id: string; hit: boolean }
   /** A shield soaked a hit that would have cost a heart. */
   | { t: 'shielded'; x: number; y: number }
   | { t: 'gameover'; reason: 'water' | 'hearts' };

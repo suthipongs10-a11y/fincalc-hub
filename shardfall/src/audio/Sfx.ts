@@ -208,6 +208,17 @@ export class Sfx {
             this.tone(900, 0.1);
           }
           break;
+        case 'mount':
+          // Two notes up: something joined you.
+          this.tone(520, 0.09, 'sine', 0.08);
+          this.tone(780, 0.16, 'sine', 0.07);
+          break;
+        case 'dismount':
+          // Two notes down, and lower still when it was a hit — the player has
+          // to be able to tell "I swapped" from "I was hit" without looking.
+          this.tone(e.hit ? 420 : 620, 0.1, 'triangle', 0.09);
+          this.tone(e.hit ? 220 : 460, 0.2, 'triangle', 0.07);
+          break;
         case 'gameover':
           this.tone(90, 0.5, 'sawtooth', 0.12);
           break;
