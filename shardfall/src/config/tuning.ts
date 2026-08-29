@@ -412,12 +412,18 @@ export const MOUNT = {
   /**
    * Metres between one creature and the next.
    *
-   * A zone is 120 m, so this is a shade over two a zone: often enough that
-   * losing one is a setback rather than the end of the system, rare enough
-   * that meeting one is still an event and that swapping is a real decision
-   * rather than a formality.
+   * A zone is 120 m, so this is about one and a third a zone.
+   *
+   * It started at 55 — a shade over two a zone — and the bot said what that
+   * was worth: a competent run went from 378 m to 1,112 m and 145 runs in a
+   * thousand were still alive when the clock ran out. A creature absorbs a
+   * hit as well as changing a rule, so one every 55 m is about twenty free
+   * hits over a long descent, and a game about a fall that catches up with
+   * you has to actually catch up with you. At 90 the system is still met
+   * often — nobody goes a zone without seeing one — and a mistake still
+   * costs.
    */
-  everyM: 55,
+  everyM: 90,
   /** It bursts out of the block like any other drop. */
   pop: -180,
   /** Thrown off: how hard the creature bolts, and how high. */
