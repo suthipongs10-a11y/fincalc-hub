@@ -16,7 +16,7 @@ import type { Side } from '@/core/types';
  */
 
 function arena(characterKey = 'boxer'): Arena {
-  return new Arena({ seed: 7, characterKey, mountKey: 'buffalo', scene: SCENES[0], difficulty: 0 });
+  return new Arena({ seed: 7, characterKey, scene: SCENES[0], difficulty: 0 });
 }
 
 describe('the move lists', () => {

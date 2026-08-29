@@ -240,8 +240,15 @@ export class Spawner {
       if (k.role === 'friendly') w *= this.scene.rule === 'crowded' ? 1.4 : 0.55;
       // Duels are events. More than one at a time is not an event.
       if (k.role === 'duel') w *= 0.12;
-      // A healer is worth finding, so it stays rare enough to be a decision.
-      if (k.role === 'healer') w *= 0.4;
+      /*
+       * A healer is worth finding, so it stays rare enough to be a decision —
+       * but not as rare as it was. It is now the only way back to full hearts
+       * in a stage: the mounts used to soak roughly four hits a stage between
+       * them, and when they came out the back half of the campaign turned into
+       * a cliff. Recovery had to come from somewhere, and a ghost you cross the
+       * screen to reach is a better answer than a shorter stage.
+       */
+      if (k.role === 'healer') w *= 0.85;
       return w;
     });
   }

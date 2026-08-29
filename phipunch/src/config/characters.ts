@@ -8,7 +8,7 @@
  * shipping and quietly becoming the only one anybody picks.
  */
 
-/** The passive rewrites one rule, in the same spirit as a mount. */
+/** The passive rewrites one rule about how the game has to be read. */
 export type Passive =
   | 'balanced' // nothing changes; the ult gauge fills faster
   | 'longarm' // more reach, a worse whiff

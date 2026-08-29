@@ -14,7 +14,7 @@ import { Arena } from '@/core/Arena';
  */
 
 function arena(scene = 0): Arena {
-  return new Arena({ seed: 5, characterKey: 'boxer', mountKey: 'buffalo', scene: SCENES[scene], difficulty: 0 });
+  return new Arena({ seed: 5, characterKey: 'boxer', scene: SCENES[scene], difficulty: 0 });
 }
 
 const step = (a: Arena, s: number) => {

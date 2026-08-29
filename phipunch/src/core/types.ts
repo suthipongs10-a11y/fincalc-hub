@@ -100,8 +100,6 @@ export type EventKind =
   | 'friendly'
   | 'break'
   | 'ult'
-  | 'mount'
-  | 'unmount'
   | 'finisher'
   | 'boon'
   | 'duelStart'

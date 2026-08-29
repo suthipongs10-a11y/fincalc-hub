@@ -90,11 +90,19 @@ export const ENEMIES: readonly EnemyKind[] = [
   { key: 'boxer', role: 'duel', shape: 'person', hp: 5, spd: 1.05, w: 28, h: 48, col: 0xef4444, accent: 0xfde68a, score: 80, scene: 4 },
   { key: 'lady', role: 'fast', shape: 'tall', hp: 1, spd: 1.75, w: 22, h: 52, col: 0xe9d5ff, accent: 0x7c3aed, score: 30, scene: 4 },
 
-  // --- scene 5: the riverbank. Things arrive on the water, and from the air.
-  { key: 'naga', role: 'tough', shape: 'beast', hp: 3, spd: 0.95, w: 44, h: 34, col: 0x34d399, accent: 0xfbbf24, score: 50, scene: 5 },
+  /*
+   * Scene 5: the riverbank. Things arrive on the water, and from the air.
+   *
+   * It kept measuring as the hardest scene in the game — harder than hell,
+   * which comes after it — because of what is in it rather than how fast it
+   * runs: two fliers, a thrower and a bystander all at once. The fastest ghost
+   * in the game also lived here and also flew. Both of those are pulled back so
+   * the scene is demanding rather than the campaign's ceiling.
+   */
+  { key: 'naga', role: 'tough', shape: 'beast', hp: 2, spd: 0.95, w: 44, h: 34, col: 0x34d399, accent: 0xfbbf24, score: 50, scene: 5 },
   { key: 'floater', role: 'thrower', shape: 'round', hp: 1, spd: 0.55, w: 26, h: 26, col: 0x67e8f9, accent: 0x0e7490, score: 45, fly: true, scene: 5 },
   { key: 'monk', role: 'friendly', shape: 'person', hp: 1, spd: 0.85, w: 24, h: 44, col: 0xfb923c, accent: 0xfef3c7, score: 0, scene: 5 },
-  { key: 'lantern', role: 'fast', shape: 'skull', hp: 1, spd: 2.0, w: 22, h: 22, col: 0xfde047, accent: 0xf59e0b, score: 35, fly: true, scene: 5 },
+  { key: 'lantern', role: 'fast', shape: 'skull', hp: 1, spd: 1.65, w: 22, h: 22, col: 0xfde047, accent: 0xf59e0b, score: 35, fly: true, scene: 5 },
 
   /*
    * Scene 6: hell. Everything at once, plus the two that punish greed.

@@ -72,9 +72,6 @@ export class Juice {
           this.slow = Math.max(this.slow, T.JUICE.slowMoS);
           this.shake = 1;
           break;
-        case 'mount':
-          this.shake = Math.max(this.shake, T.JUICE.shake[2]);
-          break;
         default:
           break;
       }

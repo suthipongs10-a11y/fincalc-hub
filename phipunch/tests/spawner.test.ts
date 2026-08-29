@@ -13,7 +13,7 @@ import { Spawner } from '@/core/Spawner';
 
 function pair(seed: number, sceneIndex = 0, quota = 60, difficulty = 0.3) {
   const scene = SCENES[sceneIndex];
-  const arena = new Arena({ seed, characterKey: 'boxer', mountKey: 'buffalo', scene, difficulty });
+  const arena = new Arena({ seed, characterKey: 'boxer', scene, difficulty });
   const spawner = new Spawner(seed, scene, quota, difficulty);
   return { arena, spawner };
 }

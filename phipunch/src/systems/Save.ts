@@ -7,7 +7,7 @@
  * is a worse game than one that forgets it.
  */
 export interface SaveData {
-  /** Lifetime ghosts downed — several mounts and characters unlock off this. */
+  /** Lifetime ghosts downed — some characters unlock off this. */
   kills: number;
   bestCombo: number;
   bestScore: number;
@@ -16,7 +16,6 @@ export interface SaveData {
   /** Stars per stage, indexed by stage number. */
   stars: Record<number, number>;
   characterKey: string;
-  mountKey: string;
   muted: boolean;
 }
 
@@ -29,7 +28,6 @@ const EMPTY: SaveData = {
   stage: 0,
   stars: {},
   characterKey: 'boxer',
-  mountKey: 'buffalo',
   muted: false,
 };
 

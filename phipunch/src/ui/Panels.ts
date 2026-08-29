@@ -1,19 +1,12 @@
 import { CHARACTERS, character } from '@/config/characters';
-import { MOUNTS, mount } from '@/config/mounts';
 import { t } from '@/i18n';
 import type { SaveData } from '@/systems/Save';
 
 /**
  * The screens either side of the fight: title, the picker, and the result.
- *
- * The picker is where the two systems the owner asked for get explained. Every
- * card carries the single line that says what that character or animal changes
- * — a mount whose rule you cannot read before you pick it is just a
- * differently-coloured horse, and the whole reason for building mounts was that
- * they are not that.
  */
 
-export type PanelChoice = { characterKey: string; mountKey: string };
+export type PanelChoice = { characterKey: string };
 
 function hex(n: number): string {
   return `#${n.toString(16).padStart(6, '0')}`;
@@ -48,11 +41,10 @@ export class Panels {
     });
   }
 
-  /** Character and mount picker. Resolves with what was chosen. */
+  /** Character picker. Resolves with what was chosen. */
   select(data: SaveData): Promise<PanelChoice> {
     return new Promise((resolve) => {
       let charKey = data.characterKey;
-      let mountKey = data.mountKey;
 
       const locked = (u: (typeof CHARACTERS)[number]['unlock']): boolean => {
         if (!u) return false;
@@ -67,10 +59,6 @@ export class Panels {
           <div class="pick">
             <p class="pick__label">${t('select.character')}</p>
             <div class="pick__row" data-chars></div>
-          </div>
-          <div class="pick">
-            <p class="pick__label">${t('select.mount')}</p>
-            <div class="pick__row" data-mounts></div>
           </div>
           <button class="btn" data-go>${t('select.start')}</button>`;
 
@@ -94,31 +82,9 @@ export class Panels {
           chars.appendChild(card);
         }
 
-        const mounts = this.el.querySelector('[data-mounts]') as HTMLElement;
-        for (const m of MOUNTS) {
-          const off = locked(m.unlock);
-          const card = document.createElement('div');
-          card.className = `card ${m.key === mountKey ? 'card--on' : ''} ${off ? 'card--locked' : ''}`;
-          card.innerHTML = `
-            <div class="card__swatch" style="background:linear-gradient(135deg,${hex(m.col)},${hex(
-              m.accent
-            )})"></div>
-            <div class="card__name">${t('mount.' + m.key)}</div>
-            <div class="card__rule">${off ? t('select.locked') : t('mount.rule.' + m.rule)}</div>`;
-          if (!off) {
-            card.onclick = () => {
-              mountKey = m.key;
-              draw();
-            };
-          }
-          mounts.appendChild(card);
-        }
-
         (this.el.querySelector('[data-go]') as HTMLElement).onclick = () => {
           // Never start with something the player cannot actually use.
-          const c = locked(character(charKey).unlock) ? 'boxer' : charKey;
-          const mk = locked(mount(mountKey).unlock) ? 'buffalo' : mountKey;
-          resolve({ characterKey: c, mountKey: mk });
+          resolve({ characterKey: locked(character(charKey).unlock) ? 'boxer' : charKey });
         };
       };
 

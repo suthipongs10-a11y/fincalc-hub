@@ -7,8 +7,8 @@
  * one without the other and the suite goes red.
  *
  * Everything below `T` is new ground the owner asked for after §5 was written
- * (mounts, lane obstacles, per-stage tempo). It lives in its own exports rather
- * than inside `T` precisely so that the §5 check stays exact.
+ * (lane obstacles, per-stage tempo). It lives in its own exports rather than
+ * inside `T` precisely so that the §5 check stays exact.
  *
  * Rule from CLAUDE.md §7: changing a value here means writing down why in
  * STATUS.md. Feel is the product.
@@ -55,31 +55,6 @@ export const FIELD = {
  * the daily duel in the GDD needs that, and so does every bot measurement.
  */
 export const STEP = 1 / 120;
-
-/**
- * Mounts, added after the owner asked to be able to ride animals.
- *
- * A mount is not a stat line. Each one changes a RULE, so that riding a
- * different animal makes you read the same wave differently — the thing OFDP
- * is repeatedly criticised for not having. The numbers here are the size of
- * each rule's effect; which rule belongs to which animal is in `mounts.ts`.
- */
-export const MOUNT = {
-  /** Charge earned per kill, as a fraction of a full gauge. */
-  chargePerKill: 0.045,
-  /** Charge lost per second while mounted — a mount is a window, not a state. */
-  drainPerSec: 0.085,
-  /** Seconds of mounting animation during which you cannot be hurt. */
-  mountIframes: 0.55,
-  /** Reach multiplier for the long-reach mounts. */
-  longReach: 1.5,
-  /** Reach multiplier for the small, fast mounts. */
-  shortReach: 0.85,
-  /** How much a "fast" mount cuts the whiff stun. */
-  fastStunScale: 0.55,
-  /** How much a "heavy" mount lengthens the whiff stun. */
-  heavyStunScale: 1.35,
-} as const;
 
 /**
  * Lane obstacles — the owner asked for a lot of them, and varied.

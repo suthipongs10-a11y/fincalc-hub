@@ -19,7 +19,6 @@
  *   npm run bot
  */
 import { CHARACTERS } from '@/config/characters';
-import { MOUNTS } from '@/config/mounts';
 import { quotaOfStage, sceneOfStage, TOTAL_STAGES } from '@/config/stages';
 import { Rng } from '@/core/Rng';
 import { Run } from '@/core/Run';
@@ -140,8 +139,8 @@ interface Result {
   seconds: number;
 }
 
-function play(seed: number, characterKey: string, mountKey: string, maxStages = TOTAL_STAGES): Result {
-  const run = new Run({ seed, characterKey, mountKey, mode: 'story', stage: 1 });
+function play(seed: number, characterKey: string, maxStages = TOTAL_STAGES): Result {
+  const run = new Run({ seed, characterKey, mode: 'story', stage: 1 });
   // Seeded off the run, so a measurement stays repeatable rather than noisy.
   const rng = new Rng(seed ^ 0x2545f491);
   const bot: BotState = { untilMistake: MISTAKE_EVERY };
@@ -218,7 +217,7 @@ function sweep(): void {
     let hearts = 0;
     for (let i = 0; i < RUNS_PER; i++) {
       const c = CHARACTERS[i % CHARACTERS.length];
-      const r = playStage(1000 + i * 7, c.key, MOUNTS[i % 2].key, stage);
+      const r = playStage(1000 + i * 7, c.key, stage);
       if (r.cleared) cleared++;
       hearts += r.hearts;
       if (DIAG === stage) for (const c2 of r.causes) tally.set(c2, (tally.get(c2) ?? 0) + 1);
@@ -270,10 +269,9 @@ function sweep(): void {
 function playStage(
   seed: number,
   characterKey: string,
-  mountKey: string,
   stage: number
 ): { cleared: boolean; hearts: number; causes: string[] } {
-  const run = new Run({ seed, characterKey, mountKey, mode: 'story', stage });
+  const run = new Run({ seed, characterKey, mode: 'story', stage });
   const rng = new Rng(seed ^ 0x2545f491);
   const bot: BotState = { untilMistake: MISTAKE_EVERY };
   const causes: string[] = [];
@@ -317,9 +315,7 @@ for (const c of CHARACTERS) {
   let stages = 0;
   let combo = 0;
   for (let i = 0; i < RUNS; i++) {
-    // Rotate the mount too, so the number is the character and not one pairing.
-    const mount = MOUNTS[i % 2].key;
-    const r = play(1000 + i, c.key, mount);
+    const r = play(1000 + i, c.key);
     if (r.finished) finished++;
     stages += r.stagesCleared;
     combo += r.bestCombo;

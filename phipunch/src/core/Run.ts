@@ -20,7 +20,6 @@ export type Mode = 'story' | 'survival' | 'daily';
 export interface RunOptions {
   seed: number;
   characterKey: string;
-  mountKey: string;
   mode: Mode;
   /** Story mode starts here. Survival ignores it. */
   stage?: number;
@@ -34,7 +33,6 @@ export class Run {
   readonly mode: Mode;
   readonly seed: number;
   readonly characterKey: string;
-  mountKey: string;
 
   stage: number;
   scene: Scene;
@@ -64,7 +62,6 @@ export class Run {
     this.mode = opts.mode;
     this.seed = opts.seed;
     this.characterKey = opts.characterKey;
-    this.mountKey = opts.mountKey;
     this.stage = opts.stage ?? 1;
     this.scene = sceneOfStage(this.stage);
     this.arena = this.makeArena();
@@ -86,20 +83,24 @@ export class Run {
      */
     const t = (this.stage - 1) / (TOTAL_STAGES - 1);
     /*
-     * Measured, not guessed. A 1.25 exponent left stages 6 to 15 at a flat
-     * 100% clear with nearly full hearts — ten stages in a row with nothing to
-     * do. Pulling the exponent below 1 front-loads the climb so the middle of
-     * the campaign has some weight, while the same 0.85 ceiling keeps the end
-     * from becoming the wall it was at 1.0.
+     * Measured, not guessed, three times over. A 1.25 exponent left stages 6 to
+     * 15 at a flat 100% clear with nearly full hearts — ten stages in a row
+     * with nothing to do — so the exponent went below 1 to front-load the
+     * climb.
+     *
+     * The ceiling then came down from 0.85 to 0.68 when the mounts were
+     * removed. That system had been quietly paying for the back half of the
+     * campaign: a plate that soaks a hit, refilling roughly four times a stage,
+     * is more than an extra life per stage, and taking it away turned stages
+     * 22, 23 and 28 into walls overnight. The curve now stands on its own.
      */
-    return Math.min(1, 0.1 + Math.pow(t, 0.85) * 0.75);
+    return Math.min(1, 0.1 + Math.pow(t, 0.85) * 0.58);
   }
 
   private makeArena(): Arena {
     return new Arena({
       seed: this.seed + this.stage * 7919,
       characterKey: this.characterKey,
-      mountKey: this.mountKey,
       scene: this.scene,
       difficulty: this.difficultyOfStage(),
     });

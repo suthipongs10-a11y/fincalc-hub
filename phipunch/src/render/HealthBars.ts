@@ -122,8 +122,7 @@ export class HealthBars {
      * where the eyes already are.
      */
     const hp = Math.max(0, arena.hearts);
-    const lift = arena.mounted ? arena.mountKind.h * 0.82 : 0;
-    bar(0, Scene.FLOOR + 100 + lift, hp / 3, hp > 1 ? 0xff4d6d : 0xff2d55, 44);
+    bar(0, Scene.FLOOR + 100, hp / 3, hp > 1 ? 0xff4d6d : 0xff2d55, 44);
 
     for (const mesh of [this.plate, this.fill]) {
       mesh.count = n;

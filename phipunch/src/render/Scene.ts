@@ -182,8 +182,8 @@ export class Scene {
    * The prototype draws it, and it is not decoration: the one rule a new player
    * has to learn is that a tap only lands on something already inside the box,
    * and a game that keeps that rule invisible reads as unresponsive. Drawing it
-   * on the ground rather than as an overlay means it grows when the elephant
-   * does, so a mount that changes your reach shows you it changed your reach.
+   * on the ground rather than as an overlay means it tracks the reach the
+   * simulation will actually use, character by character.
    */
   private buildZones(): void {
     const geo = new THREE.PlaneGeometry(1, 1);

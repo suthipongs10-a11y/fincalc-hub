@@ -1,10 +1,9 @@
 import { character, type Character } from '@/config/characters';
 import { enemyKind, type EnemyKind } from '@/config/enemies';
-import { mount, type Mount } from '@/config/mounts';
 import { obstacleKind, type ObstacleKind } from '@/config/obstacles';
 import { BOONS, BOON_EVERY, punchesFor, type Boon, type PunchMove } from '@/config/skills';
 import type { Scene } from '@/config/stages';
-import { FIELD, MOUNT, OBSTACLE, T } from '@/config/tuning';
+import { FIELD, OBSTACLE, T } from '@/config/tuning';
 import { Rng } from './Rng';
 import type { Duel, Enemy, GameEvent, Obstacle, Projectile, Side, Weapon } from './types';
 
@@ -78,7 +77,6 @@ const BLOCK_GAP = 8;
 export interface ArenaOptions {
   seed: number;
   characterKey: string;
-  mountKey: string;
   scene: Scene;
   /** Difficulty 0..1, which the stage sets and the governor then moves. */
   difficulty: number;
@@ -87,7 +85,6 @@ export interface ArenaOptions {
 export class Arena {
   readonly rng: Rng;
   readonly char: Character;
-  readonly mountKind: Mount;
   readonly scene: Scene;
 
   // --- player ---------------------------------------------------------------
@@ -106,23 +103,7 @@ export class Arena {
   ultSide: Side = 1;
   weapon: Weapon | null = null;
 
-  /**
-   * Mount gauge, 0..1. It fills from kills and drains while ridden, and both
-   * the mounting and the dismounting happen on their own — the control scheme
-   * in CLAUDE.md §1 is locked to two taps and a hold, so a mount cannot have a
-   * button. Riding is therefore a rhythm the run falls into rather than a
-   * resource to sit on, which is the better version anyway.
-   */
-  mountCharge = 0;
-  mounted = false;
-  /** Seconds since mounting, for the animation and the mount i-frames. */
-  mountT = 0;
-  /** Buffalo: hits this mount will still soak. */
-  armour = 0;
-  /** Tiger: strikes since the last doubled one. */
-  strikeCount = 0;
-  /** Boar: seconds until the next free charge. */
-  boarT = 0;
+
 
   // --- moves and boons ------------------------------------------------------
   /** The move list for this character, and where we are in it. */
@@ -181,7 +162,6 @@ export class Arena {
   constructor(opts: ArenaOptions) {
     this.rng = new Rng(opts.seed);
     this.char = character(opts.characterKey);
-    this.mountKind = mount(opts.mountKey);
     this.scene = opts.scene;
     this.difficulty = opts.difficulty;
     this.punches = punchesFor(this.char.key);
@@ -197,35 +177,24 @@ export class Arena {
   /**
    * How far out a strike reaches on this side, right now.
    *
-   * Character and mount both scale it, and a lit fire obstacle eats into it —
-   * which is the entire point of that obstacle: the lane still works, on worse
-   * terms, and you can see the terms.
+   * The character scales it, and a lit fire obstacle eats into it — which is
+   * the entire point of that obstacle: the lane still works, on worse terms,
+   * and you can see the terms.
    */
   rangeOn(side: Side): number {
     let r = T.RANGE * this.char.reach;
-    if (this.mounted) r *= this.mountKind.reach;
-    if (!this.ignoresObstacles()) {
-      for (const o of this.obstacles) {
-        if (o.dead || o.side !== side || !o.on) continue;
-        if (o.kind.rule === 'fire') r -= OBSTACLE.fireRangeLoss;
-      }
+    for (const o of this.obstacles) {
+      if (o.dead || o.side !== side || !o.on) continue;
+      if (o.kind.rule === 'fire') r -= OBSTACLE.fireRangeLoss;
     }
     return Math.max(24, r);
-  }
-
-  /** The turtle's rule: lane furniture stops applying. */
-  ignoresObstacles(): boolean {
-    return this.mounted && this.mountKind.rule === 'trample';
   }
 
   /** Whiff stun for the current loadout, including standing over mud. */
   private stunFor(side: Side): number {
     let s = T.MISS_STUN * this.char.stun;
-    if (this.mounted) s *= this.mountKind.stun;
-    if (!this.ignoresObstacles()) {
-      for (const o of this.obstacles) {
-        if (!o.dead && o.side === side && o.on && o.kind.rule === 'mud') s += OBSTACLE.mudStunAdd;
-      }
+    for (const o of this.obstacles) {
+      if (!o.dead && o.side === side && o.on && o.kind.rule === 'mud') s += OBSTACLE.mudStunAdd;
     }
     return s;
   }
@@ -234,7 +203,6 @@ export class Arena {
   private parryWindow(): number {
     const base = T.PROJECTILE.parryWindow;
     if (this.char.passive === 'deflect') return base * 2.2;
-    if (this.mounted && this.mountKind.rule === 'parry') return base * 2;
     return base;
   }
 
@@ -407,7 +375,7 @@ export class Arena {
     // 2. Otherwise the nearest thing in range on that side, ghost or furniture.
     const range = this.rangeOn(side);
     const target = this.nearestEnemy(side, range);
-    const wall = this.ignoresObstacles() ? null : this.nearestObstacle(side, range);
+    const wall = this.nearestObstacle(side, range);
 
     if (wall && (!target || wall.x < target.x)) {
       this.hitObstacle(wall, side);
@@ -521,9 +489,6 @@ export class Arena {
      * trade than closing the distance, which is the point of it.
      */
     if (this.char.passive === 'sniper' && e.x > this.rangeOn(side)) dmg = 0.65;
-    // The tiger's rule: every third strike lands twice.
-    this.strikeCount++;
-    if (this.mounted && this.mountKind.rule === 'double' && this.strikeCount % 3 === 0) dmg *= 2;
     if (this.weapon) {
       dmg = this.weapon.kind === 'blade' ? 2 : this.weapon.kind === 'gun' ? 3 : 2;
       this.weapon.uses--;
@@ -609,7 +574,6 @@ export class Arena {
     }
 
     this.ult = Math.min(1, this.ult + this.char.ultPerKill);
-    if (!this.mounted) this.mountCharge = Math.min(1, this.mountCharge + MOUNT.chargePerKill);
 
     if (this.combo > 0 && this.combo % T.COMBO.finisherEvery === 0) {
       this.emit({ kind: 'finisher', side, x: e.x, n: this.combo });
@@ -617,11 +581,7 @@ export class Arena {
   }
 
   private addCombo(): void {
-    // The rooster's rule. Everything downstream — score, music, finishers —
-    // reads the combo, so raising it here raises all three at once, which is
-    // exactly the feel that mount is meant to have.
-    const step = this.mounted && this.mountKind.rule === 'combo' ? 2 : 1;
-    this.combo += step;
+    this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
   }
 
@@ -738,10 +698,10 @@ export class Arena {
 
     // Hell's caltrops: an ultimate fired through them comes back at you. It is
     // the one obstacle that punishes the button you were saving up for.
-    if (!this.ignoresObstacles()) {
-      const spiked = this.obstacles.some((o) => !o.dead && o.side === side && o.on && o.kind.rule === 'caltrop');
-      if (spiked) this.hurt(true);
-    }
+    const spiked = this.obstacles.some(
+      (o) => !o.dead && o.side === side && o.on && o.kind.rule === 'caltrop'
+    );
+    if (spiked) this.hurt();
 
     const sweep: Side[] = this.char.ult === 'sweep' || this.char.ult === 'chain' || this.char.ult === 'dance' ? [-1, 1] : [side];
     for (const s of sweep) {
@@ -797,16 +757,8 @@ export class Arena {
   // damage
   // ==========================================================================
 
-  hurt(ignoreArmour = false): void {
+  hurt(): void {
     if (this.inv > 0 || this.over) return;
-    // The buffalo's plate. It is spent rather than reduced, so the player can
-    // count it: one hit, gone, and it grows back while you keep riding.
-    if (!ignoreArmour && this.armour > 0) {
-      this.armour--;
-      this.inv = 0.5;
-      this.emit({ kind: 'hurt', n: 0 });
-      return;
-    }
     this.hearts--;
     this.inv = T.INV_TIME;
     this.hitFlash = T.HIT_FLASH;
@@ -836,7 +788,6 @@ export class Arena {
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.ultActive > 0) this.ultActive -= dt;
 
-    this.updateMount(dt);
     this.updateBoon(dt);
 
     // 2. obstacles decide what the lanes mean this frame
@@ -860,48 +811,6 @@ export class Arena {
     }
 
     this.governor();
-  }
-
-  private updateMount(dt: number): void {
-    if (this.mounted) {
-      this.mountT += dt;
-      this.mountCharge -= MOUNT.drainPerSec * this.mountKind.drain * dt;
-      // The buffalo regrows its plate while ridden, capped at one.
-      if (this.mountKind.rule === 'armour' && this.armour < 1 && this.mountT > 1.5) this.armour = 1;
-      // The boar charges on its own into whichever lane is busier.
-      if (this.mountKind.rule === 'charge') {
-        this.boarT -= dt;
-        if (this.boarT <= 0) {
-          this.boarT = 2.2;
-          this.boarCharge();
-        }
-      }
-      if (this.mountCharge <= 0) {
-        this.mountCharge = 0;
-        this.mounted = false;
-        this.armour = 0;
-        this.emit({ kind: 'unmount' });
-      }
-      return;
-    }
-    if (this.mountCharge >= 1) {
-      this.mounted = true;
-      this.mountT = 0;
-      this.inv = Math.max(this.inv, MOUNT.mountIframes);
-      this.armour = this.mountKind.rule === 'armour' ? 1 : 0;
-      this.boarT = 1.2;
-      this.strikeCount = 0;
-      this.emit({ kind: 'mount', key: this.mountKind.key });
-    }
-  }
-
-  private boarCharge(): void {
-    let lead: Enemy | null = null;
-    for (const e of this.enemies) {
-      if (e.dead || e.hidden || e.kind.role === 'friendly') continue;
-      if (!lead || e.x < lead.x) lead = e;
-    }
-    if (lead && lead.x < FIELD.LANE * 0.8) this.killEnemy(lead, lead.side);
   }
 
   private updateObstacles(dt: number): void {
@@ -947,7 +856,6 @@ export class Arena {
 
     // Veils decide, every frame, which ghosts are hidden.
     for (const e of this.enemies) e.hidden = false;
-    if (this.ignoresObstacles()) return;
     for (const o of this.obstacles) {
       if (o.dead) continue;
       if (o.kind.rule !== 'smoke' && o.kind.rule !== 'cloth') continue;
@@ -1085,7 +993,6 @@ export class Arena {
 
   /** The nearest un-broken blocking obstacle between a ghost and the player. */
   private blockerFor(e: Enemy): Obstacle | null {
-    if (this.ignoresObstacles()) return null;
     let best: Obstacle | null = null;
     for (const o of this.obstacles) {
       if (o.dead || o.side !== e.side) continue;

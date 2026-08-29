@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import th from '@/i18n/th.json';
 import { CHARACTERS } from '@/config/characters';
-import { MOUNTS } from '@/config/mounts';
 import { SCENES } from '@/config/stages';
 
 /**
@@ -42,13 +41,6 @@ describe('the two dictionaries agree', () => {
 describe('everything nameable has a name', () => {
   it('names every character', () => {
     for (const c of CHARACTERS) expect(thKeys, `char.${c.key}`).toContain(`char.${c.key}`);
-  });
-
-  it('names every mount and explains its rule', () => {
-    for (const m of MOUNTS) {
-      expect(thKeys, `mount.${m.key}`).toContain(`mount.${m.key}`);
-      expect(thKeys, `mount.rule.${m.rule}`).toContain(`mount.rule.${m.rule}`);
-    }
   });
 
   it('names every scene', () => {

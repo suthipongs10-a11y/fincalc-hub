@@ -9,11 +9,10 @@ import type { Side } from '@/core/types';
  * against themselves. Every number quoted here comes from CLAUDE.md §5.
  */
 
-function arena(over: Partial<{ characterKey: string; mountKey: string; difficulty: number }> = {}): Arena {
+function arena(over: Partial<{ characterKey: string; difficulty: number }> = {}): Arena {
   return new Arena({
     seed: 1,
     characterKey: over.characterKey ?? 'boxer',
-    mountKey: over.mountKey ?? 'buffalo',
     scene: SCENES[0],
     difficulty: over.difficulty ?? 0,
   });

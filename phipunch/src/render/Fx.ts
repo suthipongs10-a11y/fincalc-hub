@@ -163,9 +163,6 @@ export class Fx {
             this.burst(this.sparks, sx, y + 40, col, 22, 380, 0.8);
           }
           break;
-        case 'mount':
-          this.burst(this.debris, 0, Scene.FLOOR + 6, 0xd6d3d1, 18, 220, 0.7);
-          break;
         case 'hurt':
           this.burst(this.sparks, 0, y, 0xff5252, 24, 300, 0.5);
           break;

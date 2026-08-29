@@ -118,8 +118,8 @@ body {
   opacity: 0.9;
 }
 
-/* Two gauges at the bottom, side by side: the special on the left, the mount
-   on the right. Both fill; only the special is spent by the player. */
+/* The special's gauge, along the bottom. It fills from kills and is spent by
+   holding a side down. */
 .hud__gauges {
   position: absolute;
   left: 16px;
@@ -147,10 +147,6 @@ body {
 
 .gauge--ult .gauge__fill {
   background: linear-gradient(90deg, #ff9f1c, #ffd23f);
-}
-
-.gauge--mount .gauge__fill {
-  background: linear-gradient(90deg, #38bdf8, #a7f3d0);
 }
 
 .gauge__label {
@@ -306,9 +302,9 @@ body {
   padding: 8px 16px;
 }
 
-/* The picker: a scrolling row of cards for characters, another for mounts.
-   Each card carries the one line that says how it changes the game, because a
-   mount whose rule you cannot read is just a different-coloured animal. */
+/* The picker: a scrolling row of character cards. Each carries the one line
+   that says how it changes the game, because a choice you cannot understand
+   before you make it is not a choice. */
 .pick {
   width: 100%;
   max-width: 460px;

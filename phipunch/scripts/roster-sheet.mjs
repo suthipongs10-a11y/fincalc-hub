@@ -59,35 +59,5 @@ for (let i = 0; i < roster.length; i += 4) {
   console.log(`row ${i / 4}: ${group.map((g) => `${g.key}(${g.role})`).join('  ')}`);
 }
 
-// And the mounts, which have the same problem for the same reason.
-const mounts = await page.evaluate(async () => {
-  const mod = await import('/src/config/mounts.ts');
-  return mod.MOUNTS.map((m) => m.key);
-});
-for (const key of mounts) {
-  await page.evaluate((k) => {
-    const a = window.__pp.run.arena;
-    a.enemies.length = 0;
-    // Swap the mount in place and force the player onto it.
-    const cfg = a.mountKind;
-    Object.assign(cfg, { ...cfg });
-    a.mountCharge = 1;
-    a.mounted = false;
-    window.__pp.run.mountKey = k;
-    return k;
-  }, key);
-  await page.evaluate(async (k) => {
-    const mod = await import('/src/config/mounts.ts');
-    const a = window.__pp.run.arena;
-    // `mountKind` is readonly by design; reach into it for the sheet only.
-    a.mountKind = mod.mount(k);
-    a.mountCharge = 1;
-    a.mounted = false;
-  }, key);
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/mount-${key}.png` });
-  console.log(`mount ${key}`);
-}
-
 await browser.close();
 console.log(`\nsheets in ${OUT}`);

@@ -84,13 +84,6 @@ export class Sfx {
         }
         this.synth.noise(0.5, { vol: 0.05, band: 6000, q: 0.8, type: 'highpass' });
         break;
-      case 'mount':
-        // A whinny-ish rising cry, and hooves.
-        this.synth.tone(320, 0.3, { type: 'sawtooth', vol: 0.08, slideTo: 640 });
-        for (let i = 0; i < 4; i++) {
-          this.synth.noise(0.06, { vol: 0.07, band: 700, q: 1, at: this.synth.time + i * 0.07 });
-        }
-        break;
       case 'duelStart':
         this.synth.tone(660, 0.12, { type: 'square', vol: 0.08 });
         this.synth.tone(880, 0.16, { type: 'square', vol: 0.08, at: this.synth.time + 0.12 });

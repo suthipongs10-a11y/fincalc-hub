@@ -16,7 +16,7 @@ import type { Side } from '@/core/types';
  */
 
 function arena(): Arena {
-  return new Arena({ seed: 9, characterKey: 'boxer', mountKey: 'buffalo', scene: SCENES[0], difficulty: 0.4 });
+  return new Arena({ seed: 9, characterKey: 'boxer', scene: SCENES[0], difficulty: 0.4 });
 }
 
 /**

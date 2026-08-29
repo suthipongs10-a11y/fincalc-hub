@@ -38,16 +38,6 @@ await page.locator('button.btn').first().click();
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/2-select.png` });
 
-// Pick the elephant, so a screenshot shows both a mount and its wider reach.
-const cards = page.locator('.card');
-const n = await cards.count();
-for (let i = 0; i < n; i++) {
-  const name = await cards.nth(i).locator('.card__name').textContent();
-  if (name && /ช้าง|Elephant/.test(name)) {
-    await cards.nth(i).click();
-    break;
-  }
-}
 await page.locator('button.btn').last().click();
 await page.waitForTimeout(1200);
 

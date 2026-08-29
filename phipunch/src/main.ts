@@ -180,7 +180,7 @@ function frame(now: number): void {
     const beatPhase = (run.time % band.beatTime) / band.beatTime;
     hud.sync(run, beatPhase);
 
-    // The floor pads track the real reach, so a mount that changes it shows it.
+    // The floor pads track the reach the strike will actually use this frame.
     scene.setZones(run.arena.rangeOn(-1), run.arena.rangeOn(1), 1 - beatPhase);
     actors.sync(run.arena, run.time);
     actors.syncBoss(run.boss, run.time);
@@ -254,7 +254,6 @@ async function mainMenu(): Promise<void> {
   });
   const choice = await panels.select(data);
   data.characterKey = choice.characterKey;
-  data.mountKey = choice.mountKey;
   save(data);
   panels.hide();
   startRun();
@@ -264,7 +263,6 @@ function startRun(): void {
   run = new Run({
     seed: (Math.random() * 0xffffffff) >>> 0,
     characterKey: data.characterKey,
-    mountKey: data.mountKey,
     mode: 'story',
     // Pick up where the player got to, but never past the end.
     stage: Math.min(TOTAL_STAGES, Math.max(1, data.stage + 1)),
@@ -281,6 +279,6 @@ function startRun(): void {
 
 // A menu is a menu even before the player has touched anything, so the scene
 // behind it needs a look. Stage one's is the one they will see first anyway.
-scene.applyScene(new Run({ seed: 1, characterKey: 'boxer', mountKey: 'buffalo', mode: 'story' }).scene);
+scene.applyScene(new Run({ seed: 1, characterKey: 'boxer', mode: 'story' }).scene);
 void mainMenu();
 requestAnimationFrame(frame);

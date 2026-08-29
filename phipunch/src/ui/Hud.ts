@@ -26,8 +26,6 @@ export class Hud {
   private arrows!: HTMLElement;
   private ultFill!: HTMLElement;
   private ultGauge!: HTMLElement;
-  private mountFill!: HTMLElement;
-  private mountGauge!: HTMLElement;
 
   /** Taps seen, so the lane hints can retire once they are understood. */
   private taps = 0;
@@ -51,7 +49,6 @@ export class Hud {
       <div class="hud__arrows"><span>&#9664;</span><span>&#9654;</span></div>
       <div class="hud__gauges">
         <div class="gauge gauge--ult"><div class="gauge__fill"></div><div class="gauge__label"></div></div>
-        <div class="gauge gauge--mount"><div class="gauge__fill"></div><div class="gauge__label"></div></div>
       </div>`;
     parent.appendChild(this.root);
 
@@ -64,9 +61,7 @@ export class Hud {
     this.duel = q('.hud__duel');
     this.arrows = q('.hud__arrows');
     this.ultGauge = q('.gauge--ult');
-    this.mountGauge = q('.gauge--mount');
     this.ultFill = this.ultGauge.querySelector('.gauge__fill') as HTMLElement;
-    this.mountFill = this.mountGauge.querySelector('.gauge__fill') as HTMLElement;
   }
 
   show(on: boolean): void {
@@ -115,12 +110,6 @@ export class Hud {
     (this.ultGauge.querySelector('.gauge__label') as HTMLElement).textContent =
       a.ult >= 1 ? t('hud.ultReady') : t('hud.ult');
 
-    this.mountFill.style.width = `${(a.mounted ? a.mountCharge : a.mountCharge) * 100}%`;
-    this.mountGauge.classList.toggle('gauge--ready', a.mounted);
-    (this.mountGauge.querySelector('.gauge__label') as HTMLElement).textContent = a.mounted
-      ? t('mount.' + a.mountKind.key)
-      : t('hud.mountReady');
-
     if (this.taps > 6) this.arrows.style.opacity = '0';
   }
 
@@ -148,9 +137,6 @@ export class Hud {
           break;
         case 'boon':
           this.float(t('boon.' + (e.key ?? '')), 0, 0.58, '#ffe066');
-          break;
-        case 'mount':
-          this.float(t('msg.mount', { name: t('mount.' + (e.key ?? '')) }), 0, 0.5, '#a7f3d0');
           break;
         case 'duelStart':
           this.float(t('msg.duel'), 0, 0.5, '#ffd23f');

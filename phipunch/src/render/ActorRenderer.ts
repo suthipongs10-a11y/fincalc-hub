@@ -4,7 +4,7 @@ import { FIELD, T } from '@/config/tuning';
 import type { Arena } from '@/core/Arena';
 import { Scene } from './Scene';
 import { PlayerRig } from './PlayerRig';
-import { buildMountShapes, buildShapes } from './shapes';
+import { buildShapes } from './shapes';
 
 /**
  * Everyone on the field: ghosts, furniture, thrown things, and the fighter.
@@ -79,9 +79,6 @@ export class ActorRenderer {
   private readonly shots: THREE.InstancedMesh;
 
   private readonly rig: PlayerRig;
-  private readonly mountShapes: Record<string, THREE.BufferGeometry>;
-  private mountMesh: THREE.Mesh;
-  private mountKey = '';
   /** The boss, when there is one. Built from the same silhouettes as the cast. */
   private readonly bossMesh: THREE.Mesh;
   private readonly bossArm: THREE.Mesh;
@@ -155,15 +152,6 @@ export class ActorRenderer {
     this.bossArm.castShadow = true;
     this.bossArm.visible = false;
     parent.add(this.bossArm);
-
-    this.mountShapes = buildMountShapes();
-    this.mountMesh = new THREE.Mesh(
-      this.mountShapes.buffalo,
-      new THREE.MeshLambertMaterial({ flatShading: true })
-    );
-    this.mountMesh.castShadow = true;
-    this.mountMesh.visible = false;
-    parent.add(this.mountMesh);
   }
 
   /** Colour and equip the fighter for the chosen character. */
@@ -347,15 +335,6 @@ export class ActorRenderer {
   }
 
   private syncPlayer(arena: Arena, time: number): void {
-    const mounted = arena.mounted;
-    const cfg = arena.mountKind;
-
-    // Riding lifts the fighter onto the animal's back. It is done here rather
-    // than in core because it is purely how it looks: the strike box does not
-    // move when you climb on a buffalo, only the reach rule does.
-    const lift = mounted ? cfg.h * 0.82 : 0;
-    const gait = mounted ? Math.abs(Math.sin(time * 7)) * 4 : 0;
-
     this.rig.rest();
     if (arena.stun > 0) {
       // Staggering. Scaled by how much of the stun is left, so it recovers.
@@ -367,22 +346,10 @@ export class ActorRenderer {
       this.rig.idle(time);
     }
 
-    this.rig.setPosition(0, Scene.FLOOR + lift + gait, Scene.PLAY_PLANE);
+    this.rig.setPosition(0, Scene.FLOOR, Scene.PLAY_PLANE);
     // Flash while invulnerable rather than blinking out: the one thing the
     // player is steering must never go missing.
     this.rig.setFlash(arena.inv > 0 && Math.floor(arena.inv * 14) % 2 === 0 ? 0.85 : 0);
-
-    this.mountMesh.visible = mounted;
-    if (mounted) {
-      if (this.mountKey !== cfg.key) {
-        this.mountKey = cfg.key;
-        this.mountMesh.geometry = this.mountShapes[cfg.key] ?? this.mountShapes.buffalo;
-        (this.mountMesh.material as THREE.MeshLambertMaterial).color.setHex(cfg.col);
-      }
-      this.mountMesh.position.set(0, Scene.FLOOR + gait, Scene.PLAY_PLANE);
-      this.mountMesh.scale.setScalar(cfg.h);
-      this.mountMesh.rotation.set(0, arena.atkSide > 0 ? Math.PI : 0, 0);
-    }
   }
 
   /** Where the strike box edges are, for the guide the HUD draws. */

@@ -82,7 +82,7 @@ export const SCENES: readonly Scene[] = [
     light: 0xa78bfa,
     rule: 'dark',
     featured: ['trickster', 'shieldghost', 'boxer', 'lady'],
-    quota: 105,
+    quota: 96,
   },
   {
     key: 'river',
@@ -114,7 +114,9 @@ export const SCENES: readonly Scene[] = [
     light: 0xfb923c,
     rule: 'burning',
     featured: ['ogre', 'gunner', 'twinface', 'nemesis'],
-    quota: 150,
+    // Trimmed with the mounts. 188 ghosts on three hearts was survivable only
+    // while a plate was soaking a hit every twenty kills.
+    quota: 124,
   },
 ];
 
