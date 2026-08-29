@@ -55,6 +55,18 @@ export class Sfx {
   private noiseBuffer: AudioBuffer | null = null;
   muted = false;
 
+  /**
+   * The live context, for anything else that wants to make a sound.
+   *
+   * The music shares it rather than opening its own: a second AudioContext is a
+   * second output as far as the browser is concerned, and on a phone that is
+   * the difference between a score that sits under the effects and one that
+   * fights them.
+   */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   /** Browsers only allow audio to start inside a gesture; call from the tap. */
   unlock(): void {
     if (this.ctx) {

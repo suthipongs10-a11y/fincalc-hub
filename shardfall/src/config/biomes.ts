@@ -53,6 +53,19 @@ export interface Biome {
   /** How much of the floor is rock rather than soil. */
   rockiness: number;
   special: SpecialRule;
+  /**
+   * Beats per minute with no combo and no depth pressure — this biome's
+   * resting pulse, and the owner's request that the music alternate slow and
+   * fast rather than only climb.
+   *
+   * The shaft only goes one way, so a score that accelerates the whole way
+   * down has nothing left to accelerate with by the lava. Reading the column
+   * top to bottom it zig-zags on purpose: the limestone cave is the quietest
+   * place in the game precisely because the mine below it is the busiest, and
+   * the underwater stretch drops to a crawl so that hitting the lava at 138
+   * lands like a door opening.
+   */
+  bpm: number;
   /** The five enemies, one per role. Keys into `config/enemies.ts`. */
   enemies: [string, string, string, string, string];
   /** i18n keys of the crystals that belong to this depth. For the codex, M4. */
@@ -71,6 +84,8 @@ export const BIOMES: Biome[] = [
     packed: 0.1,
     rockiness: 0.1,
     special: 'none',
+    // A walking pace. It teaches the game, so it must not rush anyone.
+    bpm: 96,
     enemies: ['worm', 'porcupine', 'grasshopper', 'centipede', 'fieldcrab'],
     crystals: ['crystal.quartz', 'crystal.salt'],
   },
@@ -85,6 +100,8 @@ export const BIOMES: Biome[] = [
     packed: 0.2,
     rockiness: 0.2,
     special: 'stalactite',
+    // Caves are big and empty. The slowest music in the game.
+    bpm: 72,
     enemies: ['cavemoth', 'spinebat', 'batswarm', 'gecko', 'dripsnail'],
     crystals: ['crystal.amethyst', 'crystal.calcite'],
   },
@@ -99,6 +116,8 @@ export const BIOMES: Biome[] = [
     packed: 0.3,
     rockiness: 0.28,
     special: 'blasting',
+    // Machinery, ore carts, things already in motion.
+    bpm: 118,
     enemies: ['minerat', 'spiketrap', 'lanternghost', 'ghostminer', 'ghostcart'],
     crystals: ['crystal.copper', 'crystal.goldleaf', 'crystal.pyrite'],
   },
@@ -113,6 +132,8 @@ export const BIOMES: Biome[] = [
     packed: 0.35,
     rockiness: 0.3,
     special: 'slippery',
+    // Slippery: a change of direction costs you, so the music gives you room to think.
+    bpm: 84,
     enemies: ['penguin', 'icescorpion', 'snowowl', 'polarbear', 'icegiant'],
     crystals: ['crystal.sapphire', 'crystal.aquamarine', 'crystal.snowflake'],
   },
@@ -127,6 +148,8 @@ export const BIOMES: Biome[] = [
     packed: 0.35,
     rockiness: 0.32,
     special: 'drowning',
+    // Everything down here is heavy and slow, the music included.
+    bpm: 66,
     enemies: ['flyingfish', 'seaurchin', 'piranha', 'wallsquid', 'giantturtle'],
     crystals: ['crystal.emerald', 'crystal.pearl', 'crystal.redcoral'],
   },
@@ -141,6 +164,8 @@ export const BIOMES: Biome[] = [
     packed: 0.3,
     rockiness: 0.35,
     special: 'scorching',
+    // The fastest, and the last. It only reads as fast because the water above it was not.
+    bpm: 138,
     enemies: ['lavafrog', 'hotrock', 'firespirit', 'firesnake', 'stonegolem'],
     crystals: ['crystal.ruby', 'crystal.garnet', 'crystal.obsidian'],
   },

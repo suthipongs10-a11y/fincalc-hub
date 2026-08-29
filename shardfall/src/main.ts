@@ -5,6 +5,7 @@ import { Run } from '@/core/Run';
 import { Scene } from '@/render/Scene';
 import { GameRenderer } from '@/render/GameRenderer';
 import { Input } from '@/systems/Input';
+import { Music } from '@/audio/Music';
 import { Sfx } from '@/audio/Sfx';
 import { Debug } from '@/ui/Debug';
 import { GameOver, type Best } from '@/ui/GameOver';
@@ -45,6 +46,7 @@ function mount(): void {
   const renderer = new GameRenderer(stage, floats);
   const input = new Input(frame);
   const sfx = new Sfx();
+  const music = new Music();
   const debug = Debug.enabled() ? new Debug(ui) : null;
   const hud = new Hud(ui);
 
@@ -53,6 +55,10 @@ function mount(): void {
 
   const startRun = (): void => {
     sfx.unlock();
+    // The context only exists after the gesture, so the music attaches here
+    // rather than at construction.
+    music.attach(sfx.context);
+    music.start();
     input.clear();
     run = new Run(randomSeed());
     rest.hide();
@@ -162,6 +168,12 @@ function mount(): void {
         acc -= Run.DT;
         first = false;
       }
+
+      // The score follows where you are and how well you are doing: the biome
+      // sets the tempo, the depth into the zone lifts it, the combo lifts it
+      // further, and a broken chain drops it the moment it breaks.
+      music.setBiome(run.biome);
+      music.update(run.depth, run.player.combo);
 
       const events = run.drain();
       sfx.play(events);
