@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
-import { buildAtlas, coloursFor, uvRect } from '@/render/pixel/atlas';
+import { buildAtlas, coloursFor, setPlayerSkin, uvRect } from '@/render/pixel/atlas';
+import { SKINS } from '@/config/skins';
 import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
 import { MOUNT_IDS } from '@/config/mounts';
@@ -182,5 +183,54 @@ describe('the sheet', () => {
      */
     expect(atlas.pixels.length).toBeLessThan(256 * 1024);
     expect(atlas.w * atlas.h * 4).toBe(atlas.pixels.length);
+  });
+});
+
+/**
+ * Outfits.
+ *
+ * A skin is three colours swapped into the one sprite that has its own palette,
+ * so the whole feature is "does the sheet come out different, and only where it
+ * should". Worth a test because the alternative is noticing in a screenshot,
+ * and the last two rendering bugs in this project were both invisible until
+ * somebody looked at a picture.
+ */
+describe('a digger in a different outfit', () => {
+  function pixelsOf(key: string, atlas: ReturnType<typeof buildAtlas>): string {
+    const r = atlas.rects[key];
+    const out: number[] = [];
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const i = (y * atlas.w + x) * 4;
+        out.push(atlas.pixels[i], atlas.pixels[i + 1], atlas.pixels[i + 2], atlas.pixels[i + 3]);
+      }
+    }
+    return out.join(',');
+  }
+
+  it('repaints the player and nothing else', () => {
+    const before = buildAtlas();
+    const plain = pixelsOf('player', before);
+    const worm = pixelsOf('worm', before);
+
+    const jade = SKINS.find((s) => s.id === 'jade')!;
+    setPlayerSkin({ base: jade.base, accent: jade.accent, accent2: jade.accent2 });
+    const after = buildAtlas();
+
+    expect(pixelsOf('player', after)).not.toBe(plain);
+    expect(pixelsOf('worm', after)).toBe(worm);
+
+    setPlayerSkin(null);
+    expect(pixelsOf('player', buildAtlas())).toBe(plain);
+  });
+
+  it('gives every outfit a sheet of its own', () => {
+    const sheets = new Set<string>();
+    for (const skin of SKINS) {
+      setPlayerSkin({ base: skin.base, accent: skin.accent, accent2: skin.accent2 });
+      sheets.add(pixelsOf('player', buildAtlas()));
+    }
+    setPlayerSkin(null);
+    expect(sheets.size).toBe(SKINS.length);
   });
 });

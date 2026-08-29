@@ -1,5 +1,6 @@
 import { getLang, LANGS, setLang, t, type Lang } from '@/i18n';
 import { Guide } from '@/ui/Guide';
+import { Meta } from '@/ui/Meta';
 
 /**
  * The title screen.
@@ -21,6 +22,8 @@ import { Guide } from '@/ui/Guide';
 
 export interface TitleOptions {
   onPlay: () => void;
+  /** Called when the shop changes the wallet or the equipped outfit. */
+  onMetaChange?: () => void;
   /** Called after a language switch so the rest of the UI can re-read `t()`. */
   onLang?: (lang: Lang) => void;
 }
@@ -40,6 +43,9 @@ export class Title {
   private readonly play: HTMLButtonElement;
   private readonly guideBtn: HTMLButtonElement;
   private readonly guide: Guide;
+  private readonly menuBtn: HTMLButtonElement;
+  private readonly badge: HTMLElement;
+  private readonly meta: Meta;
   private readonly langLabel: HTMLElement;
   private readonly langs: HTMLButtonElement[] = [];
   private readonly howto: HTMLElement[] = [];
@@ -74,6 +80,19 @@ export class Title {
     this.guideBtn.type = 'button';
     this.guideBtn.addEventListener('click', () => this.guide.show());
 
+    this.meta = new Meta(parent, {
+      onChange: () => {
+        this.refresh();
+        this.opts.onMetaChange?.();
+      },
+    });
+    this.menuBtn = document.createElement('button');
+    this.menuBtn.className = 'title__menu';
+    this.menuBtn.type = 'button';
+    this.badge = document.createElement('span');
+    this.badge.className = 'title__badge';
+    this.menuBtn.addEventListener('click', () => this.meta.show());
+
     const list = document.createElement('ul');
     list.className = 'title__howto';
     for (const key of HOWTO_KEYS) {
@@ -99,7 +118,9 @@ export class Title {
       this.langs.push(btn);
     }
 
-    this.root.append(langs, mark, this.name, this.tagline, this.play, this.guideBtn, list);
+    this.root.append(
+      langs, mark, this.name, this.tagline, this.play, this.menuBtn, this.guideBtn, list
+    );
     parent.append(this.root);
     this.refresh();
   }
@@ -111,6 +132,21 @@ export class Title {
     this.play.textContent = t('title.play');
     this.guideBtn.textContent = t('title.guide');
     if (this.guide.visible) this.guide.refresh();
+
+    /*
+     * The badge is the whole reason anybody opens this menu. A screen with
+     * three unclaimed rewards behind it and no sign of them on the outside
+     * pays out nothing, so the count comes out to where the player is.
+     */
+    this.menuBtn.textContent = t('title.menu');
+    const owed = Meta.owed();
+    if (owed > 0) {
+      this.badge.textContent = String(owed);
+      this.menuBtn.append(this.badge);
+    } else {
+      this.badge.remove();
+    }
+    if (this.meta.visible) this.meta.refresh();
     this.langLabel.textContent = t('title.language');
     for (const li of this.howto) li.textContent = t(li.dataset.i18n ?? '');
     const current = getLang();
@@ -129,6 +165,7 @@ export class Title {
   /** Fade out, then hand over. The fade is 250ms; see `.title` in main.css. */
   private leave(): void {
     this.guide.hide();
+    this.meta.hide();
     this.root.classList.add('is-leaving');
     globalThis.setTimeout(() => {
       this.root.hidden = true;

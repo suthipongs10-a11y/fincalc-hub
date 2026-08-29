@@ -80,6 +80,11 @@ function instanced(
 
 export class ActorRenderer {
   private readonly sprites: SpriteBatch;
+
+  /** Re-bake the sprite sheet — the digger changed outfit. See SpriteBatch. */
+  repaintSprites(): void {
+    this.sprites.repaint();
+  }
   private readonly bullets: THREE.InstancedMesh;
   private readonly chunks: THREE.InstancedMesh;
 

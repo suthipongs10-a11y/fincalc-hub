@@ -220,6 +220,17 @@ export class Run {
   /** Deepest point reached, in metres. The score. */
   depth = 0;
   gems = 0;
+  /*
+   * Three tallies a run reports when it ends, for the daily missions.
+   *
+   * Counted here rather than by watching the event stream because an event is
+   * a notification and these are facts about the run: the stream can be drained
+   * by one listener and missed by another, and a mission that pays out or does
+   * not depending on who read the queue first is a bug waiting for a rewrite.
+   */
+  bossesBeaten = 0;
+  mountsRidden = 0;
+  powersTaken = 0;
   /** Blocks broken this run — the bot reports it, missions will use it. */
   dug = 0;
   private fireT = 0;
@@ -834,6 +845,7 @@ export class Run {
         got: false,
       });
     }
+    this.bossesBeaten += 1;
     this.emit({ t: 'bossDown', key: boss.key, x, y, reward });
     this.boss = null;
     // If they were already standing on the room it was guarding, it opens now.
@@ -1010,6 +1022,29 @@ export class Run {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Get back up where you fell, once paid for.
+   *
+   * Both ways of dying have to be undone or a continue is a lie half the time:
+   * hearts come back, and the water is pushed back off the screen — reviving
+   * with the flood at your ankles is a continue that lasts a second and a half.
+   * The upgrade cards, the gun and the depth all survive, because what a player
+   * is buying back is the run, not a fresh one that starts deep.
+   *
+   * Whether it can be afforded is not this file's business: `src/core/` knows
+   * nothing about wallets (CLAUDE.md section 1), so the caller pays first.
+   */
+  revive(): void {
+    if (this.state !== 'over') return;
+    const p = this.player;
+    p.hearts = Math.max(1, Math.min(p.heartsMax, ZONE.reviveHearts));
+    p.inv = Math.max(p.inv, T.INV_TIME);
+    this.waterY = Math.min(this.waterY, p.y - T.H * ZONE.reviveHeadStart);
+    this.lifted = 0;
+    this.state = 'playing';
+    this.emit({ t: 'revive', x: this.px, y: this.py });
   }
 
   private gameOver(reason: 'water' | 'hearts'): void {
@@ -1689,6 +1724,7 @@ export class Run {
       if (this.mount) this.throwMount(false);
       this.mount = mountOf(it.mount);
       this.lit.clear();
+      this.mountsRidden += 1;
       this.emit({ t: 'mount', x: it.x, y: it.y, id: it.mount });
       return;
     }
@@ -1720,6 +1756,7 @@ export class Run {
    * the water down) or wait at `Infinity` for whatever spends them.
    */
   private takePower(id: PowerId): void {
+    this.powersTaken += 1;
     const power = powerOf(id);
     if (power.push !== undefined) {
       // Straight down, and never upward: a player who is already far ahead

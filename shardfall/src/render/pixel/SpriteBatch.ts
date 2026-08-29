@@ -78,6 +78,8 @@ export class SpriteBatch {
   /** How many sprites were drawn in the last frame, for the debug overlay. */
   used = 0;
 
+  private readonly texture: THREE.DataTexture;
+
   constructor(parent: THREE.Object3D, private readonly max = 160) {
     this.atlas = buildAtlas();
     const texture = new THREE.DataTexture(
@@ -91,6 +93,7 @@ export class SpriteBatch {
     texture.generateMipmaps = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
+    this.texture = texture;
 
     const material = new THREE.ShaderMaterial({
       uniforms: { map: { value: texture } },
@@ -178,5 +181,19 @@ export class SpriteBatch {
     this.mesh.instanceMatrix.needsUpdate = true;
     this.uv.needsUpdate = true;
     this.tint.needsUpdate = true;
+  }
+
+  /**
+   * Re-bake the sheet after the digger's colours change.
+   *
+   * Only the pixels move: every sprite keeps its size and its place, so the
+   * rects and the UVs stay exactly as they were and this is one upload rather
+   * than a rebuilt mesh. Called when a player puts on a different outfit, which
+   * is the only thing in the game that repaints a sprite.
+   */
+  repaint(): void {
+    const fresh = buildAtlas();
+    this.atlas.pixels.set(fresh.pixels);
+    this.texture.needsUpdate = true;
   }
 }

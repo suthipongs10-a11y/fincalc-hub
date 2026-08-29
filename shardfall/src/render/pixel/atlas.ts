@@ -62,8 +62,26 @@ function shade(hex: number, amount: number): number {
   return (f(r) << 16) | (f(g) << 8) | f(b);
 }
 
+/**
+ * The digger's three colours, when a skin has replaced the default ones.
+ *
+ * A module-level override rather than an import of the save, because this file
+ * is render code and CLAUDE.md section 1 keeps the layers apart in one
+ * direction: render may read the game, the game may not reach into render, and
+ * neither may reach into the save from here. `main.ts` owns the wiring, sets
+ * this once at boot and again when the player changes outfit, and this file
+ * stays a pure function of its inputs — which is also what lets the sprite
+ * test build an atlas without a browser or a save.
+ */
+let playerSkin: SpriteColours | null = null;
+
+export function setPlayerSkin(colours: SpriteColours | null): void {
+  playerSkin = colours;
+}
+
 /** What each sprite is painted with. Enemies and bosses bring their own. */
 export function coloursFor(key: string): SpriteColours {
+  if (key === 'player' && playerSkin) return playerSkin;
   const enemy = ENEMIES[key];
   if (enemy) return { base: enemy.colour, accent: ART[key]?.accent ?? DEFAULT_ACCENT };
 

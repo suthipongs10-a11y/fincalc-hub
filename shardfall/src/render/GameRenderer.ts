@@ -36,6 +36,11 @@ export class GameRenderer {
   private readonly root = new THREE.Group();
   private readonly blocks: BlockRenderer;
   private readonly actors: ActorRenderer;
+
+  /** The player put on a different outfit; re-bake the sprite sheet. */
+  repaintSprites(): void {
+    this.actors.repaintSprites();
+  }
   private readonly water: WaterRenderer;
   private readonly debris: DebrisRenderer;
   private readonly fx: FxRenderer;

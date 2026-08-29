@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { T } from '@/config/tuning';
+import { T, ZONE } from '@/config/tuning';
 import { Run, type StepInput } from '@/core/Run';
 import { EMPTY } from '@/core/Grid';
 
@@ -117,5 +117,70 @@ describe('Run', () => {
       .map((e) => (e.t === 'break' ? [e.c, e.r] : [0, 0]));
     expect(broken.length).toBeGreaterThan(0);
     for (const [c, r] of broken) expect(run.grid.tile(c, r)).toBe(EMPTY);
+  });
+});
+
+/**
+ * A continue.
+ *
+ * Both ways of dying have to be undone, or the button is a lie half the time:
+ * hearts run out and the water arrives, and a revive that only fixes hearts
+ * drops the player straight back into the flood.
+ */
+describe('a continue', () => {
+  function drowned(): Run {
+    const run = new Run(7);
+    // Put the water over the player's head and step until the run gives up.
+    run.waterY = run.player.y - 10;
+    for (let i = 0; i < 600 && run.state === 'playing'; i++) {
+      run.step({ hold: false, dirX: 0, press: false });
+    }
+    return run;
+  }
+
+  it('is refused while the run is still going', () => {
+    const run = new Run(7);
+    run.revive();
+    expect(run.state).toBe('playing');
+  });
+
+  it('hands the run back where it ended, not at the top', () => {
+    const run = drowned();
+    expect(run.state).toBe('over');
+    const depth = run.depth;
+    run.revive();
+    expect(run.state).toBe('playing');
+    expect(run.depth).toBe(depth);
+  });
+
+  it('puts the water back above the player', () => {
+    const run = drowned();
+    run.revive();
+    // Above means a smaller y: the flood must be off the top of the screen.
+    expect(run.waterY).toBeLessThan(run.player.y - T.H);
+  });
+
+  it('fills the hearts back up', () => {
+    const run = drowned();
+    // Drowning leaves the hearts alone, so a check on a drowned run says
+    // nothing about whether they were restored — empty them first, which is
+    // what the other way of dying does.
+    run.player.hearts = 0;
+    run.revive();
+    expect(run.player.hearts).toBe(ZONE.reviveHearts);
+  });
+
+  it('gives a moment of mercy so the thing that killed you cannot again', () => {
+    const run = drowned();
+    run.player.inv = 0;
+    run.revive();
+    expect(run.player.inv).toBeGreaterThan(0);
+  });
+
+  it('survives the next step rather than dying again at once', () => {
+    const run = drowned();
+    run.revive();
+    for (let i = 0; i < 120; i++) run.step({ hold: false, dirX: 0, press: false });
+    expect(run.state).toBe('playing');
   });
 });

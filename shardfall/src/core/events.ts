@@ -45,6 +45,8 @@ export type RunEvent =
   | { t: 'reward'; x: number; y: number; kind: 'gems' | 'ammo' | 'heart'; combo: number }
   /** The player reached a rest room. The water is held; here are the cards. */
   | { t: 'rest'; zone: number; offer: string[] }
+  /** A run was paid for and resumed where it ended. */
+  | { t: 'revive'; x: number; y: number }
   /** An upgrade was taken. */
   | { t: 'upgrade'; id: string }
   /** Something was bought in the shop. */

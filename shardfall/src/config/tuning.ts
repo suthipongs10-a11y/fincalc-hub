@@ -320,6 +320,19 @@ export const ZONE = {
    */
   restHeadStart: 1.2,
   /**
+   * A continue puts this many hearts back, and this much screen between the
+   * player and the water.
+   *
+   * Two hearts rather than a full three: a continue that hands back more than
+   * the run started with turns dying into a way of topping up. The head start
+   * is bigger than the rest room's 1.2 because a rest room is entered alive
+   * and a continue is not — you come back exactly where the water caught you,
+   * and landing back inside it would be a purchase that buys a second and a
+   * half.
+   */
+  reviveHearts: 2,
+  reviveHeadStart: 1.8,
+  /**
    * The regular-customer discount.
    *
    * The card GDD sketches is "rest rooms more often", and it cannot be built:

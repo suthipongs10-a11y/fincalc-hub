@@ -1055,3 +1055,391 @@ body {
   transform: translateY(2px);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
 }
+
+/* ------------------------------------------------------------------- meta --- */
+
+/*
+ * Shop, rewards and ranking: one door, three tabs.
+ *
+ * Same construction as the guide — a full-bleed sheet with one scrolling body
+ * and one way out — because a player who has learned how the guide works has
+ * then learned how this works. The button colours keep their jobs throughout:
+ * orange spends money, green takes something you have earned, blue is for
+ * moving around and for what you already own.
+ */
+.meta {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 12px;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--rock-dark) 0%, var(--bg) 100%);
+  pointer-events: auto;
+}
+
+/* `display: flex` beats the browser's `[hidden]`; without this the closed
+   sheet still swallows every tap behind it. */
+.meta[hidden] {
+  display: none;
+}
+
+.meta__bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The wallet is the one number on this screen every tab is about. */
+.meta__wallet {
+  align-self: center;
+  padding: 5px 16px;
+  clip-path: var(--plate);
+  background: var(--rock);
+  border: 1px solid var(--rock-lit);
+  color: var(--ore-lit);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+.meta__tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.meta__tab {
+  flex: 1;
+  padding: 9px 6px;
+  border: 1px solid var(--rock-lit);
+  clip-path: var(--plate);
+  background: var(--rock);
+  color: var(--ink-dim);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.meta__tab[aria-pressed='true'] {
+  border-color: var(--nav-lit);
+  background: linear-gradient(180deg, var(--nav-lit), var(--nav) 60%, var(--nav-dim));
+  color: var(--nav-ink);
+}
+
+.meta__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.meta__section {
+  margin: 12px 0 2px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--take-lit);
+}
+
+.meta__section:first-child {
+  margin-top: 0;
+}
+
+.meta__note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.meta__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  clip-path: var(--plate);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.meta__chip {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  clip-path: var(--plate);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.meta__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta__name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.meta__tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  clip-path: var(--plate);
+  background: var(--take-dim);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.meta__blurb {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta__act {
+  flex: none;
+  min-width: 74px;
+  padding: 8px 10px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+}
+
+.meta__act--go {
+  color: var(--go-ink);
+  background: linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
+}
+
+.meta__act--take {
+  color: var(--take-ink);
+  background: linear-gradient(180deg, var(--take-lit) 0%, var(--take) 42%, var(--take-dim) 100%);
+}
+
+.meta__act--nav {
+  color: var(--nav-ink);
+  background: linear-gradient(180deg, var(--nav-lit) 0%, var(--nav) 42%, var(--nav-dim) 100%);
+}
+
+.meta__act:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+}
+
+/* Flat and grey: an unavailable button must not look like a lit one. */
+.meta__act:disabled {
+  background: var(--rock);
+  color: var(--ink-dim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* The seven login days, as one strip you can read at a glance. */
+.meta__strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.meta__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  clip-path: var(--plate);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--ink-dim);
+}
+
+.meta__day.is-done {
+  background: var(--take-dim);
+  color: var(--ink);
+}
+
+.meta__day.is-next {
+  background: linear-gradient(180deg, var(--go-lit), var(--go) 60%, var(--go-dim));
+  color: var(--go-ink);
+}
+
+.meta__dayNo {
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Day 7 pays a continue, and "ฟื้นคืนชีพ" is far wider than "◆320". */
+.meta__dayWhat {
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta__boards {
+  display: flex;
+  gap: 6px;
+}
+
+.meta__board {
+  flex: 1;
+  padding: 7px 4px;
+  border: 1px solid var(--rock-lit);
+  clip-path: var(--plate);
+  background: var(--rock);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.meta__board[aria-pressed='true'] {
+  border-color: var(--nav-lit);
+  color: var(--nav-lit);
+}
+
+.meta__ranks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.meta__rank {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  clip-path: var(--plate);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* Your own row, wherever it lands, is the one you are looking for. */
+.meta__rank.is-self {
+  background: var(--nav-dim);
+  color: var(--ink);
+}
+
+.meta__place {
+  flex: none;
+  min-width: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ore);
+}
+
+.meta__who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.meta__score {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta__restore {
+  align-self: center;
+  margin-top: 10px;
+  padding: 8px 18px;
+  border: 1px solid var(--rock-lit);
+  clip-path: var(--plate);
+  background: var(--rock);
+  color: var(--nav-lit);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.meta__close {
+  flex: none;
+  align-self: center;
+  min-width: 140px;
+  padding: 11px 24px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--go-ink);
+  background:
+    linear-gradient(180deg, var(--go-lit) 0%, var(--go) 42%, var(--go-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.meta__close:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* The menu button on the title, and the count of what is sitting unclaimed. */
+.title__menu {
+  margin-top: 8px;
+  min-width: 140px;
+  padding: 9px 20px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--take-ink);
+  background:
+    linear-gradient(180deg, var(--take-lit) 0%, var(--take) 42%, var(--take-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.title__menu:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+}
+
+.title__badge {
+  margin-left: 7px;
+  padding: 1px 7px;
+  clip-path: var(--plate);
+  background: var(--warn);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The continue button on the game-over card. Green: you are taking the run back. */
+.over__continue {
+  min-width: 180px;
+  margin-bottom: 8px;
+  padding: 11px 24px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--take-ink);
+  background:
+    linear-gradient(180deg, var(--take-lit) 0%, var(--take) 42%, var(--take-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.over__continue:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+}
+
+.over__continue[hidden] {
+  display: none;
+}

@@ -13,6 +13,10 @@ import { FloatText } from '@/ui/FloatText';
 import { Hud } from '@/ui/Hud';
 import { RestRoom } from '@/ui/RestRoom';
 import { Title } from '@/ui/Title';
+import { configureMeta } from '@/config/meta';
+import { finishRun, seedDemoBoard } from '@/systems/results';
+import { equippedSkin } from '@/systems/save';
+import { setPlayerSkin } from '@/render/pixel/atlas';
 import '@/styles/main.css';
 
 /**
@@ -32,6 +36,18 @@ const MAX_CATCHUP = 0.25;
 
 function mount(): void {
   initI18n();
+  // Before anything reads a reward table, a mission pool or the save. The kit
+  // ships defaults that work, so a missed call here would boot a playable game
+  // with somebody else's economy in it rather than crash — which is exactly
+  // why it goes first and visibly.
+  configureMeta();
+  // The digger wears whatever was chosen last time, and the sheet is baked
+  // from that when the renderer is built below.
+  const skin = equippedSkin();
+  setPlayerSkin({ base: skin.base, accent: skin.accent, accent2: skin.accent2 });
+  // A ranking with nothing on it reads as broken; this fills an empty one with
+  // rows that say they are examples. Not awaited — nothing on screen needs it.
+  void seedDemoBoard();
 
   const app = document.getElementById('app');
   const frame = document.getElementById('frame');
@@ -68,9 +84,24 @@ function mount(): void {
   };
 
   const rest = new RestRoom(ui, () => run?.leaveRest());
-  const over = new GameOver(ui, startRun);
+  /*
+   * A continue resumes the same run, so the HUD and the music have to be told:
+   * the run object never changed, but everything that reacts to `state` did.
+   */
+  const over = new GameOver(ui, startRun, () => {
+    input.clear();
+    hud.invalidate();
+    if (run) music.setBiome(run.biome);
+  });
   const title = new Title(ui, {
     onPlay: startRun,
+    // A new outfit has to reach the sheet the sprites are drawn from, and that
+    // is one texture upload rather than a rebuilt renderer.
+    onMetaChange: () => {
+      const chosen = equippedSkin();
+      setPlayerSkin({ base: chosen.base, accent: chosen.accent, accent2: chosen.accent2 });
+      renderer.repaintSprites();
+    },
     onLang: () => {
       debug?.retranslate();
       hud.invalidate();
@@ -187,6 +218,10 @@ function mount(): void {
         if (e.t === 'gameover') {
           best.depth = Math.max(best.depth, run.depth);
           best.gems = Math.max(best.gems, run.gems);
+          // Bank first, then show: the numbers on the game-over card are read
+          // back out of the save, so a run that paid out after the card was
+          // drawn would show the run before it.
+          finishRun(run);
           over.show(run, e.reason, best);
         }
       }

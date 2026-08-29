@@ -180,6 +180,57 @@ try {
   await page.locator('.guide__close').click();
   await page.locator('.lang[data-lang="th"]').click();
 
+  // --- the menu: shop, rewards, ranking ------------------------------------
+
+  /*
+   * The three tabs open, and each renders something. What this is really
+   * guarding is the same failure the guide had: a full-bleed panel that is
+   * `display: flex` swallows every tap behind it once `[hidden]` stops
+   * hiding it, and nothing in vitest can see that.
+   */
+  await page.locator('.title__menu').click();
+  await page.waitForSelector('.meta:not([hidden])', { timeout: 3000 });
+  eq(await page.locator('.meta__tab').count(), 3, 'tabs in the menu');
+  if ((await page.locator('.meta__row').count()) < 5) fail('the shop tab is empty');
+  const wallet = await page.locator('.meta__wallet').textContent();
+  if (!/^◆ [\d,]+$/.test(wallet ?? '')) fail(`wallet reads "${wallet}"`);
+  await page.screenshot({ path: `${SHOTS}/7-shop.png` });
+
+  // Claiming the first login reward must actually move the wallet.
+  await page.locator('.meta__tab').nth(1).click();
+  await page.waitForSelector('.meta__strip', { timeout: 3000 });
+  eq(await page.locator('.meta__day').count(), 7, 'days in the login strip');
+  const claim = page.locator('.meta__act--take:not(:disabled)').first();
+  const before = await page.locator('.meta__wallet').textContent();
+  await claim.click();
+  const after = await page.locator('.meta__wallet').textContent();
+  if (before === after) fail('claiming a reward did not change the wallet');
+  await page.screenshot({ path: `${SHOTS}/8-rewards.png` });
+
+  await page.locator('.meta__tab').nth(2).click();
+  await page.waitForSelector('.meta__boards', { timeout: 3000 });
+  await page.waitForSelector('.meta__rank', { timeout: 3000 });
+  // An empty ranking reads as broken, so a fresh save must still show rows.
+  if ((await page.locator('.meta__rank').count()) < 5) fail('the ranking is empty');
+  await page.screenshot({ path: `${SHOTS}/9-rank.png` });
+
+  await page.locator('.meta__close').click();
+  await page.waitForSelector('.meta[hidden]', { state: 'attached', timeout: 3000 });
+
+  /*
+   * CLAUDE.md section 6, the M6 gate in its own words: close the app, open it
+   * again, and the data is all still there. A reward claimed into memory and
+   * never written is the whole of that failure, and it looks identical to a
+   * working one until the reload.
+   */
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('h1.title__name');
+  await page.locator('.title__menu').click();
+  await page.waitForSelector('.meta:not([hidden])', { timeout: 3000 });
+  eq(await page.locator('.meta__wallet').textContent(), after, 'wallet after a reload');
+  await page.locator('.meta__close').click();
+  await page.waitForSelector('.meta[hidden]', { state: 'attached', timeout: 3000 });
+
   // --- play: the run actually runs ---------------------------------------
 
   await page.locator('.title__play').click();
