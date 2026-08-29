@@ -1,0 +1,33 @@
+{
+  "name": "phipunch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "bot": "vite-node scripts/bot-play.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "perf": "node scripts/smoke.mjs --perf",
+    "artifact": "npm run build && node scripts/build-artifact.mjs"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "@types/node": "^26.4.0",
+    "@types/three": "^0.185.0",
+    "playwright": "^1.62.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.3",
+    "vite-node": "^2.1.9",
+    "vite-plugin-pwa": "^0.21.2",
+    "vitest": "^2.1.9"
+  }
+}

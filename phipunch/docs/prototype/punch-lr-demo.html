@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ตบซ้าย-ขวา — Prototype</title>
+<style>
+  html, body { margin:0; height:100%; background:#0b0b16; overflow:hidden; overscroll-behavior:none; }
+  body { display:grid; place-items:center; }
+  canvas { touch-action:none; image-rendering:pixelated; display:block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+'use strict';
+const W = 360, H = 640;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let scale = 1;
+function resize(){ scale=Math.min(innerWidth/W, innerHeight/H); const dpr=Math.min(devicePixelRatio||1,2); cv.width=Math.round(W*scale*dpr); cv.height=Math.round(H*scale*dpr); cv.style.width=Math.round(W*scale)+'px'; cv.style.height=Math.round(H*scale)+'px'; ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0); ctx.imageSmoothingEnabled=false; }
+addEventListener('resize', resize); resize();
+
+// ---------- tuning ----------
+const GROUND = 430, CX = W/2;
+const RANGE = 72;            // ระยะที่ตีโดน
+const KNOCK = 34;            // ถอยเมื่อโดนแต่ยังไม่ตาย
+const MISS_STUN = 0.28;      // ตีลมแล้วค้าง
+const HOLD_THROW = 0.3;      // กดค้างเพื่อปาโอ่ง
+const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+// ---------- audio ----------
+let AC=null; function beep(f,d,type='square',vol=.07,slide=0){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const o=AC.createOscillator(),g=AC.createGain(); o.type=type; o.frequency.setValueAtTime(f,AC.currentTime); if(slide) o.frequency.exponentialRampToValueAtTime(slide,AC.currentTime+d); g.gain.setValueAtTime(vol,AC.currentTime); g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d); o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+d+.02);}catch(e){} }
+function noise(d,vol=.08){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate), x=b.getChannelData(0); for(let i=0;i<x.length;i++) x[i]=(Math.random()*2-1)*(1-i/x.length); const s=AC.createBufferSource(); s.buffer=b; const g=AC.createGain(); g.gain.value=vol; s.connect(g).connect(AC.destination); s.start(); }catch(e){} }
+
+// ---------- enemy kinds ----------
+const KINDS = {
+  ghost:   { name:'ผีทั่วไป', hp:1, spd:1,    w:26, h:40, col:'#f5f5f5', score:10 },
+  preta:   { name:'เปรต',     hp:3, spd:.75,  w:22, h:64, col:'#b0bec5', score:30 },
+  krasue:  { name:'กระสือ',   hp:1, spd:1.9,  w:22, h:22, col:'#ff8a80', score:25, fly:true },
+  jar:     { name:'ผีถือโอ่ง', hp:2, spd:.9,   w:30, h:44, col:'#ffcc80', score:20, drop:true },
+  villager:{ name:'ชาวบ้าน',  hp:1, spd:1.1,  w:24, h:40, col:'#8bc34a', score:0, friendly:true },
+  boss:    { name:'ยักษ์',     hp:7, spd:.55,  w:48, h:80, col:'#7e57c2', score:200, boss:true },
+};
+
+// ---------- state ----------
+let state='title', best=0, bestCombo=0;
+let P, enemies, particles, msgs, score, combo, maxCombo, kills, hearts, spawnT, shake, tPlay, hold, bossPending;
+function reset(){
+  P = { stun:0, atkT:0, atkSide:1, jars:0, inv:0, hitFlash:0 };
+  enemies=[]; particles=[]; msgs=[]; score=0; combo=0; maxCombo=0; kills=0; hearts=3; spawnT=.8; shake=0; tPlay=0; hold=null; bossPending=false;
+}
+function diff(){ return clamp(kills/90, 0, 1); }
+function spawn(){
+  const d = diff(), side = Math.random()<.5?-1:1;
+  let kind='ghost';
+  if (bossPending){ kind='boss'; bossPending=false; }
+  else { const r=Math.random(); kind = r<.12?'villager' : r<.12+.10*d+.03?'krasue' : r<.25+.2*d?'preta' : r<.33+.2*d?'jar' : 'ghost'; }
+  const k = KINDS[kind];
+  const baseSpd = 60 + 95*d;
+  // กันสองข้างมาถึงพร้อมกันเป๊ะ (เว้นแต่ยาก)
+  let x = W/2 + 40 + rnd(0,60);
+  const other = enemies.filter(e=>e.side===-side && !e.dead && !e.k.friendly).map(e=>e.x/e.spd);
+  const mine = x/(baseSpd*k.spd);
+  if (other.some(t=>Math.abs(t-mine)<0.35) && d<.7) x += 60;
+  enemies.push({ side, x, spd: baseSpd*k.spd, hp:k.hp, k, kind, dead:false, flyT:0, vx:0, vy:0, rot:0, bob:rnd(0,6.28) });
+}
+function burst(x,y,col,n,spd=220){ for(let i=0;i<n;i++) particles.push({x,y,vx:rnd(-spd,spd),vy:rnd(-spd,-60),t:rnd(.3,.6),col}); }
+function msg(x,y,s,col='#fff'){ msgs.push({x,y,t:.8,s,col}); }
+
+// ---------- input ----------
+function ptrX(e){ return (e.clientX - cv.getBoundingClientRect().left)/scale; }
+function press(x){
+  if (state!=='play'){ if (state==='over'&&tPlay<.6) return; state='play'; reset(); beep(660,.08); return; }
+  const side = x<W/2?-1:1; hold={ side, t:0, thrown:false }; attack(side);
+}
+function attack(side){
+  if (P.stun>0) return;
+  P.atkT=.14; P.atkSide=side;
+  let target=null;
+  for (const e of enemies){ if (e.dead||e.side!==side||e.x>RANGE||e.x<-8) continue; if (!target||e.x<target.x) target=e; }
+  if (!target){ P.stun=MISS_STUN; combo=0; msg(CX+side*50, GROUND-90, 'ตีลม!', '#ff8a80'); beep(160,.12,'triangle',.06); return; }
+  if (target.k.friendly){ P.stun=.45; combo=0; hearts--; shake=.3; msg(CX+side*50, GROUND-100, 'ตีชาวบ้าน!! -1 ♥', '#ff5252'); beep(120,.3,'sawtooth',.1); kill(target, side, true); if (hearts<=0) gameOver(); return; }
+  target.hp--; noise(.05,.12); beep(300+combo*6,.06,'square',.06,140);
+  if (target.hp<=0) kill(target, side);
+  else { target.x += KNOCK; target.hurt=.15; burst(CX+side*target.x, GROUND-target.k.h/2, '#fff', 4, 120); msg(CX+side*target.x, GROUND-target.k.h-14, target.hp+' อีก', '#ffd23f'); if (target.k.boss) shake=.15; }
+}
+function kill(e, side, silent=false){
+  e.dead=true; e.vx=side*rnd(420,640); e.vy=-rnd(260,420); e.rot=side*rnd(6,12);
+  if (silent) return;
+  combo++; maxCombo=Math.max(maxCombo,combo); kills++;
+  const mult = 1+Math.floor(combo/10); score += e.k.score*mult;
+  burst(CX+side*e.x, GROUND-e.k.h/2, e.k.col, 12); shake = e.k.boss?.45:.12;
+  beep(e.k.boss?90:520+Math.min(combo,30)*12, e.k.boss?.5:.1, e.k.boss?'sawtooth':'square', .09);
+  if (e.k.drop){ P.jars=Math.min(3,P.jars+1); msg(CX, GROUND-150, 'ได้โอ่ง! กดค้างเพื่อปา', '#ffcc80'); }
+  if (e.k.boss) msg(CX, 200, 'ล้มยักษ์! +'+e.k.score*mult, '#ffd23f');
+  if (kills%25===0 && !e.k.boss) bossPending=true;
+}
+function throwJar(side){
+  if (P.jars<=0) return; P.jars--; P.atkT=.2; P.atkSide=side; shake=.3; noise(.2,.15); beep(200,.3,'sawtooth',.08,60);
+  let n=0; for (const e of enemies){ if (e.dead||e.side!==side||e.x>W/2+60) continue; if (e.k.friendly) continue; if (e.k.boss){ e.hp-=3; e.x+=60; if (e.hp>0) continue; } kill(e, side); n++; }
+  msg(CX+side*80, GROUND-160, n>0?'โอ่งแตก! ×'+n:'ปาลม', '#ffcc80');
+}
+cv.addEventListener('pointerdown', e=>{ e.preventDefault(); cv.setPointerCapture(e.pointerId); press(ptrX(e)); });
+cv.addEventListener('pointerup', ()=>{ hold=null; });
+cv.addEventListener('pointercancel', ()=>{ hold=null; });
+addEventListener('keydown', e=>{ if(e.repeat) return; if(e.code==='ArrowLeft'||e.code==='KeyA') press(10); if(e.code==='ArrowRight'||e.code==='KeyD') press(W-10); if(e.code==='Space'&&state!=='play') press(W/2); if(e.code==='ArrowDown'){ throwJar(P.atkSide); } });
+addEventListener('keyup', ()=>{ hold=null; });
+
+function hurt(e){
+  if (P.inv>0) return; hearts--; P.inv=1; P.hitFlash=.3; combo=0; shake=.4; beep(110,.3,'sawtooth',.12); msg(CX, GROUND-120, 'โดน!', '#ff5252');
+  if (hearts<=0) gameOver();
+}
+function gameOver(){ state='over'; tPlay=0; shake=.5; best=Math.max(best,score); bestCombo=Math.max(bestCombo,maxCombo); beep(80,.6,'sawtooth',.12); }
+
+// ---------- update ----------
+function update(dt){
+  tPlay+=dt; if (state!=='play') return;
+  if (hold && !hold.thrown){ hold.t+=dt; if (hold.t>=HOLD_THROW && P.jars>0){ hold.thrown=true; throwJar(hold.side); } }
+  if (P.stun>0) P.stun-=dt; if (P.atkT>0) P.atkT-=dt; if (P.inv>0) P.inv-=dt; if (P.hitFlash>0) P.hitFlash-=dt;
+  spawnT -= dt;
+  if (spawnT<=0){ spawn(); spawnT = Math.max(.35, 1.15 - .8*diff()) * rnd(.7,1.3); }
+  for (const e of enemies){
+    if (e.dead){ e.flyT+=dt; e.x += e.vx*dt*e.side; e.vy += 1200*dt; continue; }
+    if (e.hurt>0) e.hurt-=dt;
+    e.x -= e.spd*dt;
+    if (e.k.friendly){ if (e.x < -W/2-40) e.gone=true; continue; }
+    if (e.x <= 16){ hurt(e); e.dead=true; e.vx=e.side*300; e.vy=-300; e.rot=4; }
+  }
+  enemies = enemies.filter(e => !e.gone && !(e.dead && e.flyT>1.2));
+  for (const q of particles){ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=900*dt; q.t-=dt; } particles=particles.filter(q=>q.t>0);
+  for (const m of msgs){ m.t-=dt; m.y-=30*dt; } msgs=msgs.filter(m=>m.t>0);
+  if (shake>0) shake-=dt;
+}
+
+// ---------- draw ----------
+function drawEnemy(e){
+  const k=e.k, x = CX + e.side*e.x, bob = k.fly ? Math.sin(tPlay*6+e.bob)*6 : 0;
+  let y = GROUND - (k.fly?60:0) + bob;
+  ctx.save(); ctx.translate(x, y);
+  if (e.dead){ const fy = e.vy>0 ? Math.min(e.vy*e.flyT, 0):0; ctx.translate(0, e.vy*e.flyT + 600*e.flyT*e.flyT); ctx.rotate(e.rot*e.flyT); ctx.globalAlpha = clamp(1.4-e.flyT,0,1); }
+  ctx.scale(e.side>0?-1:1, 1);
+  if (e.hurt>0) ctx.filter='brightness(1.8)';
+  const w=k.w, h=k.h;
+  ctx.fillStyle=k.col;
+  if (k.fly){ ctx.beginPath(); ctx.arc(0,-h/2,h/2,0,6.28); ctx.fill(); ctx.strokeStyle='#e57373'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(8,14+Math.sin(tPlay*9)*4,4,26); ctx.stroke(); ctx.fillStyle='#000'; ctx.fillRect(-7,-h/2-3,4,4); ctx.fillRect(1,-h/2-3,4,4); }
+  else if (k.boss){ ctx.fillRect(-w/2,-h,w,h); ctx.fillStyle='#4527a0'; ctx.fillRect(-w/2-8,-h+10,w+16,14); ctx.fillStyle='#ffd23f'; ctx.fillRect(-w/2+6,-h-14,8,14); ctx.fillRect(w/2-14,-h-14,8,14); ctx.fillStyle='#fff'; ctx.fillRect(-16,-h+22,10,8); ctx.fillRect(6,-h+22,10,8); ctx.fillStyle='#000'; ctx.fillRect(-12,-h+24,4,4); ctx.fillRect(10,-h+24,4,4); ctx.fillStyle='#fff'; ctx.fillRect(-10,-h+44,5,8); ctx.fillRect(5,-h+44,5,8); }
+  else if (k.friendly){ ctx.fillStyle='#ffd7b5'; ctx.fillRect(-7,-h,14,12); ctx.fillStyle='#8d6e63'; ctx.fillRect(-10,-h-4,20,5); ctx.fillStyle=k.col; ctx.fillRect(-w/2,-h+12,w,h-12); ctx.fillStyle='#000'; ctx.fillRect(-3,-h+4,3,3); ctx.fillStyle='#795548'; ctx.fillRect(-w/2-6,-h+18,6,3); }
+  else { ctx.beginPath(); ctx.moveTo(-w/2,0); ctx.lineTo(-w/2,-h+10); ctx.arc(0,-h+10,w/2,Math.PI,0); ctx.lineTo(w/2,0); for(let i=w/2;i>-w/2;i-=8) ctx.lineTo(i-4,-6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#000'; ctx.fillRect(-w/2+5,-h+8,5,7); ctx.fillRect(w/2-10,-h+8,5,7); ctx.fillRect(-4,-h+22,8,4);
+    if (k.drop){ ctx.fillStyle='#8d5524'; ctx.fillRect(w/2-6,-h+14,16,20); ctx.fillStyle='#5d3a1a'; ctx.fillRect(w/2-8,-h+12,20,5); }
+    if (k.hp>1 && !e.dead){ for (let i=0;i<e.hp;i++){ ctx.fillStyle='#ffd23f'; ctx.fillRect(-8+i*7,-h-12,5,5); } } }
+  ctx.restore();
+}
+function draw(){
+  const d=diff();
+  const g=ctx.createLinearGradient(0,0,0,GROUND); g.addColorStop(0,'#1a1040'); g.addColorStop(1,'#4a2a6b'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save(); if (shake>0) ctx.translate(rnd(-6,6)*shake*3, rnd(-6,6)*shake*3);
+  // งานวัด: โคม + เจดีย์
+  ctx.fillStyle='#2a1a50'; ctx.fillRect(150,GROUND-200,60,200); ctx.beginPath(); ctx.moveTo(150,GROUND-200); ctx.lineTo(180,GROUND-290); ctx.lineTo(210,GROUND-200); ctx.fill();
+  for (let i=0;i<7;i++){ const x=20+i*52, y=120+Math.sin(tPlay*2+i)*5; ctx.strokeStyle='#5a3a7a'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,60); ctx.lineTo(x,y); ctx.stroke(); ctx.fillStyle=['#ff5252','#ffd23f','#4fc3f7'][i%3]; ctx.fillRect(x-9,y,18,22); ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(x-5,y+4,4,10); }
+  // พื้น
+  ctx.fillStyle='#3e2a1a'; ctx.fillRect(0,GROUND,W,H-GROUND); ctx.fillStyle='#5a3d28'; ctx.fillRect(0,GROUND,W,6);
+  // ระยะตี
+  ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fillRect(CX-RANGE,GROUND-120,RANGE*2,120);
+  ctx.fillStyle='rgba(255,210,63,.5)'; ctx.fillRect(CX-RANGE,GROUND-4,2,4); ctx.fillRect(CX+RANGE-2,GROUND-4,2,4);
+  // ศัตรู (วาดตัวไกลก่อน)
+  [...enemies].sort((a,b)=>b.x-a.x).forEach(drawEnemy);
+  // ผู้เล่น: นักมวย
+  if (!(P.inv>0 && Math.floor(P.inv*12)%2===0)){
+    ctx.save(); ctx.translate(CX,GROUND); const atk = P.atkT>0; ctx.scale(P.atkSide>0?1:-1,1);
+    const lunge = atk ? 10 : 0;
+    ctx.fillStyle='#ffab40'; ctx.fillRect(-9+lunge,-24,18,24);           // กางเกงมวย
+    ctx.fillStyle='#d7a374'; ctx.fillRect(-9+lunge,-50,18,26);           // ตัว
+    ctx.fillRect(-7+lunge,-64,14,14);                                     // หน้า
+    ctx.fillStyle='#e53935'; ctx.fillRect(-9+lunge,-66,18,4);            // มงคล
+    ctx.fillStyle='#000'; ctx.fillRect(2+lunge,-60,3,3);
+    ctx.fillStyle='#e53935';                                              // นวม
+    if (atk){ const kick = P.atkT<.08; ctx.fillRect(10+lunge, kick?-20:-46, 30, 9); ctx.fillStyle='#d7a374'; ctx.fillRect(10+lunge, kick?-20:-46, 18, 9); ctx.fillStyle='#e53935'; ctx.fillRect(28+lunge, kick?-22:-48, 12, 12); }
+    else { ctx.fillRect(4,-46,12,12); ctx.fillRect(-14,-40,12,12); }
+    if (P.stun>0){ ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.scale(P.atkSide>0?1:-1,1); ctx.fillText('💫', 0, -76); ctx.textAlign='left'; }
+    ctx.restore();
+  }
+  for (const q of particles){ ctx.fillStyle=q.col; ctx.fillRect(q.x-2,q.y-2,4,4); }
+  ctx.restore();
+  if (P.hitFlash>0){ ctx.fillStyle=`rgba(255,0,0,${P.hitFlash*.5})`; ctx.fillRect(0,0,W,H); }
+  ctx.font='bold 15px sans-serif'; ctx.lineWidth=3; ctx.strokeStyle='#000'; ctx.textAlign='center';
+  for (const m of msgs){ ctx.fillStyle=m.col; ctx.strokeText(m.s,m.x,m.y); ctx.fillText(m.s,m.x,m.y); } ctx.textAlign='left';
+  // HUD
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(0,0,W,46);
+  ctx.fillStyle='#fff'; ctx.font='bold 22px ui-monospace, monospace'; ctx.fillText(score, 12, 28);
+  ctx.font='12px sans-serif'; ctx.fillStyle='#ffd23f'; ctx.fillText('ล้ม '+kills+'  ·  สถิติ '+best, 12, 41);
+  ctx.textAlign='right'; ctx.font='20px sans-serif'; ctx.fillStyle='#ff4d6d'; ctx.fillText('♥'.repeat(Math.max(0,hearts))+'♡'.repeat(3-Math.max(0,hearts)), W-12, 26);
+  ctx.font='12px sans-serif'; ctx.fillStyle='#ffcc80'; ctx.fillText('โอ่ง '+'🏺'.repeat(P.jars), W-12, 41); ctx.textAlign='left';
+  if (combo>1){ ctx.textAlign='center'; ctx.font='bold '+Math.min(34,18+combo/2)+'px sans-serif'; ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#000'; ctx.lineWidth=4; ctx.strokeText('คอมโบ '+combo+(combo>=10?'  ×'+(1+Math.floor(combo/10)):''), W/2, 90); ctx.fillText('คอมโบ '+combo+(combo>=10?'  ×'+(1+Math.floor(combo/10)):''), W/2, 90); ctx.textAlign='left'; }
+  // ตัวช่วยซ้าย/ขวา
+  ctx.fillStyle='rgba(255,255,255,.25)'; ctx.font='bold 40px sans-serif'; ctx.textAlign='center'; ctx.fillText('◀', 40, H-40); ctx.fillText('▶', W-40, H-40); ctx.textAlign='left';
+  if (state==='title') overlay('ตบซ้าย-ขวา', ['แตะซีกซ้าย = ตีซ้าย · แตะซีกขวา = ตีขวา','ตีเมื่อผีเข้ามาในกรอบเท่านั้น — ตีลม = ค้าง','ผีบางตัวต้องตีหลายที (จุดเหลืองบอกจำนวน)','ชาวบ้านสีเขียว ห้ามตี!','ล้มผีถือโอ่ง = ได้โอ่ง · กดค้างเพื่อปาล้างทั้งฝั่ง','ทุก 25 ตัวมียักษ์','','แตะเพื่อเริ่ม']);
+  else if (state==='over') overlay('น็อกแล้ว!', ['คะแนน '+score+' · ล้ม '+kills+' ตัว', 'คอมโบสูงสุด '+maxCombo+' · สถิติ '+best, '', tPlay>.6?'แตะเพื่อลองใหม่':'']);
+}
+function overlay(title, lines){ ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(0,0,W,H); ctx.textAlign='center'; ctx.fillStyle='#ffd23f'; ctx.font='bold 44px sans-serif'; ctx.fillText(title,W/2,H*.3); ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; lines.forEach((l,i)=>ctx.fillText(l,W/2,H*.3+44+i*24)); ctx.textAlign='left'; }
+
+reset();
+let last=performance.now();
+function loop(now){ const dt=Math.min(.033,(now-last)/1000); last=now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

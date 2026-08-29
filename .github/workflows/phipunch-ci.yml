@@ -1,0 +1,75 @@
+# CI for the Phi Punch game (phipunch/).
+#
+# Its own file, like the other two games here, so that lifting the game into its
+# own repository stays a one-move job.
+name: phipunch ci
+
+on:
+  push:
+    paths:
+      - 'phipunch/**'
+      - '.github/workflows/phipunch-ci.yml'
+  pull_request:
+    paths:
+      - 'phipunch/**'
+      - '.github/workflows/phipunch-ci.yml'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: phipunch
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: phipunch/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # The balance gates. Headless, and the only thing that can answer the two
+      # design claims the documents actually make: that every stage is
+      # clearable, and that no character is simply stronger than the others.
+      - name: Bot play (every stage is clearable)
+        run: SWEEP=1 RUNS=12 npm run bot
+
+      - name: Bot play (characters within +/-15%)
+        run: RUNS=16 npm run bot
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The smoke script starts its own dev server, so this is one command.
+      - name: Smoke (boots, plays, within budget)
+        run: |
+          npm run dev -- --port 5188 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5188/ > /dev/null && break
+            sleep 1
+          done
+          SMOKE_URL=http://localhost:5188/ npm run smoke
+          SMOKE_URL=http://localhost:5188/ npm run check:3d
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phipunch-screenshots
+          path: phipunch/.shots/
+          if-no-files-found: ignore
+          retention-days: 7
