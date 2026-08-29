@@ -7,6 +7,7 @@ import { isRestLayer, layerDepthM, toNextRestM, zoneAtM, zoneOfLayer } from '@/c
 import { LevelGen } from '@/core/LevelGen';
 import { Rng } from '@/core/Rng';
 import { Run, type StepInput } from '@/core/Run';
+import { makeEnemy } from '@/core/Enemy';
 
 /**
  * Rest rooms, the shop, and the sixteen upgrades.
@@ -411,5 +412,80 @@ describe('the sixteen upgrades', () => {
     advance(run, 0.2);
     expect(run.player.hearts).toBe(hearts);
     expect(run.shield).toBe(0);
+  });
+});
+
+/**
+ * The room is safe from everything, not only from the water.
+ *
+ * The header above has claimed "nothing can reach the player inside it" since
+ * M3c, and until now only the water actually stopped. The owner found the worst
+ * case by playing: the fourth room sits at 480 m, which is exactly where the
+ * underwater biome starts, so the air meter emptied while they were reading the
+ * upgrade cards and then took a heart every couple of seconds until the run
+ * ended — killed at a shop counter, by a rule about swimming.
+ */
+describe('nothing can reach you in the rest room', () => {
+  /** Zone 4's room, which the biome table puts underwater. */
+  function underwaterRoom(): Run {
+    const run = atRest(4);
+    advance(run, 1.5);
+    expect(run.phase, 'zone 4 opens a room').toBe('resting');
+    expect(run.biome.special, 'and zone 4 is the underwater biome').toBe('drowning');
+    return run;
+  }
+
+  /*
+   * Two shields, tested separately on purpose.
+   *
+   * The meter no longer runs in the room, AND damage is refused there. Either
+   * alone would have saved the owner's run, which is exactly why neither can be
+   * checked by "did they survive": with both in place that question passes even
+   * when one has been deleted. So this asks about the meter, and the next one
+   * asks about damage, using something the meter has nothing to do with.
+   */
+  it('does not let the air run down while the cards are open', () => {
+    const run = underwaterRoom();
+    const hearts = run.player.hearts;
+    // A long look at the cards. Before the fix the meter emptied here and then
+    // took a heart every 2.2 s until the run ended.
+    advance(run, 30);
+    expect(run.player.air, 'the meter must not fall in the room').toBe(run.player.airMax);
+    expect(run.player.hearts).toBe(hearts);
+    expect(run.state).toBe('playing');
+    expect(run.phase).toBe('resting');
+  });
+
+  it('fills the air back up, so leaving does not cost a heart either', () => {
+    const run = underwaterRoom();
+    run.player.air = 0;
+    advance(run, 6);
+    expect(run.player.air).toBe(run.player.airMax);
+  });
+
+  it('cannot be killed by anything standing on the player', () => {
+    const run = underwaterRoom();
+    const p = run.player;
+    p.hearts = 1;
+    p.inv = 0;
+    // Park a sea urchin — the underwater biome's spiked one, which is the
+    // thing in this game that hurts you for touching it — right on top of them
+    // and leave it there. Built through the real factory so it is the same
+    // creature the level would have spawned.
+    run.enemies.push(makeEnemy('seaurchin', p.x, p.y, 1));
+    advance(run, 10);
+    expect(run.player.hearts).toBe(1);
+    expect(run.state).toBe('playing');
+  });
+
+  it('starts hurting again the moment the player leaves', () => {
+    const run = underwaterRoom();
+    run.leaveRest();
+    expect(run.phase).toBe('diving');
+    const hearts = run.player.hearts;
+    run.player.air = 0;
+    run.player.inv = 0;
+    advance(run, 4);
+    expect(run.player.hearts, 'the shelter is the room, not the biome').toBeLessThan(hearts);
   });
 });

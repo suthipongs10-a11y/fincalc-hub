@@ -691,6 +691,24 @@ export class Run {
 
   private hurt(knock: number, reason: 'enemy' | 'spike'): void {
     const p = this.player;
+    /*
+     * The rest room is safe. All of it, not just from the water.
+     *
+     * The room says so in its own words — "น้ำหยุดไล่" — and only the water was
+     * ever actually stopped. Everything else kept ticking while the player read
+     * the upgrade cards, and the owner found the worst case of that: the fourth
+     * rest room sits at 480 m, which is exactly where the underwater biome
+     * begins, so the air meter emptied while they were choosing and then took a
+     * heart every 2.2 seconds until there were none left. Killed at a shop
+     * counter, by a rule about swimming.
+     *
+     * The guard goes here rather than on the five systems that can currently
+     * deal damage, because the list of those is not fixed: it is the funnel
+     * every one of them already goes through, so the next thing that can hurt
+     * is covered by this the day it is written. Damage is refused rather than
+     * paused — nothing accumulates and lands the moment the player leaves.
+     */
+    if (this.phase === 'resting') return;
     if (p.inv > 0) return;
     // A star is the one thing that stops a hit before anything else is spent:
     // not the creature, not the shield, not a heart.
@@ -1568,9 +1586,17 @@ export class Run {
     const p = this.player;
     const special = this.biome.special;
 
-    // Gills: the meter simply does not run. The eel turns up a zone before
-    // the water does, so carrying one down is the reward for reading ahead.
-    if (special === 'drowning' && !this.mount?.gills) {
+    /*
+     * Gills: the meter simply does not run. The eel turns up a zone before
+     * the water does, so carrying one down is the reward for reading ahead.
+     *
+     * Nor does it run in the rest room. `hurt` already refuses there so the
+     * meter could no longer kill anybody, but a player who left the room with
+     * it sitting on empty would take a heart in the first two seconds of the
+     * next zone — a rest that costs you a heart shortly afterwards is not a
+     * rest. The room is a pocket of air, so it fills back up like the surface.
+     */
+    if (special === 'drowning' && !this.mount?.gills && this.phase !== 'resting') {
       p.air -= dt;
       if (p.air <= 0) {
         p.air = RULES.air.damageEvery;
@@ -1580,6 +1606,10 @@ export class Run {
       // Above water it comes back, so the meter never follows you out.
       p.air = Math.min(p.airMax, p.air + dt * 6);
     }
+
+    // Same for the lava biome's burn timer: standing still is what it punishes,
+    // and standing still is the whole of what the room is for.
+    if (this.phase === 'resting') p.burn = 0;
 
     if (special === 'scorching' && p.ground) {
       const r = Math.floor((p.y + p.h) / T.TILE);
