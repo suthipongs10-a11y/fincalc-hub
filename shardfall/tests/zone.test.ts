@@ -151,6 +151,102 @@ describe('the rest room', () => {
     expect(run.phase, 'standing on the floor is enough').toBe('resting');
   });
 
+  /*
+   * Leaving the room, in the three ways it went wrong.
+   *
+   * The owner, twice: "ติดที่ห้องพักอีกแล้ว รับของช่วยแล้ว ติด ไม่ยอมลง ไม่มีช่อง
+   * ให้ลง น้ำมา ตายเฉย". The floor of a rest room is the only unbreakable
+   * thing the player can stand on, so a room that fails to open is not a
+   * setback, it is the end of the run with nothing to do about it.
+   *
+   * The cause was not in the room. The shop overlay lives inside the same box
+   * the input layer listens on, so tapping "ลงต่อ" also registered a press —
+   * the player jumped, and `leaveRest` cut its hole in the row under their
+   * feet, which mid-jump is open air. Nothing opened, the water started
+   * again, and they came down on a sealed floor.
+   */
+  it('opens the floor even when the player is in the air when they leave', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+
+    const col = Math.floor((run.player.x + run.player.w / 2) / T.TILE);
+    const floor = Math.floor((run.player.y + run.player.h) / T.TILE);
+    expect(run.grid.tile(col, floor), 'standing on the rest floor').toBe(REST);
+
+    // Exactly what a tap on the button does: a press, then the click.
+    run.player.ground = false;
+    run.player.y -= 40;
+    run.leaveRest();
+
+    expect(run.phase).toBe('diving');
+    expect(run.grid.tile(col, floor), 'the hole was cut in the floor, not in the air').toBe(EMPTY);
+  });
+
+  it('never leaves the player standing on a floor that will not open', () => {
+    /*
+     * The guard of last resort. Whatever else goes wrong — a missed frame, a
+     * button tap that moved the player, a future change nobody has thought of
+     * yet — standing on an unbroken rest floor has to open it. Anything else
+     * is a drowning the player cannot answer.
+     */
+    const run = atRest(1);
+    advance(run, 1.5);
+    run.leaveRest();
+    // Put them back on an intact stretch of the same floor, with the zone
+    // already used up, which is the state the old code could not recover from.
+    let floor = Math.floor((run.player.y + run.player.h) / T.TILE);
+    while (floor < 400 && run.grid.tile(2, floor) !== REST) floor++;
+    run.player.x = 2 * T.TILE;
+    run.player.y = floor * T.TILE - run.player.h;
+    run.player.vy = 0;
+    run.player.ground = true;
+    expect(run.grid.tile(2, floor)).toBe(REST);
+
+    run.step(idle);
+    expect(run.grid.tile(2, floor), 'the floor under their feet opened').toBe(EMPTY);
+  });
+
+  it('gets the player out of the room and back into the fall', () => {
+    // The whole complaint in one assertion: after taking a card and tapping
+    // dive, the player ends up BELOW the floor they were standing on. Not
+    // "the phase changed" — through it, still alive, with the water behind
+    // them rather than over them.
+    const run = atRest(1);
+    advance(run, 1.5);
+    if (run.offer.length > 0) run.chooseUpgrade(run.offer[0]);
+    const floor = Math.floor((run.player.y + run.player.h) / T.TILE);
+    expect(run.grid.tile(Math.floor((run.player.x + run.player.w / 2) / T.TILE), floor)).toBe(REST);
+
+    // The tap: a press that becomes a jump, then the click that leaves.
+    run.player.ground = false;
+    run.player.y -= 40;
+    run.leaveRest();
+    advance(run, 6);
+
+    expect(run.state, 'still alive').toBe('playing');
+    expect(run.player.y, 'below the floor they were standing on').toBeGreaterThan(
+      (floor + 1) * T.TILE
+    );
+  });
+
+  it('holds the player still while the shop is open', () => {
+    /*
+     * The room is the one pause in the game, so nothing the player does in it
+     * moves them — and a tap on a shop button cannot become a jump. That is
+     * the root of it: the overlay sits inside the box the input layer
+     * listens on, and every tap on a card was also a press.
+     */
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+    const { x, y } = run.player;
+    for (let i = 0; i < 60; i++) run.step({ hold: true, dirX: 1, press: true });
+    expect(run.player.y, 'no jumping in the shop').toBe(y);
+    expect(run.player.x, 'no walking in the shop').toBe(x);
+    expect(run.phase).toBe('resting');
+  });
+
   it('offers three cards, and a fourth to a run that earned it', () => {
     const run = atRest(1);
     advance(run, 1.5);

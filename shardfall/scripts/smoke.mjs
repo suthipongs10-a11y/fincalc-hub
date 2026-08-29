@@ -192,10 +192,51 @@ try {
     await page.locator('.rest .card').first().click();
     const after = await page.evaluate(() => window.__shardfall?.run?.upgrades?.size ?? 0);
     if (after !== 1) fail(`taking a card left ${after} upgrades on the run`);
+    /*
+     * Tapping "dive" has to get the player OUT, and that is not the same
+     * question as whether the phase changed.
+     *
+     * The phase check below used to be the whole test, and it passed happily
+     * through the bug the owner hit twice: the overlay lives inside the box
+     * the input layer listens on, so the tap that left the room was also a
+     * jump, and the hole was cut in the open air the player was passing
+     * through. The room said "diving", the floor stayed shut, the water came
+     * back, and the run ended on the one floor in the game a shot cannot get
+     * through. So this now watches the body, not the flag.
+     */
+    const floorRow = await page.evaluate(() => {
+      const p = window.__shardfall.run.player;
+      return Math.floor((p.y + p.h) / 24);
+    });
     await page.locator('.rest__dive').click();
     await page.waitForSelector('.rest[hidden]', { state: 'attached', timeout: 3000 });
     const phase = await page.evaluate(() => window.__shardfall?.run?.phase);
     if (phase !== 'diving') fail(`diving on left the run in phase ${phase}`);
+
+    // Then play on, the way a person does: hold to dig.
+    await page.mouse.move(195, 600);
+    await page.mouse.down();
+    await page.waitForTimeout(2500);
+    await page.mouse.up();
+    const out = await page.evaluate(() => {
+      const run = window.__shardfall.run;
+      return {
+        feet: Math.floor((run.player.y + run.player.h) / 24),
+        state: run.state,
+        depth: run.depth,
+      };
+    });
+    if (out.feet <= floorRow) {
+      fail(
+        `stranded on the rest floor: feet still on row ${out.feet} ` +
+          `(floor ${floorRow}) after diving and digging for 2.5 s`
+      );
+    }
+    if (out.state !== 'playing') fail(`the run ended in the rest room: ${out.state}`);
+    console.log(
+      `rest room:        left it and dug from row ${floorRow} to ${out.feet} ` +
+        `(${out.depth.toFixed(0)} m)`
+    );
   }
 
   // --- ?debug=1 reports inside the section 3 budget, mid-run ----------------

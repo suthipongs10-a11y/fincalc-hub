@@ -98,6 +98,17 @@ export interface Chunk {
   pierces: boolean;
 }
 
+/**
+ * How far below the player to look for the rest floor, in rows.
+ *
+ * A jump off it reaches about two rows, so four is comfortable slack without
+ * being enough to reach the NEXT room, which is half a zone away.
+ */
+const REST_REACH = 4;
+
+/** No input at all. What the player is handed while the shop is open. */
+const STILL: StepInput = { hold: false, dirX: 0, press: false };
+
 export type RunState = 'playing' | 'over';
 /** Diving, or standing in a rest room with the water held off. */
 export type Phase = 'diving' | 'resting';
@@ -862,17 +873,42 @@ export class Run {
   /** Open the floor and carry on down. */
   leaveRest(): void {
     if (this.phase !== 'resting') return;
-    const p = this.player;
-    const r = Math.floor((p.y + p.h) / T.TILE);
-    const c = Math.floor((p.x + p.w / 2) / T.TILE);
-    for (const cc of [c - 1, c, c + 1]) {
-      if (cc > 0 && cc < T.COLS - 1 && this.grid.tile(cc, r) === REST) {
-        this.grid.set(cc, r, EMPTY);
-      }
-    }
+    this.openRestFloor();
     this.phase = 'diving';
     this.offer = [];
     this.emit({ t: 'dive', zone: this.restZone });
+  }
+
+  /**
+   * Cut the way on, in the rest floor — wherever that floor actually is.
+   *
+   * It used to cut at the row under the player's feet and assume those feet
+   * were on the floor. They are not always: the shop overlay sits inside the
+   * same box the input layer listens on, so a tap on "dive" also registered
+   * as a press, the player jumped, and the hole was cut in the open air they
+   * were passing through. Nothing opened, the water started again, and they
+   * came down on a sealed floor with nothing to shoot — which is the run
+   * over, twice, in the owner's hands: "ติดที่ห้องพักอีกแล้ว ... ไม่มีช่องให้ลง
+   * น้ำมา ตายเฉย".
+   *
+   * So it looks for the floor instead of assuming it, from the feet down far
+   * enough to cover any jump.
+   */
+  private openRestFloor(): boolean {
+    const p = this.player;
+    const c = Math.floor(this.px / T.TILE);
+    const from = Math.floor(p.y / T.TILE);
+    for (let r = from; r < from + REST_REACH; r++) {
+      if (this.grid.tile(c, r) !== REST) continue;
+      // Three wide, so the player can drop through without lining up.
+      for (const cc of [c - 1, c, c + 1]) {
+        if (cc > 0 && cc < T.COLS - 1 && this.grid.tile(cc, r) === REST) {
+          this.grid.set(cc, r, EMPTY);
+        }
+      }
+      return true;
+    }
+    return false;
   }
 
   private gameOver(reason: 'water' | 'hearts'): void {
@@ -883,10 +919,21 @@ export class Run {
 
   // ----------------------------------------------------------------- step ---
 
-  step(input: StepInput): void {
+  step(given: StepInput): void {
     if (this.state !== 'playing') return;
     const dt = Run.DT;
     const p = this.player;
+    /*
+     * Nothing the player does moves them while the shop is open.
+     *
+     * The room is the one pause in the game and it should behave like one,
+     * but the reason is more practical than that: the overlay is inside the
+     * box the input layer listens on, so every tap on a card was also a tap
+     * on the world, and the jump it produced is what left people leaving the
+     * room in mid-air with the floor still shut. Freezing the body here fixes
+     * that at the rules rather than hoping every button stops propagating.
+     */
+    const input: StepInput = this.phase === 'resting' ? STILL : given;
     this.prev.x = p.x;
     this.prev.y = p.y;
     this.prev.camY = this.camY;
@@ -984,7 +1031,21 @@ export class Run {
       const onRest = materialOf(
         this.grid.tile(Math.floor(this.px / T.TILE), Math.floor((p.y + p.h) / T.TILE))
       )?.name === 'rest';
-      if (onRest) this.enterRest();
+      /*
+       * Two different things, and the old code only did the first.
+       *
+       * A room that has not been used yet opens. A room that HAS been used
+       * and still has an unbroken floor under the player is the failure case
+       * — `enterRest` returns immediately for it, so a player standing there
+       * had nothing at all happen to them while the water came up. Standing
+       * on an unbroken rest floor now always cuts it, whatever went wrong
+       * upstream: it is the only floor in the game a shot cannot get through,
+       * so it is the only one where being stuck is fatal rather than costly.
+       */
+      if (onRest) {
+        if (this.restDone.has(this.zone)) this.openRestFloor();
+        else this.enterRest();
+      }
     }
     tickTimers(p, dt);
     this.stepHazards(dt);

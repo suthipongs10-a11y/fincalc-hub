@@ -23,7 +23,23 @@ export class Input {
   /** Set on the frame a press begins; cleared once the sim has consumed it. */
   private pressed = false;
 
+  /**
+   * A tap on a button is not a tap on the world.
+   *
+   * The HTML overlay lives INSIDE the box this listens on, so every press on
+   * a shop card, an upgrade or "dive" also bubbled up here and became a jump.
+   * That is how a player ended up leaving the rest room in mid-air with the
+   * floor still shut under them, twice. The core refuses to move a resting
+   * player as well — belt and braces, because this class of bug is silent and
+   * only shows up as a run that ended for no visible reason.
+   */
+  private static fromUi(e: PointerEvent): boolean {
+    const t = e.target;
+    return t instanceof Element && t.closest('#ui') !== null;
+  }
+
   private readonly onDown = (e: PointerEvent) => {
+    if (Input.fromUi(e)) return;
     e.preventDefault();
     this.held = true;
     this.pressed = true;
@@ -31,7 +47,7 @@ export class Input {
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   private readonly onMove = (e: PointerEvent) => {
-    if (this.held) this.px = this.toLogical(e.clientX);
+    if (this.held && !Input.fromUi(e)) this.px = this.toLogical(e.clientX);
   };
   private readonly onUp = () => {
     this.held = false;
