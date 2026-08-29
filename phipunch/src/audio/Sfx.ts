@@ -72,6 +72,18 @@ export class Sfx {
         this.synth.noise(0.7, { vol: 0.12, band: 1200, q: 0.4 });
         this.synth.tone(90, 0.7, { type: 'sawtooth', vol: 0.12, slideTo: 320 });
         break;
+      case 'boon':
+        // A rising arpeggio with a shimmer over it: unmistakably a good thing,
+        // and long enough that it does not get lost inside a busy exchange.
+        for (let i = 0; i < 5; i++) {
+          this.synth.tone(392 * Math.pow(2, [0, 4, 7, 11, 14][i] / 12), 0.3, {
+            type: 'triangle',
+            vol: 0.08,
+            at: this.synth.time + i * 0.06,
+          });
+        }
+        this.synth.noise(0.5, { vol: 0.05, band: 6000, q: 0.8, type: 'highpass' });
+        break;
       case 'mount':
         // A whinny-ish rising cry, and hooves.
         this.synth.tone(320, 0.3, { type: 'sawtooth', vol: 0.08, slideTo: 640 });

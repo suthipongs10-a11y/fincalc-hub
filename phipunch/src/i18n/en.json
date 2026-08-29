@@ -64,5 +64,14 @@
   "debug.fps": "fps",
   "debug.draws": "draw",
   "debug.tris": "tris",
-  "debug.latency": "latency"
+  "debug.latency": "latency",
+  "boon.lightning": "Lightning!",
+  "boon.stampede": "Stampede!",
+  "boon.holywater": "Holy water!",
+  "boon.mud": "Mud pit!",
+  "boon.firecrackers": "Firecracker chain!",
+  "boon.dance": "They dance!",
+  "boon.blessing": "Blessed +1 ♥",
+  "boon.spirit": "Spirit full!",
+  "hud.move": "Move"
 }

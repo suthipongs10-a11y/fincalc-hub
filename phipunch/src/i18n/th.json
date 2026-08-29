@@ -64,5 +64,14 @@
   "debug.fps": "fps",
   "debug.draws": "draw",
   "debug.tris": "tris",
-  "debug.latency": "latency"
+  "debug.latency": "latency",
+  "boon.lightning": "ฟ้าผ่า!",
+  "boon.stampede": "ควายบุก!",
+  "boon.holywater": "น้ำมนต์!",
+  "boon.mud": "โคลนดูด!",
+  "boon.firecrackers": "ประทัดลูกโซ่!",
+  "boon.dance": "รำวงหยุดผี!",
+  "boon.blessing": "ได้บุญ +1 ♥",
+  "boon.spirit": "พลังเต็ม!",
+  "hud.move": "ท่า"
 }

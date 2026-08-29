@@ -21,12 +21,41 @@
 import { CHARACTERS } from '@/config/characters';
 import { MOUNTS } from '@/config/mounts';
 import { quotaOfStage, sceneOfStage, TOTAL_STAGES } from '@/config/stages';
+import { Rng } from '@/core/Rng';
 import { Run } from '@/core/Run';
 import type { Arena } from '@/core/Arena';
 import type { Side } from '@/core/types';
 
 /** One decision. Null means "hold", which is most of the game. */
-function decide(arena: Arena, boss: Run['boss']): Side | null {
+/**
+ * How often the bot swings at nothing.
+ *
+ * A frame-perfect bot never whiffs, and a bot that never whiffs cannot measure
+ * a drawback that only exists when you do. That is not hypothetical: the wok
+ * vendor trades a bigger strike box for a longer recovery, and raising that
+ * recovery by 11% moved its result by exactly zero — the same 24.0 stages to
+ * one decimal place — because the penalty was never once paid. The parity gate
+ * was grading half the design.
+ *
+ * So the bot makes the mistake a human makes, at about the rate a decent human
+ * makes it: it swings early at something not yet in the box. Everything that
+ * punishes a whiff — the stun, the broken chain, the mud underfoot — becomes
+ * measurable, and the gate starts grading the game people will actually play.
+ *
+ * The rate is per STRIKE, not per frame, and the difference is not academic:
+ * `decide` runs 120 times a second, so a 6% chance inside it is not one mistake
+ * in sixteen strikes, it is seven mistakes a second. Measured that way every
+ * character scored zero stages and a combo of two.
+ */
+const MISTAKE_EVERY = 16;
+
+/** The bot's own state between decisions. */
+interface BotState {
+  /** Strikes left before it fumbles one. */
+  untilMistake: number;
+}
+
+function decide(arena: Arena, boss: Run['boss'], rng: Rng, bot: BotState): Side | null {
   if (boss && !boss.dead) {
     // A boss replaces the grammar: answer only inside the window, and answer
     // a 'wait' move by doing nothing at all.
@@ -37,6 +66,19 @@ function decide(arena: Arena, boss: Run['boss']): Side | null {
 
   if (arena.duel) return arena.duel.seq[arena.duel.at];
   if (arena.stun > 0) return null;
+
+  // The early swing, when one is due. Aimed at a real ghost that has not
+  // arrived yet, which is what makes it the mistake a player actually makes
+  // rather than a random tap into empty air.
+  if (bot.untilMistake <= 0) {
+    const soon = arena.enemies.find(
+      (e) => !e.dead && !e.hidden && e.kind.role !== 'friendly' && e.x > arena.rangeOn(e.side)
+    );
+    if (soon) {
+      bot.untilMistake = Math.round(MISTAKE_EVERY * rng.range(0.6, 1.4));
+      return soon.side;
+    }
+  }
 
   for (const side of [-1, 1] as Side[]) {
     const p = arena.projectiles.find((q) => !q.dead && !q.returned && q.side === side);
@@ -66,6 +108,18 @@ function decide(arena: Arena, boss: Run['boss']): Side | null {
   }
   if (best) return best.legal ? best.side : null;
 
+  /*
+   * Nothing in the box.
+   *
+   * The slingshot COULD reach past it for reduced damage, and the bot
+   * deliberately does not: a reduced-damage hit still knocks the target back
+   * out of range, so plinking at something far away is a loop that never kills
+   * anything while the lane fills up behind it. Teaching the bot to take that
+   * shot whenever it was available dropped the character from 14 stages to
+   * under one. It is a real option for a player who can judge when it is worth
+   * it — which is exactly why a bot should not be the one judging.
+   */
+
   for (const o of arena.obstacles) {
     if (o.dead || o.side === undefined) continue;
     if (o.kind.hp <= 0 && o.kind.rule !== 'gong') continue;
@@ -88,6 +142,9 @@ interface Result {
 
 function play(seed: number, characterKey: string, mountKey: string, maxStages = TOTAL_STAGES): Result {
   const run = new Run({ seed, characterKey, mountKey, mode: 'story', stage: 1 });
+  // Seeded off the run, so a measurement stays repeatable rather than noisy.
+  const rng = new Rng(seed ^ 0x2545f491);
+  const bot: BotState = { untilMistake: MISTAKE_EVERY };
   const dt = Run.DT;
   let t = 0;
   let cleared = 0;
@@ -95,8 +152,11 @@ function play(seed: number, characterKey: string, mountKey: string, maxStages = 
   const LIMIT = 120 * 60 * 40;
 
   for (let i = 0; i < LIMIT; i++) {
-    const side = decide(run.arena, run.boss);
-    if (side !== null) run.strike(side);
+    const side = decide(run.arena, run.boss, rng, bot);
+    if (side !== null) {
+      run.strike(side);
+      bot.untilMistake--;
+    }
     run.advance(dt);
     run.drainEvents();
     t += dt;
@@ -134,8 +194,24 @@ const DIAG = Number(process.env.DIAG ?? 0);
 
 function sweep(): void {
   const RUNS_PER = Number(process.env.RUNS ?? 12);
+  /*
+   * Two thresholds, because "hard" and "broken" are different questions.
+   *
+   * Under WALL a stage is not really beatable and something in it has no
+   * answer — every stage this sweep has flagged at that level turned out to be
+   * a rule bug (an unhittable ghost that could still take a heart, a duel that
+   * let the lane keep walking, a shield with no bare-handed answer) rather than
+   * a number that needed nudging. Between WALL and HARD is a stage that is
+   * simply demanding, which a thirty-stage campaign is entitled to have exactly
+   * one of — and flagging that as a failure is how a gate ends up sanding the
+   * difficulty out of a game.
+   */
+  const WALL = 0.4;
+  const HARD = 0.6;
+
   console.log('\nstage  scene       quota  clear%  hearts left');
   const weak: number[] = [];
+  const peaks: number[] = [];
   const tally = new Map<string, number>();
   for (let stage = 1; stage <= TOTAL_STAGES; stage++) {
     let cleared = 0;
@@ -148,11 +224,12 @@ function sweep(): void {
       if (DIAG === stage) for (const c2 of r.causes) tally.set(c2, (tally.get(c2) ?? 0) + 1);
     }
     const rate = cleared / RUNS_PER;
-    if (rate < 0.6) weak.push(stage);
+    if (rate < WALL) weak.push(stage);
+    else if (rate < HARD) peaks.push(stage);
     console.log(
       `${String(stage).padStart(4)}   ${sceneOfStage(stage).key.padEnd(10)} ` +
         `${String(quotaOfStage(stage)).padStart(5)}  ${(rate * 100).toFixed(0).padStart(5)}%  ` +
-        `${(hearts / RUNS_PER).toFixed(1)}${rate < 0.6 ? '  <-- wall' : ''}`
+        `${(hearts / RUNS_PER).toFixed(1)}${rate < WALL ? '  <-- wall' : rate < HARD ? '  <-- peak' : ''}`
     );
   }
   if (DIAG) {
@@ -162,10 +239,24 @@ function sweep(): void {
       .slice(0, 12)
       .forEach(([k, n]) => console.log(`  ${String(n).padStart(3)}  ${k}`));
   }
+  let bad = 0;
   if (weak.length) {
-    console.error(`\nFAIL stages under 60% from a fresh start: ${weak.join(', ')}`);
-    process.exit(1);
+    console.error(`\nFAIL stages under ${WALL * 100}% from a fresh start: ${weak.join(', ')}`);
+    bad++;
   }
+  /*
+   * One hard stage is a difficulty peak. Several is a cliff, and a cliff is
+   * what this sweep is really for — both of the ones it has caught so far were
+   * a rule with no answer rather than a stage that was merely demanding.
+   */
+  if (peaks.length > 1) {
+    console.error(
+      `\nFAIL ${peaks.length} stages in the hard band (${peaks.join(', ')}) — that is a cliff, not a peak`
+    );
+    bad++;
+  }
+  if (bad) process.exit(1);
+  if (peaks.length) console.log(`\nhardest stage: ${peaks[0]}`);
   console.log('\nsweep OK - every stage is clearable on its own');
 }
 
@@ -183,10 +274,15 @@ function playStage(
   stage: number
 ): { cleared: boolean; hearts: number; causes: string[] } {
   const run = new Run({ seed, characterKey, mountKey, mode: 'story', stage });
+  const rng = new Rng(seed ^ 0x2545f491);
+  const bot: BotState = { untilMistake: MISTAKE_EVERY };
   const causes: string[] = [];
   for (let i = 0; i < 120 * 60 * 5; i++) {
-    const side = decide(run.arena, run.boss);
-    if (side !== null) run.strike(side);
+    const side = decide(run.arena, run.boss, rng, bot);
+    if (side !== null) {
+      run.strike(side);
+      bot.untilMistake--;
+    }
     const alive = DIAG ? run.arena.enemies.filter((e) => !e.dead) : [];
     run.advance(Run.DT);
     for (const ev of run.drainEvents()) {

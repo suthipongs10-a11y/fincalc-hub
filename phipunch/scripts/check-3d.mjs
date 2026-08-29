@@ -10,7 +10,9 @@
  *
  * It also checks that nothing gameplay has wandered off the plane, because an
  * enemy nudged toward the camera would be drawn bigger than the box it is
- * judged against.
+ * judged against. Scenery and in-world UI are exempt by declaration — they are
+ * measured against nothing — and the exemption is a flag on the object rather
+ * than a slacker tolerance, so a real drift still fails.
  *
  *   npm run dev &
  *   node scripts/check-3d.mjs
@@ -63,7 +65,8 @@ const result = await page.evaluate(() => {
   const offPlane = [];
   pp.scene.scene.traverse((o) => {
     if (!o.isInstancedMesh || o.count === 0) return;
-    if (o.userData.backdrop) return;
+    // Scenery and in-world UI are not judged by the strike box.
+    if (o.userData.backdrop || o.userData.ui) return;
     const m = new pp.THREE.Matrix4();
     for (let i = 0; i < o.count; i++) {
       o.getMatrixAt(i, m);

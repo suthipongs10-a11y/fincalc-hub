@@ -96,11 +96,18 @@ export const ENEMIES: readonly EnemyKind[] = [
   { key: 'monk', role: 'friendly', shape: 'person', hp: 1, spd: 0.85, w: 24, h: 44, col: 0xfb923c, accent: 0xfef3c7, score: 0, scene: 5 },
   { key: 'lantern', role: 'fast', shape: 'skull', hp: 1, spd: 2.0, w: 22, h: 22, col: 0xfde047, accent: 0xf59e0b, score: 35, fly: true, scene: 5 },
 
-  // --- scene 6: hell. Everything at once, plus the two that punish greed.
-  { key: 'ogre', role: 'tough', shape: 'armour', hp: 4, spd: 0.6, w: 40, h: 62, col: 0x8b5cf6, accent: 0xfbbf24, score: 70, scene: 6 },
-  { key: 'gunner', role: 'armed', shape: 'person', hp: 2, spd: 0.85, w: 26, h: 46, col: 0x64748b, accent: 0xf87171, score: 45, scene: 6 },
-  { key: 'twinface', role: 'jumper', shape: 'sheet', hp: 3, spd: 1.2, w: 28, h: 44, col: 0xf472b6, accent: 0x1e1b4b, score: 55, scene: 6 },
-  { key: 'nemesis', role: 'duel', shape: 'armour', hp: 8, spd: 1.0, w: 32, h: 54, col: 0x111827, accent: 0xef4444, score: 150, scene: 6 },
+  /*
+   * Scene 6: hell. Everything at once, plus the two that punish greed.
+   *
+   * Its ghosts are individually the slowest in the game, which sounds right for
+   * heavy infernal things and measured wrong: it cancelled the stage ramp so
+   * completely that hell cleared at 100% while the river before it sat at 58.
+   * The last scene cannot be the easy one. Speeds nudged up so the ramp shows.
+   */
+  { key: 'ogre', role: 'tough', shape: 'armour', hp: 4, spd: 0.72, w: 40, h: 62, col: 0x8b5cf6, accent: 0xfbbf24, score: 70, scene: 6 },
+  { key: 'gunner', role: 'armed', shape: 'person', hp: 2, spd: 0.98, w: 26, h: 46, col: 0x64748b, accent: 0xf87171, score: 45, scene: 6 },
+  { key: 'twinface', role: 'jumper', shape: 'sheet', hp: 3, spd: 1.35, w: 28, h: 44, col: 0xf472b6, accent: 0x1e1b4b, score: 55, scene: 6 },
+  { key: 'nemesis', role: 'duel', shape: 'armour', hp: 8, spd: 1.15, w: 32, h: 54, col: 0x111827, accent: 0xef4444, score: 150, scene: 6 },
 ];
 
 const BY_KEY = new Map(ENEMIES.map((e) => [e.key, e]));

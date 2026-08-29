@@ -10,6 +10,7 @@ import type { Side } from '@/core/types';
 import { initLang, lang, setLang, t } from '@/i18n';
 import { ActorRenderer } from '@/render/ActorRenderer';
 import { Fx } from '@/render/Fx';
+import { HealthBars } from '@/render/HealthBars';
 import { Juice } from '@/render/Juice';
 import { Scene } from '@/render/Scene';
 import { Input } from '@/systems/Input';
@@ -42,6 +43,7 @@ const data: SaveData = load();
 const scene = new Scene(canvas);
 const actors = new ActorRenderer(scene.world);
 const fx = new Fx(scene.world);
+const bars = new HealthBars(scene.world);
 const juice = new Juice();
 const hud = new Hud(ui);
 const panels = new Panels(ui);
@@ -153,7 +155,7 @@ function updateDebug(dt: number): void {
     `${t('debug.draws')} ${s.calls}/${T.BUDGET.drawCalls}\n` +
     `${t('debug.tris')} ${(s.tris / 1000).toFixed(1)}k/${T.BUDGET.tris / 1000}k\n` +
     `${t('debug.latency')} ${latency < 0 ? '-' : latency.toFixed(1) + 'ms'}\n` +
-    `actors ${actors.used}/${T.BUDGET.enemies}  fx ${fx.used}\n` +
+    `actors ${actors.used}/${T.BUDGET.enemies}  fx ${fx.used}  bars ${bars.used}\n` +
     `bpm ${band.tempo.toFixed(0)}  shadows ${scene.shadowsOn ? 'on' : 'off'}`;
 }
 
@@ -182,6 +184,7 @@ function frame(now: number): void {
     scene.setZones(run.arena.rangeOn(-1), run.arena.rangeOn(1), 1 - beatPhase);
     actors.sync(run.arena, run.time);
     actors.syncBoss(run.boss, run.time);
+    bars.sync(run.arena);
     if (run.phase !== 'fighting') void finishStage();
   }
 

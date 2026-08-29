@@ -146,6 +146,9 @@ export class Hud {
         case 'hit':
           if ((e.n ?? 0) > 0) this.float(t('msg.hitsLeft', { n: e.n ?? 0 }), e.side ?? 1, 0.32, '#ffd23f');
           break;
+        case 'boon':
+          this.float(t('boon.' + (e.key ?? '')), 0, 0.58, '#ffe066');
+          break;
         case 'mount':
           this.float(t('msg.mount', { name: t('mount.' + (e.key ?? '')) }), 0, 0.5, '#a7f3d0');
           break;

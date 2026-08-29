@@ -94,7 +94,15 @@ export const SCENES: readonly Scene[] = [
     light: 0x67e8f9,
     rule: 'water',
     featured: ['naga', 'floater', 'monk', 'lantern'],
-    quota: 120,
+    /*
+     * Shorter than the climb suggests it should be, because of what is in it:
+     * two throwers, two fliers and a bystander. Thrown things have a deadline
+     * rather than a distance, so the river spends hearts faster per ghost than
+     * any other scene — its last regular stage cleared 42% at a quota of 120
+     * while everything either side of it sat above 80. Fewer ghosts, same
+     * pressure.
+     */
+    quota: 104,
   },
   {
     key: 'hell',

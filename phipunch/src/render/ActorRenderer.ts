@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Shape } from '@/config/enemies';
-import { character } from '@/config/characters';
 import { FIELD, T } from '@/config/tuning';
 import type { Arena } from '@/core/Arena';
 import { Scene } from './Scene';
+import { PlayerRig } from './PlayerRig';
 import { buildMountShapes, buildShapes } from './shapes';
 
 /**
@@ -78,10 +78,7 @@ export class ActorRenderer {
   private readonly props = new Map<Prop, THREE.InstancedMesh>();
   private readonly shots: THREE.InstancedMesh;
 
-  private readonly player = new THREE.Group();
-  private readonly fists: THREE.Mesh[] = [];
-  private readonly body: THREE.Mesh;
-  private readonly head: THREE.Mesh;
+  private readonly rig: PlayerRig;
   private readonly mountShapes: Record<string, THREE.BufferGeometry>;
   private mountMesh: THREE.Mesh;
   private mountKey = '';
@@ -96,7 +93,10 @@ export class ActorRenderer {
   used = 0;
 
   constructor(parent: THREE.Object3D) {
-    const ghostMat = new THREE.MeshLambertMaterial({ flatShading: true });
+    // `vertexColors` is what lets one instance colour paint a figure that has
+    // light and dark in it: the geometry carries a per-part multiplier and the
+    // instance carries the ghost's own colour.
+    const ghostMat = new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true });
     for (const [shape, geo] of Object.entries(buildShapes())) {
       this.ghosts.set(shape as Shape, instanced(geo, ghostMat, MAX_PER_SHAPE, parent));
     }
@@ -129,30 +129,7 @@ export class ActorRenderer {
       parent
     );
 
-    // --- the fighter ---------------------------------------------------------
-    const skin = new THREE.MeshLambertMaterial({ color: 0xd7a374, flatShading: true });
-    const kit = new THREE.MeshLambertMaterial({ color: 0xe53935, flatShading: true });
-    this.body = new THREE.Mesh(new THREE.BoxGeometry(26, 34, 20), skin);
-    this.body.position.y = 41;
-    this.head = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 18), skin);
-    this.head.position.y = 68;
-    const shorts = new THREE.Mesh(new THREE.BoxGeometry(28, 22, 22), kit);
-    shorts.position.y = 14;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(22, 5, 20), kit);
-    band.position.y = 79;
-    for (const m of [this.body, this.head, shorts, band]) {
-      m.castShadow = true;
-      this.player.add(m);
-    }
-    // One glove per side, parked at the hip and thrown by `poseArms`.
-    for (const side of [-1, 1]) {
-      const fist = new THREE.Mesh(new THREE.BoxGeometry(15, 15, 15), kit);
-      fist.position.set(side * 20, 44, 6);
-      fist.castShadow = true;
-      this.fists.push(fist);
-      this.player.add(fist);
-    }
-    parent.add(this.player);
+    this.rig = new PlayerRig(parent);
 
     const bossShapes = buildShapes();
     this.bossMesh = new THREE.Mesh(
@@ -162,6 +139,7 @@ export class ActorRenderer {
     this.bossMesh.castShadow = true;
     this.bossMesh.visible = false;
     parent.add(this.bossMesh);
+
     /*
      * The telegraph, as a separate object.
      *
@@ -188,12 +166,9 @@ export class ActorRenderer {
     parent.add(this.mountMesh);
   }
 
-  /** Colour the fighter for the chosen character. */
+  /** Colour and equip the fighter for the chosen character. */
   applyCharacter(key: string): void {
-    const c = character(key);
-    (this.body.material as THREE.MeshLambertMaterial).color.setHex(c.col);
-    (this.head.material as THREE.MeshLambertMaterial).color.setHex(c.col);
-    for (const f of this.fists) (f.material as THREE.MeshLambertMaterial).color.setHex(c.accent);
+    this.rig.apply(key);
   }
 
   /**
@@ -379,24 +354,23 @@ export class ActorRenderer {
     // than in core because it is purely how it looks: the strike box does not
     // move when you climb on a buffalo, only the reach rule does.
     const lift = mounted ? cfg.h * 0.82 : 0;
+    const gait = mounted ? Math.abs(Math.sin(time * 7)) * 4 : 0;
 
-    let y = Scene.FLOOR + lift;
-    // Landing a punch dips the whole body a little; a whiff staggers it.
-    if (arena.atkT > 0) y -= 3;
-    if (arena.stun > 0) y -= 5;
+    this.rig.rest();
+    if (arena.stun > 0) {
+      // Staggering. Scaled by how much of the stun is left, so it recovers.
+      this.rig.stagger(Math.min(1, arena.stun / 0.28), arena.atkSide, time);
+    } else if (arena.atkT > 0) {
+      // `atkT` counts down across the move, so this runs 1 → 0.
+      this.rig.strike(arena.thrown, arena.atkSide, arena.atkT / arena.thrown.time, time);
+    } else {
+      this.rig.idle(time);
+    }
 
-    this.player.position.set(0, y, Scene.PLAY_PLANE);
-    // Face the side that was last struck, and lean into it.
-    const lean = arena.atkT > 0 ? arena.atkSide * 0.16 : Math.sin(time * 2) * 0.02;
-    this.player.rotation.set(0, 0, -lean);
-    // Blink out for a frame or two while invulnerable, but never for long: the
-    // one thing the player is steering must not go missing.
-    const flashing = arena.inv > 0 && Math.floor(arena.inv * 14) % 2 === 0;
-    const flash = flashing ? 0.9 : 0;
-    (this.body.material as THREE.MeshLambertMaterial).emissive.setScalar(flash);
-    (this.head.material as THREE.MeshLambertMaterial).emissive.setScalar(flash);
-
-    this.poseArms(arena, time);
+    this.rig.setPosition(0, Scene.FLOOR + lift + gait, Scene.PLAY_PLANE);
+    // Flash while invulnerable rather than blinking out: the one thing the
+    // player is steering must never go missing.
+    this.rig.setFlash(arena.inv > 0 && Math.floor(arena.inv * 14) % 2 === 0 ? 0.85 : 0);
 
     this.mountMesh.visible = mounted;
     if (mounted) {
@@ -405,31 +379,9 @@ export class ActorRenderer {
         this.mountMesh.geometry = this.mountShapes[cfg.key] ?? this.mountShapes.buffalo;
         (this.mountMesh.material as THREE.MeshLambertMaterial).color.setHex(cfg.col);
       }
-      // A gallop: the animal rises and falls, and the rider goes with it.
-      const gait = Math.abs(Math.sin(time * 7)) * 4;
       this.mountMesh.position.set(0, Scene.FLOOR + gait, Scene.PLAY_PLANE);
       this.mountMesh.scale.setScalar(cfg.h);
       this.mountMesh.rotation.set(0, arena.atkSide > 0 ? Math.PI : 0, 0);
-      this.player.position.y += gait;
-    }
-  }
-
-  /**
-   * Throw the glove on the side that was struck.
-   *
-   * The reach of the punch is drawn from the real strike range, so what the
-   * player sees a fist cover is what the simulation will actually hit. Getting
-   * that wrong is how a game earns "the hitbox is off".
-   */
-  private poseArms(arena: Arena, time: number): void {
-    const t = Math.max(0, arena.atkT) / 0.14;
-    for (let i = 0; i < this.fists.length; i++) {
-      const side = i === 0 ? -1 : 1;
-      const fist = this.fists[i];
-      const throwing = arena.atkT > 0 && arena.atkSide === side;
-      const reach = throwing ? Math.sin(t * Math.PI) * arena.rangeOn(side as -1 | 1) * 0.62 : 0;
-      fist.position.set(side * (20 + reach), 44 + (throwing ? 6 : Math.sin(time * 2 + i) * 1.5), 6);
-      fist.scale.setScalar(throwing ? 1.25 : 1);
     }
   }
 

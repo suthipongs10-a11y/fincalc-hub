@@ -49,7 +49,9 @@ for (let i = 0; i < roster.length; i += 4) {
     a.projectiles.length = 0;
     batch.forEach((g, j) => {
       const side = j % 2 === 0 ? -1 : 1;
-      a.spawnEnemy(g.key, side, 46 + Math.floor(j / 2) * 96);
+      // Well clear of the fighter: at 46 the near pair stood inside the
+      // player and the sheet was unreadable behind them.
+      a.spawnEnemy(g.key, side, 95 + Math.floor(j / 2) * 105);
     });
   }, group);
   await page.waitForTimeout(500);

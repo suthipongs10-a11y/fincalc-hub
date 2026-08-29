@@ -67,6 +67,11 @@ export class Juice {
           this.shake = Math.max(this.shake, T.JUICE.shake[1]);
           this.punchTo(e.side ?? 1, 0.8);
           break;
+        case 'boon':
+          this.stop = Math.max(this.stop, T.JUICE.hitStopMs.boss / 1000);
+          this.slow = Math.max(this.slow, T.JUICE.slowMoS);
+          this.shake = 1;
+          break;
         case 'mount':
           this.shake = Math.max(this.shake, T.JUICE.shake[2]);
           break;

@@ -2,6 +2,7 @@ import { character, type Character } from '@/config/characters';
 import { enemyKind, type EnemyKind } from '@/config/enemies';
 import { mount, type Mount } from '@/config/mounts';
 import { obstacleKind, type ObstacleKind } from '@/config/obstacles';
+import { BOONS, BOON_EVERY, punchesFor, type Boon, type PunchMove } from '@/config/skills';
 import type { Scene } from '@/config/stages';
 import { FIELD, MOUNT, OBSTACLE, T } from '@/config/tuning';
 import { Rng } from './Rng';
@@ -47,10 +48,11 @@ const REACH_PLAYER = 16;
  * character in the game — 16.6 stages against 22 to 24 for everyone else,
  * outside the +/-15% parity the design gate demands. A person in a lane is not
  * a small tax: it removes a target AND blocks whatever is behind it. Six per
- * cent keeps the character's identity (this fighter's world has more bystanders
- * in it) at a price the rest of the kit can actually pay for.
+ * cent got it inside the gate; after the move list went in it drifted back to
+ * the bottom, so it is 4.5 now. The character's identity survives either way —
+ * this fighter's world simply has more bystanders in it.
  */
-const BLESSING_RATE = 0.06;
+const BLESSING_RATE = 0.045;
 
 /** Seconds a struck gong stays quiet. Roughly two beats at a middling tempo. */
 const GONG_COOLDOWN = 1.1;
@@ -122,6 +124,32 @@ export class Arena {
   /** Boar: seconds until the next free charge. */
   boarT = 0;
 
+  // --- moves and boons ------------------------------------------------------
+  /** The move list for this character, and where we are in it. */
+  readonly punches: readonly PunchMove[];
+  /**
+   * The move that will be thrown NEXT, not the one just thrown.
+   *
+   * This ordering is load-bearing. `rangeOn` reads the move, and the strike box
+   * painted on the floor reads `rangeOn` — so if the move were chosen at the
+   * moment of the strike, the box the player aimed with would belong to the
+   * previous move and the box the strike used would belong to the new one.
+   * Measured, that cost the bot two thirds of its average combo and half the
+   * campaign; felt, it is the "hitbox is off" complaint. Deciding in advance
+   * makes the guide on the floor a promise the strike keeps.
+   */
+  move: PunchMove;
+  /** The move currently being animated. The renderer poses the rig from this. */
+  thrown: PunchMove;
+  private punchAt = 0;
+  /** Strikes left before the next boon roll. */
+  private boonIn: number;
+  /** The boon currently running, and how long it has left. */
+  boon: Boon | null = null;
+  boonT = 0;
+  /** Multiplies every enemy's speed while a slowing boon runs. */
+  boonSlow = 1;
+
   // --- world ----------------------------------------------------------------
   enemies: Enemy[] = [];
   obstacles: Obstacle[] = [];
@@ -156,6 +184,10 @@ export class Arena {
     this.mountKind = mount(opts.mountKey);
     this.scene = opts.scene;
     this.difficulty = opts.difficulty;
+    this.punches = punchesFor(this.char.key);
+    this.move = this.punches[0];
+    this.thrown = this.punches[0];
+    this.boonIn = BOON_EVERY.min + this.rng.int(BOON_EVERY.max - BOON_EVERY.min);
   }
 
   // ==========================================================================
@@ -261,6 +293,20 @@ export class Arena {
      */
     if (this.char.passive === 'blessing' && kind.role === 'normal' && this.rng.chance(BLESSING_RATE)) {
       e.kind = enemyKind('villager');
+      /*
+       * A blessed soul hurries away, and that is what makes the passive
+       * balanceable at all.
+       *
+       * The cost of the blessing is not that it removes a target — it is that
+       * the person it leaves behind BLOCKS the lane, because a strike always
+       * resolves against the nearest thing in the box. No amount of score or
+       * gauge pays for a blocked lane, which is why the shaman sat at the
+       * bottom of the roster through six rounds of tuning at three different
+       * blessing rates and two different stat lines. Letting them run keeps
+       * the flavour and the "do not hit this" tension while handing the lane
+       * back in a fraction of the time.
+       */
+      e.spd *= 1.9;
     }
     this.enemies.push(e);
     return e;
@@ -325,9 +371,20 @@ export class Arena {
     if (this.over) return;
     if (this.stun > 0) return;
 
-    this.atkT = 0.14;
+    /*
+     * Throw the move that was already chosen, then choose the next one.
+     *
+     * It walks the list rather than picking at random: a random pick repeats,
+     * and two identical strikes in a row is the exact thing the move list
+     * exists to prevent. The occasional skip keeps it from being a metronome.
+     */
+    this.thrown = this.move;
+    this.punchAt = (this.punchAt + (this.rng.chance(0.22) ? 2 : 1)) % this.punches.length;
+    this.move = this.punches[this.punchAt];
+    this.atkT = this.thrown.time;
     this.atkSide = side;
     this.strikesInWindow++;
+    this.rollBoon();
 
     if (this.duel) {
       this.duelInput(side);
@@ -456,7 +513,14 @@ export class Arena {
     e.shield = 0;
 
     let dmg = 1;
-    if (this.char.passive === 'sniper' && e.x > this.rangeOn(side)) dmg = 0.5;
+    /*
+     * The slingshot reaches past the box for reduced damage. At half it was too
+     * reduced: everything tough took twice as long to put down, and the kid came
+     * out bottom of the roster once the bot started making the mistakes that
+     * make a slow kill expensive. Two thirds still makes the long shot a worse
+     * trade than closing the distance, which is the point of it.
+     */
+    if (this.char.passive === 'sniper' && e.x > this.rangeOn(side)) dmg = 0.65;
     // The tiger's rule: every third strike lands twice.
     this.strikeCount++;
     if (this.mounted && this.mountKind.rule === 'double' && this.strikeCount % 3 === 0) dmg *= 2;
@@ -573,6 +637,94 @@ export class Arena {
   }
 
   // ==========================================================================
+  // boons — the special moves that fire on their own (GDD 6.2)
+  // ==========================================================================
+
+  /**
+   * Count down to the next boon and fire one when it comes up.
+   *
+   * Tied to strikes rather than to the clock on purpose: it is a reward for
+   * playing, so a player who is fighting hard sees them and a player who is
+   * standing still does not.
+   */
+  private rollBoon(): void {
+    if (--this.boonIn > 0) return;
+    this.boonIn = BOON_EVERY.min + this.rng.int(BOON_EVERY.max - BOON_EVERY.min);
+    const boon = this.rng.weighted(BOONS, (b) => b.weight);
+    this.fireBoon(boon);
+  }
+
+  fireBoon(boon: Boon): void {
+    this.boon = boon;
+    this.boonT = boon.time;
+    this.emit({ kind: 'boon', key: boon.key, col: boon.col, n: 1 });
+
+    const clear = (side: Side, only?: (e: Enemy) => boolean): void => {
+      for (const e of this.enemies) {
+        if (e.dead || e.side !== side || e.kind.role === 'friendly') continue;
+        if (only && !only(e)) continue;
+        this.killEnemy(e, side);
+      }
+    };
+    const fuller = (): Side => {
+      const l = this.enemies.filter((e) => !e.dead && e.side === -1).length;
+      const r = this.enemies.filter((e) => !e.dead && e.side === 1).length;
+      return (l > r ? -1 : 1) as Side;
+    };
+
+    switch (boon.effect) {
+      case 'lightning':
+        clear(fuller());
+        break;
+      case 'stampede':
+        clear(-1);
+        clear(1);
+        break;
+      case 'holyWater':
+        // Only the ordinary ones. The tough, the shielded and the duellists are
+        // the fight; a boon that removed those would remove the stage.
+        for (const s2 of [-1, 1] as Side[]) clear(s2, (e) => e.kind.hp === 1 && e.kind.role === 'normal');
+        break;
+      case 'firecrackers': {
+        const side = fuller();
+        this.chainExplode(side, 60);
+        break;
+      }
+      case 'blessing':
+        this.hearts = Math.min(T.HEARTS, this.hearts + 1);
+        break;
+      case 'spirit':
+        this.ult = 1;
+        break;
+      case 'mud':
+      case 'dance':
+        // Both are states rather than events; `updateBoon` runs them.
+        break;
+    }
+  }
+
+  private updateBoon(dt: number): void {
+    if (!this.boon) return;
+    if (this.boon.time > 0) {
+      this.boonT -= dt;
+      if (this.boonT <= 0) {
+        this.boon = null;
+        this.boonSlow = 1;
+        return;
+      }
+      this.boonSlow = this.boon.effect === 'mud' ? 0.35 : this.boon.effect === 'dance' ? 0 : 1;
+      return;
+    }
+    // An instant boon is only kept around long enough for the renderer to see
+    // it. Clearing the slow here matters: an instant boon landing on top of a
+    // running mud or dance replaced `boon` without ever ending it, and the
+    // field stayed at a third speed for the rest of the stage.
+    this.boonSlow = 1;
+    this.boonT -= dt;
+    if (this.boonT < -0.6) this.boon = null;
+  }
+
+  // ==========================================================================
   // ultimate
   // ==========================================================================
 
@@ -685,6 +837,7 @@ export class Arena {
     if (this.ultActive > 0) this.ultActive -= dt;
 
     this.updateMount(dt);
+    this.updateBoon(dt);
 
     // 2. obstacles decide what the lanes mean this frame
     this.updateObstacles(dt);
@@ -854,7 +1007,7 @@ export class Arena {
         e.climb = 0;
       }
 
-      e.x -= e.spd * dt;
+      e.x -= e.spd * this.boonSlow * dt;
 
       // A feint switches lanes once, just before it would be in range.
       if (e.kind.role === 'feint' && !e.feinted && e.x < this.rangeOn(e.side) + 34) {
@@ -865,7 +1018,18 @@ export class Arena {
 
       if (e.kind.role === 'thrower') {
         e.throwT -= dt;
-        if (e.throwT <= 0 && e.x > 70) {
+        /*
+         * At most two things in the air at once.
+         *
+         * A thrown thing has a deadline rather than a distance — it must be
+         * answered inside the parry window or it costs a heart — and the player
+         * has one tap at a time. The riverbank is the only scene with two
+         * throwers in its pool, and it was the hardest stretch in the game by a
+         * distance, with thrown objects the single largest cause of lost
+         * hearts. Two is what a pair of hands can answer.
+         */
+        const inFlight = this.projectiles.filter((q) => !q.dead && !q.returned).length;
+        if (e.throwT <= 0 && e.x > 70 && inFlight < 2) {
           e.throwT = this.rng.range(1.6, 2.6);
           this.spawnProjectile(e);
         }
