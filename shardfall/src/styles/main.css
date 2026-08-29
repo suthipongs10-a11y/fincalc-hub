@@ -845,12 +845,123 @@ body {
   opacity: 0.45;
 }
 
+/* The gun rack: the same slab as a shop row, with the pod's own letter in the
+   pod's own colour on the left, so the rack and the shaft agree about what a
+   green "B" is. That mark is the whole reason a pod is a decision rather than
+   a lottery, and it would be strange for the place you buy one to hide it. */
+.gunstall {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 1px 9px;
+  padding: 8px 13px;
+  border: 0;
+  clip-path: var(--plate);
+  background:
+    linear-gradient(90deg, var(--go-dim) 0 3px, transparent 3px),
+    linear-gradient(180deg, var(--rock-lit) 0 1px, var(--rock) 1px 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  text-align: left;
+  font-family: inherit;
+}
+
+.gunstall:active {
+  transform: translateY(2px);
+  background:
+    linear-gradient(90deg, var(--go) 0 3px, transparent 3px),
+    linear-gradient(180deg, #3a3247 0 1px, #2e2739 1px 100%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.gunstall__mark {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  clip-path: var(--plate);
+  font-size: 13px;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.66);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.gunstall__name {
+  grid-column: 2;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--go-lit);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.gunstall__desc {
+  grid-column: 2;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-dim);
+}
+
+.gunstall__price {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--go-lit);
+  font-variant-numeric: tabular-nums;
+}
+
+.gunstall.is-poor {
+  opacity: 0.45;
+}
+
+/* The one you are holding. Dimmer than the rest and unmistakably not for sale:
+   a row that looks buyable and refuses every tap reads as broken. */
+.gunstall.is-held {
+  background:
+    linear-gradient(90deg, var(--take) 0 3px, transparent 3px),
+    linear-gradient(180deg, var(--rock-lit) 0 1px, var(--rock) 1px 100%);
+}
+
+.gunstall.is-held .gunstall__name,
+.gunstall.is-held .gunstall__price {
+  color: var(--take-lit);
+}
+
+.rest__racktitle {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--go-lit);
+}
+
+.rest__rack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
 /* Sticky, because the panel scrolls: the way out of the room must never be
    below the fold on a short screen. */
-.rest__dive {
+/* The bar is what sticks; the button just sits in it. Full width and painted,
+   so rows scrolling past go behind it rather than through it. */
+.rest__foot {
   position: sticky;
-  bottom: 0;
+  bottom: -18px;
   margin-top: auto;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 18px;
+  /* Transparent at the top so the bar does not read as a hard edge across the
+     panel, solid by the time it reaches the button. */
+  background: linear-gradient(180deg, rgba(8, 6, 12, 0) 0%, rgba(8, 6, 12, 0.96) 45%);
+}
+
+.rest__dive {
   padding: 12px 30px;
   border: 0;
   clip-path: var(--plate);

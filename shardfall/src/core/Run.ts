@@ -1,11 +1,11 @@
-import { T, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
+import { T, FREE_PLAYTEST, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
   BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
   breakable, hazardOf, hazardOn, materialOf,
 } from '@/config/materials';
 import {
-  STOCK, UPGRADES, UPGRADE_CHOICES, priceOf, type StockId, type UpgradeId,
+  STOCK, UPGRADES, UPGRADE_CHOICES, gunPriceOf, priceOf, type StockId, type UpgradeId,
 } from '@/config/items';
 import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
 import { POWER_IDS, powerOf, type Power, type PowerId } from '@/config/powers';
@@ -308,6 +308,7 @@ export class Run {
   priceFor(id: StockId): number {
     const item = STOCK.find((s) => s.id === id);
     if (!item) return Infinity;
+    if (FREE_PLAYTEST) return 0;
     return priceOf(item, this.zone, this.has('regular') ? ZONE.restDiscount : 0);
   }
 
@@ -440,7 +441,7 @@ export class Run {
    * exactly the same thing, or the boss fight becomes a special case that
    * behaves differently from the mechanic it is built on.
    */
-  private blastAt(x: number, y: number): void {
+  private blastAt(x: number, y: number, mine = false): void {
     const R = PLACEMENT.blastRadius;
     const c = Math.floor(x / T.TILE);
     const r = Math.floor(y / T.TILE);
@@ -472,8 +473,16 @@ export class Run {
       this.emit({ t: 'bossHit', x, y });
       if (!this.boss.alive) this.bossDown();
     }
-    // The fuse only means something if standing next to it is a mistake.
-    if (Math.abs(this.px - x) < reach && Math.abs(this.py - y) < reach) {
+    /*
+     * The fuse only means something if standing next to it is a mistake.
+     *
+     * Except when the blast is your own grenade. The boots point down and the
+     * shot goes off on the floor you are hovering over, so a weapon that hurt
+     * its owner here would hurt them on every single shot — that is not a
+     * risk to weigh, it is a gun that does not work. Dynamite in the wall is
+     * still a hazard you set off, and still costs a heart.
+     */
+    if (!mine && Math.abs(this.px - x) < reach && Math.abs(this.py - y) < reach) {
       this.hurt(this.px < x ? -PROTO.hurtKnock : PROTO.hurtKnock, 'enemy');
     }
 
@@ -686,6 +695,8 @@ export class Run {
       damage: this.damage,
       spark: this.spark,
       special: this.shootSpecial,
+      // `mine`: a grenade is the player's own, so it does not cost them a heart.
+      blast: (x, y) => this.blastAt(x, y, true),
     };
   }
 
@@ -990,14 +1001,39 @@ export class Run {
       p.ammoMax += 2;
       p.ammo = p.ammoMax;
     }
-    if (id === 'module') {
-      const others = GUN_KEYS.filter((k) => k !== this.gunKey);
-      this.gunKey = this.rng.play.pick(others);
-      p.ammoMax = GUNS[this.gunKey].ammo + p.ammoBonus;
-      refill(p);
-    }
     if (id === 'shield') this.shield += 1;
     this.emit({ t: 'bought', id, price });
+    return true;
+  }
+
+  /** What a gun off the rack costs here, after any discount the run has earned. */
+  gunPrice(): number {
+    if (FREE_PLAYTEST) return 0;
+    return gunPriceOf(this.zone, this.has('regular') ? ZONE.restDiscount : 0);
+  }
+
+  /**
+   * Buy a named gun from the rack.
+   *
+   * Separate from `buy` because it takes an argument the stock list does not
+   * have — the whole point is that you choose which one, where the shelf it
+   * replaced sold you a random one. A pod in the shaft is still the fast way
+   * to change gun; this is the way to get the gun you actually want, and the
+   * only way to meet the ones a run never happens to drop.
+   */
+  buyGun(key: GunKey): boolean {
+    if (this.phase !== 'resting') return false;
+    if (key === this.gunKey) return false;
+    const price = this.gunPrice();
+    if (this.gems < price) return false;
+    this.gems -= price;
+    this.gunKey = key;
+    const p = this.player;
+    p.ammoMax = GUNS[key].ammo + p.ammoBonus;
+    refill(p);
+    // The same event a pod fires, so the sound, the float and the HUD all
+    // react to a bought gun exactly as they do to a found one.
+    this.emit({ t: 'pickup', x: this.px, y: this.py, kind: 'gun', gun: key });
     return true;
   }
 
@@ -1369,7 +1405,7 @@ export class Run {
       this.bullets.push({
         x: this.px, y: p.y + p.h - 6,
         vx: dir * ZONE.casingSpeed, vy: 40,
-        dmg: ZONE.casingDamage, pierce: 0, life: 0.18,
+        dmg: ZONE.casingDamage, pierce: 0, life: 0.18, age: 0,
         col: '#ffe08a', dead: false,
       });
     }
@@ -1398,7 +1434,7 @@ export class Run {
     this.bullets.push({
       x: this.px + dir * 14, y: this.py,
       vx: dir * ZONE.droneSpeed, vy: 0,
-      dmg: 1, pierce: 0, life: 0.5,
+      dmg: 1, pierce: 0, life: 0.5, age: 0,
       col: '#a5f3ff', dead: false,
     });
   }

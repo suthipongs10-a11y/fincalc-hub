@@ -1,4 +1,6 @@
 import { STOCK, upgradeOf, type StockId, type UpgradeId } from '@/config/items';
+import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
+import { FREE_PLAYTEST } from '@/config/tuning';
 import type { Run } from '@/core/Run';
 import { t } from '@/i18n';
 
@@ -24,6 +26,8 @@ export class RestRoom {
   private readonly gems: HTMLElement;
   private readonly cards: HTMLElement;
   private readonly shop: HTMLElement;
+  private readonly rackTitle: HTMLElement;
+  private readonly rack: HTMLElement;
   private readonly dive: HTMLButtonElement;
   private run: Run | null = null;
 
@@ -40,7 +44,25 @@ export class RestRoom {
       '<p class="rest__gems"></p>' +
       '<div class="rest__cards"></div>' +
       '<h3 class="rest__shoptitle"></h3><div class="rest__shop"></div>' +
-      '<button class="rest__dive" type="button"></button>';
+      /*
+       * The gun rack.
+       *
+       * It replaces the shelf that sold a RANDOM other gun, which was the same
+       * lottery the pods used to be before they started saying which gun they
+       * were. It is also the answer to "where do I get the new ones": a gun
+       * that appears in 11% of ? boxes is a gun most players never meet.
+       */
+      '<h3 class="rest__racktitle"></h3><div class="rest__rack"></div>' +
+      /*
+       * The way out sits in a bar rather than floating on its own.
+       *
+       * It is sticky so it is never below the fold on a short screen — the one
+       * control a player must always be able to reach. But a bare sticky button
+       * lets the shop rows scroll THROUGH it: the shield's description came out
+       * sliced in half by the orange plate. The bar carries the panel's own
+       * background, so what passes behind it is hidden instead.
+       */
+      '<div class="rest__foot"><button class="rest__dive" type="button"></button></div>';
 
     this.title = this.root.querySelector('.rest__title') as HTMLElement;
     this.sub = this.root.querySelector('.rest__sub') as HTMLElement;
@@ -48,6 +70,8 @@ export class RestRoom {
     this.gems = this.root.querySelector('.rest__gems') as HTMLElement;
     this.cards = this.root.querySelector('.rest__cards') as HTMLElement;
     this.shop = this.root.querySelector('.rest__shop') as HTMLElement;
+    this.rackTitle = this.root.querySelector('.rest__racktitle') as HTMLElement;
+    this.rack = this.root.querySelector('.rest__rack') as HTMLElement;
     this.dive = this.root.querySelector('.rest__dive') as HTMLButtonElement;
     this.dive.addEventListener('click', () => this.leave());
     parent.append(this.root);
@@ -95,6 +119,42 @@ export class RestRoom {
     }
 
     this.shop.replaceChildren(...STOCK.map((item) => this.stall(item.id)));
+
+    this.rackTitle.textContent = FREE_PLAYTEST
+      ? t('rest.rackFree')
+      : t('rest.rack', { n: run.gunPrice() });
+    this.rack.replaceChildren(...GUN_KEYS.map((key) => this.gunStall(key)));
+  }
+
+  /** One gun on the rack: its letter in its own colour, its name, its line. */
+  private gunStall(key: GunKey): HTMLElement {
+    const run = this.run;
+    const gun = GUNS[key];
+    const el = document.createElement('button');
+    el.className = 'gunstall';
+    el.type = 'button';
+    if (!run) return el;
+    const held = run.gunKey === key;
+    const price = run.gunPrice();
+    const afford = run.gems >= price;
+    el.classList.toggle('is-held', held);
+    el.classList.toggle('is-poor', !held && !afford);
+    el.innerHTML =
+      '<span class="gunstall__mark"></span><b class="gunstall__name"></b>' +
+      '<span class="gunstall__desc"></span><span class="gunstall__price"></span>';
+    const mark = el.querySelector('.gunstall__mark') as HTMLElement;
+    mark.textContent = gun.mark;
+    mark.style.background = gun.col;
+    (el.querySelector('.gunstall__name') as HTMLElement).textContent = t(gun.key);
+    (el.querySelector('.gunstall__desc') as HTMLElement).textContent = t(`${gun.key}.blurb`);
+    (el.querySelector('.gunstall__price') as HTMLElement).textContent = held
+      ? t('rest.inUse')
+      : `◆ ${price}`;
+    el.addEventListener('click', () => {
+      this.run?.buyGun(key);
+      this.refresh();
+    });
+    return el;
   }
 
   private card(id: UpgradeId): HTMLElement {

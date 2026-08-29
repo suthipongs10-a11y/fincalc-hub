@@ -42,6 +42,18 @@ export interface Gun {
   life: number;
   /** Shots ride the floor this many times before they stop. */
   bounce?: number;
+  /**
+   * Sideways speed a corkscrewing shot swings between, in px/s.
+   *
+   * The shot does not travel in a line — it weaves across the shaft as it
+   * falls, so the hole it leaves is wider than the shot is. That is the point
+   * of it: every other gun here digs a hole the width of a bullet.
+   */
+  weave?: number;
+  /** How fast the weave swings, in radians per second. */
+  weaveRate?: number;
+  /** The shot goes off where it lands, taking the neighbourhood with it. */
+  blast?: boolean;
 }
 
 export const GUNS = {
@@ -90,6 +102,40 @@ export const GUNS = {
     key: 'gun.bouncer', mark: 'B',
     rate: 4, ammo: 6, spd: 780, n: 1, spread: 140, dmg: 1, pierce: 0,
     col: '#7fffd4', life: 2.2, bounce: 3,
+  },
+  /**
+   * The auger. Shots corkscrew, so the hole comes out wide.
+   *
+   * The one gun that changes the SHAPE of what you dig rather than how fast or
+   * how hard. Everything else here bores a bullet-wide hole straight down; this
+   * one cuts a shaft you can fall through without lining up, which matters most
+   * exactly where the game is tightest — a floor with one narrow gap in it.
+   *
+   * It weaves rather than spraying because a spray is the shotgun's job and two
+   * guns that answer the same question are one gun with two names.
+   */
+  auger: {
+    key: 'gun.auger', mark: 'A',
+    rate: 5, ammo: 6, spd: 700, n: 1, spread: 0, dmg: 1, pierce: 3,
+    col: '#c58cff', life: 9, weave: 1100, weaveRate: 46,
+  },
+  /**
+   * The grenade. It goes off where it lands.
+   *
+   * The same explosion dynamite makes, which is deliberate: the player already
+   * knows exactly what a blast does to a wall, and a second kind of explosion
+   * would be a second thing to learn for no gain. What it does NOT share is
+   * hurting the thrower — dynamite in the wall is a hazard you set off, this is
+   * a weapon you fire, and a weapon that hurts you every time you shoot the
+   * floor you are hovering over is a weapon nobody fires twice.
+   *
+   * Three in the magazine and a slow trigger, because a 3x3 hole per shot is
+   * far and away the most digging in the game.
+   */
+  grenade: {
+    key: 'gun.grenade', mark: 'G',
+    rate: 1.4, ammo: 3, spd: 520, n: 1, spread: 0, dmg: 2, pierce: 0,
+    col: '#ff7043', life: 3, blast: true,
   },
 } as const satisfies Record<string, Gun>;
 

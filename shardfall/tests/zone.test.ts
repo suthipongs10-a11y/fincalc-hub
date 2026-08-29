@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { T, ZONE } from '@/config/tuning';
+import { T, FREE_PLAYTEST, ZONE } from '@/config/tuning';
 import { REST, EMPTY, DIRT } from '@/config/materials';
 import { BIOMES } from '@/config/biomes';
 import { STOCK, UPGRADES, UPGRADE_CHOICES, priceOf } from '@/config/items';
+import { GUNS, GUN_KEYS } from '@/config/guns';
 import { isRestLayer, layerDepthM, toNextRestM, zoneAtM, zoneOfLayer } from '@/core/Zone';
 import { LevelGen } from '@/core/LevelGen';
 import { Rng } from '@/core/Rng';
@@ -308,26 +309,54 @@ describe('the shop', () => {
     }
   });
 
+  /*
+   * The price CURVE is checked on the pure function rather than through a run.
+   *
+   * `run.priceFor` is where the playtest switch lives, and the switch is
+   * temporary — the prices under it are not. Asking the run what a heart costs
+   * would mean these tests stopped checking the pricing rules the moment the
+   * owner asked for a free shop, which is exactly what happened.
+   */
   it('discounts for the run that bought the discount', () => {
-    const run = atRest(1);
-    advance(run, 1.5);
-    const full = run.priceFor('heart');
-    run.upgrades.add('regular');
-    expect(run.priceFor('heart')).toBeLessThan(full);
+    const item = STOCK.find((s) => s.id === 'heart')!;
+    expect(priceOf(item, 3, ZONE.restDiscount)).toBeLessThan(priceOf(item, 3));
   });
 
   it('refuses a purchase the player cannot afford, and takes the crystals when they can', () => {
     const run = atRest(1);
     advance(run, 1.5);
     run.gems = 0;
-    expect(run.buy('heart')).toBe(false);
+    // Free or not, a heart is bought and the hearts go up; only the price
+    // differs, and `priceFor` is the one place that knows which world we are in.
+    const price = run.priceFor('heart');
+    expect(run.buy('heart')).toBe(price === 0);
 
     run.gems = 9999;
     const before = run.gems;
     run.player.hearts = 1;
     expect(run.buy('heart')).toBe(true);
     expect(run.player.hearts).toBe(2);
-    expect(run.gems).toBe(before - run.priceFor('heart'));
+    expect(run.gems).toBe(before - price);
+  });
+
+  /*
+   * The playtest switch itself, asserted both ways so flipping it back does not
+   * break the suite — the point of the test is that the switch does what it
+   * says, not that it happens to be on today.
+   */
+  it('charges nothing at all while the playtest switch is on', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.phase, 'the test needs to be standing in the room').toBe('resting');
+    const stock = STOCK.map((item) => run.priceFor(item.id));
+    if (FREE_PLAYTEST) {
+      expect([...stock, run.gunPrice()]).toEqual([...stock.map(() => 0), 0]);
+      // And with an empty purse everything is still takeable.
+      run.gems = 0;
+      expect(run.buyGun('laser')).toBe(true);
+    } else {
+      expect(Math.min(...stock, run.gunPrice())).toBeGreaterThan(0);
+    }
   });
 
   it('sells nothing outside a rest room', () => {
@@ -487,5 +516,76 @@ describe('nothing can reach you in the rest room', () => {
     run.player.inv = 0;
     advance(run, 4);
     expect(run.player.hearts, 'the shelter is the room, not the biome').toBeLessThan(hearts);
+  });
+});
+
+/**
+ * The gun rack.
+ *
+ * It replaces the shelf that sold a random other gun, and the difference is
+ * the whole point: that one was a lottery, this is a decision. It is also the
+ * answer to "where do I get the new ones" — a gun that turns up in 11% of ?
+ * boxes is a gun most players never meet.
+ */
+describe('the gun rack', () => {
+  function inRoom(): Run {
+    const run = atRest(1);
+    advance(run, 1.5);
+    expect(run.phase).toBe('resting');
+    run.gems = 99999;
+    return run;
+  }
+
+  it('sells the gun you asked for, not a random one', () => {
+    for (const key of GUN_KEYS) {
+      const run = inRoom();
+      if (key === run.gunKey) continue;
+      expect(run.buyGun(key), key).toBe(true);
+      expect(run.gunKey).toBe(key);
+    }
+  });
+
+  it('reloads to the new gun’s magazine rather than keeping the old one', () => {
+    const run = inRoom();
+    const target = GUN_KEYS.find((k) => k !== run.gunKey && GUNS[k].ammo !== GUNS[run.gunKey].ammo);
+    expect(target, 'no two guns differ in magazine size').toBeDefined();
+    run.player.ammo = 0;
+    run.buyGun(target!);
+    expect(run.player.ammo).toBe(GUNS[target!].ammo);
+  });
+
+  it('refuses to sell the gun already in your hands', () => {
+    const run = inRoom();
+    expect(run.buyGun(run.gunKey)).toBe(false);
+  });
+
+  it('sells nothing outside a rest room', () => {
+    const run = new Run(5);
+    run.gems = 99999;
+    const before = run.gunKey;
+    expect(run.buyGun(GUN_KEYS.find((k) => k !== before)!)).toBe(false);
+    expect(run.gunKey).toBe(before);
+  });
+
+  it('takes the crystals, when there are crystals to take', () => {
+    const run = inRoom();
+    const price = run.gunPrice();
+    const before = run.gems;
+    run.buyGun(GUN_KEYS.find((k) => k !== run.gunKey)!);
+    expect(run.gems).toBe(before - price);
+  });
+
+  /*
+   * The rack has to reach every gun or it does not answer the question it
+   * exists for. A gun added to the table and left off the rack is unreachable
+   * except by luck, which is where all eight started.
+   */
+  it('carries every gun in the game', () => {
+    const run = inRoom();
+    const reached = new Set([run.gunKey]);
+    for (const key of GUN_KEYS) {
+      if (run.buyGun(key)) reached.add(key);
+    }
+    expect([...reached].sort()).toEqual([...GUN_KEYS].sort());
   });
 });

@@ -13,11 +13,22 @@
  *   npm run bot            # 1,000 runs
  *   npm run bot -- 50      # fewer, while iterating
  */
-import { T } from '@/config/tuning';
+import { T, setFreePlaytest } from '@/config/tuning';
 import { EMPTY, BEDROCK, breakable, hazardOf, passableOf } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
 import { hasFreeGap, isPassable } from '@/core/LevelGen';
 import { isRestLayer } from '@/core/Zone';
+
+/*
+ * The gate measures the priced game, always.
+ *
+ * `FREE_PLAYTEST` exists so the owner can try everything without grinding for
+ * it, and it must not reach this file: a bot that takes a heart, a battery and
+ * a shield free at every rest room reaches depths no player will, and every
+ * number printed below — the depth curve, the stall rate, how often a run ends
+ * on hearts — would be about a game that is not being shipped.
+ */
+setFreePlaytest(false);
 
 const REQUESTED = Number(process.argv[2] ?? 1000);
 /**

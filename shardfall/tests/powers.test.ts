@@ -4,7 +4,7 @@ import { POWERS, POWER_IDS, powerOf } from '@/config/powers';
 import { BIOMES } from '@/config/biomes';
 import { CONTRAST, contrast } from '@/config/colour';
 import { BEDROCK, BOX, DIRT, EMPTY, HARD, materialOf } from '@/config/materials';
-import { GUNS, GUN_KEYS } from '@/config/guns';
+import { GUNS, GUN_KEYS, type Gun } from '@/config/guns';
 import { spawnShot, stepBullet } from '@/core/Bullet';
 import { makeEnemy } from '@/core/Enemy';
 import { Run, type StepInput } from '@/core/Run';
@@ -236,12 +236,33 @@ describe('the clocks', () => {
 });
 
 describe('the guns, the way Contra does it', () => {
-  it('is six, each with its own letter and colour', () => {
-    expect(GUN_KEYS).toHaveLength(6);
+  /*
+   * The count is not the point and never was — a pod is only a decision if you
+   * can tell at a glance which gun it is, so what has to hold as the roster
+   * grows is that no two share a letter and no two share a colour.
+   */
+  it('gives every gun its own letter and its own colour', () => {
+    const n = GUN_KEYS.length;
+    expect(n).toBeGreaterThanOrEqual(6);
     const marks = GUN_KEYS.map((k) => GUNS[k].mark);
-    expect(new Set(marks).size, `marks: ${marks.join('')}`).toBe(6);
+    expect(new Set(marks).size, `marks: ${marks.join('')}`).toBe(n);
     for (const m of marks) expect(m, `"${m}" is not one character`).toHaveLength(1);
-    expect(new Set(GUN_KEYS.map((k) => GUNS[k].col)).size).toBe(6);
+    expect(new Set(GUN_KEYS.map((k) => GUNS[k].col)).size).toBe(n);
+  });
+
+  /*
+   * The owner asked for Contra's four kinds of shot by name: spread, spinning,
+   * laser, explosive. Two of them were already here and two were not, and the
+   * only way that stays true is to say so in a test rather than in a comment.
+   */
+  it('covers the four kinds of shot the owner asked for', () => {
+    // Through the interface, not the literal: `GUNS` is `as const`, so a gun
+    // without `weave` has no such property to ask about at all.
+    const has = (f: (g: Gun) => boolean): boolean => GUN_KEYS.some((k) => f(GUNS[k] as Gun));
+    expect(has((g) => g.n > 1), 'spread').toBe(true);
+    expect(has((g) => g.weave !== undefined), 'spinning').toBe(true);
+    expect(has((g) => g.pierce >= 3), 'laser').toBe(true);
+    expect(has((g) => g.blast === true), 'explosive').toBe(true);
   });
 
   it('drops a pod that already knows which gun it is', () => {

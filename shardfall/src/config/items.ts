@@ -70,7 +70,7 @@ export function upgradeOf(id: UpgradeId): Upgrade {
  * about power. Prices climb per zone so crystals never stop being worth
  * picking up — GDD section 4.3.
  */
-export type StockId = 'heart' | 'battery' | 'module' | 'shield';
+export type StockId = 'heart' | 'battery' | 'shield';
 
 export interface StockItem {
   id: StockId;
@@ -85,13 +85,32 @@ export interface StockItem {
 export const STOCK: StockItem[] = [
   { id: 'heart', name: 'shop.heart.name', desc: 'shop.heart.desc', base: 30, perZone: 1.35 },
   { id: 'battery', name: 'shop.battery.name', desc: 'shop.battery.desc', base: 25, perZone: 1.3 },
-  { id: 'module', name: 'shop.module.name', desc: 'shop.module.desc', base: 20, perZone: 1.25 },
   { id: 'shield', name: 'shop.shield.name', desc: 'shop.shield.desc', base: 40, perZone: 1.4 },
 ];
 
 /** What one costs in a given zone, after any discount the run has earned. */
 export function priceOf(item: StockItem, zone: number, discount = 0): number {
   const raw = item.base * Math.pow(item.perZone, Math.max(0, zone));
+  return Math.max(1, Math.round(raw * (1 - discount)));
+}
+
+/**
+ * What a gun off the rack costs, before any discount the run has earned.
+ *
+ * Dearer than the random swap it replaces (20) because it is a different
+ * offer: that one sold you a gun, this one sells you *the* gun. Picking the
+ * auger because the floor below is one narrow gap, or the grenade because a
+ * boss is next, is a decision — and a decision priced like a lottery ticket is
+ * a decision nobody weighs.
+ *
+ * It also has to answer "where do I get the new guns", which pods alone
+ * answered badly: a gun that turns up in 11% of ? boxes is a gun most players
+ * never meet.
+ */
+export const GUN_RACK = { base: 45, perZone: 1.3 };
+
+export function gunPriceOf(zone: number, discount = 0): number {
+  const raw = GUN_RACK.base * Math.pow(GUN_RACK.perZone, Math.max(0, zone));
   return Math.max(1, Math.round(raw * (1 - discount)));
 }
 

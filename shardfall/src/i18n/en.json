@@ -106,8 +106,6 @@
   "shop.heart.desc": "+1 heart",
   "shop.battery.name": "Battery",
   "shop.battery.desc": "+2 max ammo",
-  "shop.module.name": "Gun Module",
-  "shop.module.desc": "Swap to a different gun",
   "shop.shield.name": "Shield",
   "shop.shield.desc": "Soaks one hit",
   "rest.title": "Rest Room",
@@ -272,5 +270,14 @@
   "mission.w_crystals4000": "Collect 4,000 crystals",
   "mission.w_runs30": "Finish 30 runs",
   "mission.w_boss20": "Beat 20 bosses",
-  "meta.oneOff": "One-off purchases"
+  "meta.oneOff": "One-off purchases",
+  "gun.auger": "Auger",
+  "gun.auger.blurb": "Shots corkscrew, so the hole comes out wider than the shot",
+  "gun.grenade": "Grenade",
+  "gun.grenade.blurb": "Goes off where it lands, 3x3 at a time; your own blast never hurts you",
+  "rest.rack": "Gun rack — take whichever one you want, ◆{n}",
+  "rest.inUse": "In use",
+  "meta.freePrice": "Free",
+  "meta.freeNote": "Playtest: everything here is free. The real prices are still in the code, waiting to be set properly.",
+  "rest.rackFree": "Gun rack — playtest: take any of them, free"
 }

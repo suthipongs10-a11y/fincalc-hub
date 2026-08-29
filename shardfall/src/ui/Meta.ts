@@ -24,6 +24,7 @@ import { claimDaily, dailyTable, getStatus } from '@kit/core/rewards';
 import { getLeaderboard, type Board, type RankEntry } from '@kit/core/leaderboard';
 import { PRODUCTS, type Product } from '@/config/products';
 import { BUYABLE_SKINS, skinById } from '@/config/skins';
+import { FREE_PLAYTEST } from '@/config/tuning';
 import { loadSave, updateSave } from '@/systems/save';
 import { t } from '@/i18n';
 
@@ -219,10 +220,14 @@ export class Meta {
   private shopTab(): void {
     const save = loadSave();
 
+    // Loud on purpose: a free shop must not be mistaken for the priced one.
+    if (FREE_PLAYTEST) this.note(t('meta.freeNote'));
+
     this.heading('meta.skins');
     for (const skin of BUYABLE_SKINS) {
       const owned = save.skins.includes(skin.id);
       const worn = save.skin === skin.id;
+      const cost = FREE_PLAYTEST ? 0 : skin.price;
       this.row({
         // Both colours, split down the middle. An accent-only chip described
         // the coal outfit as gold, because gold is exactly what its scarf is.
@@ -231,14 +236,20 @@ export class Meta {
         blurb: t(skin.blurb),
         tag: worn ? t('meta.worn') : undefined,
         action: {
-          label: worn ? t('meta.worn') : owned ? t('meta.wear') : `◆ ${num(skin.price)}`,
+          label: worn
+            ? t('meta.worn')
+            : owned
+              ? t('meta.wear')
+              : cost === 0
+                ? t('meta.freePrice')
+                : `◆ ${num(cost)}`,
           kind: owned ? 'nav' : 'take',
-          enabled: !worn && (owned || save.coins >= skin.price),
+          enabled: !worn && (owned || save.coins >= cost),
           onPick: () => {
             updateSave((s) => {
               if (!s.skins.includes(skin.id)) {
-                if (s.coins < skin.price) return;
-                s.coins -= skin.price;
+                if (s.coins < cost) return;
+                s.coins -= cost;
                 s.skins.push(skin.id);
               }
               s.skin = skin.id;

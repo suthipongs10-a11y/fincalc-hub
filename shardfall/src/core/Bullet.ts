@@ -34,6 +34,19 @@ export interface Bullet {
    * to "I want to shoot sideways" that costs no second button — pillar 2.
    */
   bounce?: number;
+  /**
+   * A corkscrew: sideways speed swings between +/- this, at `weaveRate`.
+   *
+   * Held as a target amplitude rather than baked into `vx` at spawn, because
+   * the whole shot is the swing — a weave that is only an initial angle is a
+   * diagonal, and a diagonal is what the SMG's jitter already gives you.
+   */
+  weave?: number;
+  weaveRate?: number;
+  /** Seconds since it left the boots. Only a weaving shot reads it. */
+  age: number;
+  /** It goes off where it lands. */
+  blast?: boolean;
 }
 
 /** What a bullet is allowed to do to the world. Kept narrow so tests can fake it. */
@@ -50,6 +63,15 @@ export interface BulletWorld {
    * special cases inside the bullet, which knows about none of them.
    */
   special?(b: Bullet, x: number, y: number): boolean;
+  /**
+   * Set off a blast here — the grenade's whole behaviour.
+   *
+   * A hook rather than something this file does, for the same reason as
+   * `breakTile`: a blast reaches enemies, the boss, dynamite in the wall and
+   * the score, and a bullet that knew about any of those would be a bullet the
+   * tests could not run without the rest of the game.
+   */
+  blast?(x: number, y: number): void;
 }
 
 /** How much of its speed a bounced shot keeps. Enough to leave the ground. */
@@ -69,6 +91,9 @@ export function spawnShot(gun: Gun, x: number, y: number, rng: Rng): Bullet[] {
         : rng.range(-gun.spread, gun.spread);
     out.push({
       ...(gun.bounce !== undefined ? { bounce: gun.bounce } : {}),
+      ...(gun.weave !== undefined ? { weave: gun.weave, weaveRate: gun.weaveRate ?? 12 } : {}),
+      ...(gun.blast === true ? { blast: true } : {}),
+      age: 0,
       x,
       y,
       vx,
@@ -85,12 +110,34 @@ export function spawnShot(gun: Gun, x: number, y: number, rng: Rng): Bullet[] {
 
 export function stepBullet(b: Bullet, world: BulletWorld, dt: number): void {
   b.life -= dt;
+  b.age += dt;
   if (b.life <= 0) {
+    // A grenade that reaches the end of its fuse in open air goes off there.
+    // Anything else simply expires: only the grenade has a fuse rather than a
+    // range, and the difference has to be visible or the gun reads as unlucky.
+    if (b.blast === true) world.blast?.(b.x, b.y);
     b.dead = true;
     return;
   }
 
-  const steps = Math.max(1, Math.ceil((b.vy * dt) / PROTO.bulletStepPx));
+  // The corkscrew, recomputed each step rather than integrated, so a shot's
+  // path depends only on how long it has been alive — the same seed digs the
+  // same hole on every machine, which section 1 makes non-negotiable.
+  if (b.weave !== undefined) b.vx = Math.sin(b.age * (b.weaveRate ?? 12)) * b.weave;
+
+  /*
+   * Sub-step on how far the shot actually moves, not on how far it falls.
+   *
+   * This read `b.vy` alone until the auger arrived, which was harmless while
+   * every shot went essentially straight down — and wrong the moment one did
+   * not. A corkscrew crosses a tile sideways in a couple of frames, and a step
+   * count that ignores `vx` lets it pass through the wall beside it exactly the
+   * way a fast shot used to pass through the floor under it. Same bug, other
+   * axis, and the comment at the top of this file has always said why it
+   * matters.
+   */
+  const speed = Math.hypot(b.vx, b.vy);
+  const steps = Math.max(1, Math.ceil((speed * dt) / PROTO.bulletStepPx));
   for (let s = 0; s < steps && !b.dead; s++) {
     b.x += (b.vx * dt) / steps;
     b.y += (b.vy * dt) / steps;
@@ -122,6 +169,7 @@ export function stepBullet(b: Bullet, world: BulletWorld, dt: number): void {
         if (Math.abs(b.vx) < 40) b.vx = b.vx >= 0 ? 120 : -120;
         continue;
       }
+      if (b.blast === true) world.blast?.(b.x, b.y);
       b.dead = true;
       break;
     }
@@ -139,6 +187,7 @@ export function stepBullet(b: Bullet, world: BulletWorld, dt: number): void {
           b.pierce--;
           (b.hit ??= new Set()).add(e);
         } else {
+          if (b.blast === true) world.blast?.(b.x, b.y);
           b.dead = true;
         }
         break;

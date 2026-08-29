@@ -124,7 +124,7 @@ describe('the port matches prototype v3', () => {
     /*
      * The four the prototype had are untouched, value for value — the M1 gate
      * is that the port feels like v3, and a re-tuned pistol fails that on its
-     * own. The two beside them are GDD section 6's, added when the owner asked
+     * own. The ones beside them are GDD section 6's, added as the owner asked
      * for weapons that work the way Contra's do; the prototype never had them,
      * so there is nothing to compare them against except the rule that they
      * must not quietly replace one of the four.
@@ -136,7 +136,7 @@ describe('the port matches prototype v3', () => {
       expect({ key, ...pick(GUNS[key as GunKey]) }, key).toEqual({ key, ...pick(proto[key]) });
     }
     const added = GUN_KEYS.filter((k) => !ported.includes(k)).sort();
-    expect(added).toEqual(['bouncer', 'hammer']);
+    expect(added).toEqual(['auger', 'bouncer', 'grenade', 'hammer']);
   });
 
   it('keeps the ported constants that live outside section 5', () => {

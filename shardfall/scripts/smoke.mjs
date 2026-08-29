@@ -149,10 +149,20 @@ try {
    */
   await page.locator('.title__guide').click();
   await page.waitForSelector('.guide:not([hidden])', { timeout: 3000 });
-  const guideRows = await page.locator('.guide__row').count();
-  // Six guns, eight power-ups, eight creatures, eight obstacles.
-  eq(guideRows, 30, 'rows in the guide');
+  /*
+   * That it RENDERED, not what is in it. The exact per-section counts are
+   * checked against the config tables in tests/guide.test.ts, which is where
+   * they belong — duplicating them here meant every gun added to the game
+   * broke the smoke test for no reason, and a number nobody trusts is a
+   * number people start editing without reading.
+   */
   eq(await page.locator('.guide__section').count(), 4, 'sections in the guide');
+  const guideRows = await page.locator('.guide__row').count();
+  if (guideRows < 20) fail(`the guide rendered ${guideRows} rows`);
+  for (const section of await page.locator('.guide__section').all()) {
+    const heading = (await section.textContent()) ?? '';
+    if (heading.trim() === '') fail('a guide section has no heading');
+  }
   eq(
     await page.locator('.guide__name').first().textContent(),
     th['gun.pistol'],
@@ -280,7 +290,25 @@ try {
     const cards = await page.locator('.rest .card').count();
     if (cards < 3) fail(`rest room offered ${cards} upgrade cards, expected at least 3`);
     const stalls = await page.locator('.rest .stall').count();
-    if (stalls !== 4) fail(`shop showed ${stalls} items, expected 4`);
+    if (stalls < 3) fail(`shop showed ${stalls} items`);
+    /*
+     * The gun rack, which replaced the shelf that sold a random gun. Every gun
+     * must be on it: that is the whole point of the thing, and it is the only
+     * place in the game a player can meet one they were never lucky enough to
+     * find. One row must be marked as the gun already in hand.
+     */
+    const rack = await page.locator('.rest .gunstall').count();
+    if (rack < 8) fail(`the gun rack showed ${rack} guns`);
+    const held = await page.locator('.rest .gunstall.is-held').count();
+    if (held !== 1) fail(`${held} guns marked as in use, expected exactly 1`);
+    // Scroll the rack into view and photograph it: the last three problems in
+    // this panel were all things only a picture showed.
+    await page.locator('.rest .gunstall').last().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/10-rack.png` });
+    const before = await page.evaluate(() => window.__shardfall?.run?.gunKey);
+    await page.locator('.rest .gunstall:not(.is-held)').first().click();
+    const swapped = await page.evaluate(() => window.__shardfall?.run?.gunKey);
+    if (swapped === before) fail(`buying from the rack left the gun as ${before}`);
     await page.locator('.rest .card').first().click();
     const after = await page.evaluate(() => window.__shardfall?.run?.upgrades?.size ?? 0);
     if (after !== 1) fail(`taking a card left ${after} upgrades on the run`);

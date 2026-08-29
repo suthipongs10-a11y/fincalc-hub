@@ -11,6 +11,33 @@
  * stomp bounce, water base/curve/rubber-band, pixels per metre, invulnerability
  * — match this table exactly.
  */
+/**
+ * Playtest: everything in every shop costs nothing.
+ *
+ * The owner asked for it in as many words — "ลองให้ทุกอย่างในร้านฟรีก่อนได้ไหม
+ * ผมอยากลองเล่นทุกอย่างดูว่าเป็นยังไง เราค่อยมาแก้ราคาให้ถูกต้องครับ" — and the
+ * useful way to do that is a switch rather than a table of zeroes. Zeroing the
+ * prices themselves would throw away the numbers we then have to invent again;
+ * this leaves every real price where it is and stops charging for it.
+ *
+ * It is deliberately loud: the shops say so on screen, so nobody can be looking
+ * at a free game and think they are looking at the priced one. One line to
+ * switch off, and every price is already correct underneath.
+ *
+ * SET THIS TO FALSE BEFORE ANY BUILD THAT REACHES A STORE.
+ *
+ * `let`, not `const`, for one reason: `scripts/bot-play.ts` turns it off. The
+ * bot is the balance instrument for this whole game — depth curves, stall
+ * rates, how far a run gets — and a bot that buys a heart, a battery and a
+ * shield free at every rest room is measuring a game nobody will play. The
+ * owner gets the free shop; the gate keeps the real economy.
+ */
+export let FREE_PLAYTEST = true;
+
+export function setFreePlaytest(on: boolean): void {
+  FREE_PLAYTEST = on;
+}
+
 export const T = {
   // --- screen and grid ---
   /** Logical width. All layout is authored against this, never device pixels. */
