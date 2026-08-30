@@ -24,7 +24,6 @@
   "gun.smg": "SMG",
   "gun.laser": "Laser",
   "hud.gems": "Crystals",
-  "hud.combo": "Combo",
   "over.water": "Drowned!",
   "over.hearts": "Out of hearts!",
   "over.depth": "{m} m deep",
@@ -350,5 +349,6 @@
   "rule.glassy": "Some of the floor is not there until something touches it",
   "crystal.sugilite": "Sugilite",
   "crystal.electrum": "Electrum",
-  "crystal.selenite": "Selenite"
+  "crystal.selenite": "Selenite",
+  "combo.hit": "HIT COMBO"
 }

@@ -1,4 +1,4 @@
-import { T, RULES } from '@/config/tuning';
+import { RULES } from '@/config/tuning';
 import { GUNS } from '@/config/guns';
 import { powerOf, type PowerId } from '@/config/powers';
 import type { Run } from '@/core/Run';
@@ -35,7 +35,6 @@ export class Hud {
   private readonly shield: HTMLElement;
   private readonly ammo: HTMLElement;
   private readonly gun: HTMLElement;
-  private readonly combo: HTMLElement;
   private readonly boss: HTMLElement;
   private readonly bossName: HTMLElement;
   private readonly bossBar: HTMLElement;
@@ -45,13 +44,14 @@ export class Hud {
   private last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
   private lastGun = '';
   private lastPalette = '';
-  private lastCombo = 0;
   private lastAir = Number.NaN;
   private lastShield = -1;
   private lastBoss = Number.NaN;
   private lastRest = -1;
   private lastMount = '';
   private lastPowers = '';
+  /** Cached crystal-counter position; see `crystalAnchor()`. */
+  private anchor: { x: number; y: number } | null = null;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -75,7 +75,7 @@ export class Hud {
        */
       '<div class="hud__powers"></div>' +
       '<div class="hud__boss" hidden><span></span><i></i></div>' +
-      '<div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
+      '<div class="hud__air" hidden><i></i></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
     this.sub = this.root.querySelector('.hud__sub') as HTMLElement;
@@ -86,7 +86,6 @@ export class Hud {
     this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
     this.gun = this.root.querySelector('.hud__gun') as HTMLElement;
-    this.combo = this.root.querySelector('.hud__combo') as HTMLElement;
     this.boss = this.root.querySelector('.hud__boss') as HTMLElement;
     this.bossName = this.boss.querySelector('span') as HTMLElement;
     this.bossBar = this.boss.querySelector('i') as HTMLElement;
@@ -122,6 +121,9 @@ export class Hud {
 
   show(): void {
     this.root.hidden = false;
+    // A hidden element has no layout, so anything measured while the HUD was
+    // down is meaningless. Drop it and measure again now that it is up.
+    this.anchor = null;
     this.invalidate();
   }
 
@@ -134,7 +136,6 @@ export class Hud {
     this.last = { depth: -1, gems: -1, hearts: -1, heartsMax: -1, ammo: -1, ammoMax: -1 };
     this.lastGun = '';
     this.lastPalette = '';
-    this.lastCombo = -1;
     // NaN, not -1: -1 is the value meaning "no air meter", so starting there
     // would skip the first write and leave the bar however the markup left it.
     this.lastAir = Number.NaN;
@@ -282,15 +283,31 @@ export class Hud {
       }
     }
 
-    if (p.combo !== this.lastCombo) {
-      this.lastCombo = p.combo;
-      const on = p.combo > 1;
-      this.combo.textContent = on ? `${t('hud.combo')} ×${p.combo}` : '';
-      this.combo.classList.toggle('is-on', on);
-      // Each of the three tiers gets its own colour, so the player learns which
-      // threshold they just crossed without reading anything.
-      this.combo.dataset.tier =
-        p.combo >= T.COMBO.heart ? 'heart' : p.combo >= T.COMBO.ammo ? 'ammo' : p.combo >= T.COMBO.gems ? 'gems' : '';
+  }
+
+  /**
+   * Where the crystal counter is, in logical px, for numbers flying into it.
+   *
+   * Measured rather than written down: the counter sits under a depth line
+   * whose height depends on the font, and a font loads when it loads. Asking
+   * the element cannot be wrong; a constant can, and would be wrong silently.
+   *
+   * Cached, because `FloatText` asks every frame and the HUD writes to the DOM
+   * in the same frame — reading a layout value after a write is the classic way
+   * to buy a forced reflow 60 times a second. The bar does not move once it has
+   * been laid out, so one measurement holds until the next `show()`. A height of
+   * zero means it has not been laid out yet, so nothing is cached and the
+   * fallback stands for one more frame.
+   */
+  crystalAnchor(): { x: number; y: number } {
+    if (!this.anchor && this.sub.offsetHeight > 0) {
+      this.anchor = {
+        // The counter opens with the crystal glyph, which is what the number
+        // should land on rather than the middle of the whole line.
+        x: this.sub.offsetLeft + 8,
+        y: this.sub.offsetTop + this.sub.offsetHeight / 2,
+      };
     }
+    return this.anchor ?? { x: 26, y: 46 };
   }
 }

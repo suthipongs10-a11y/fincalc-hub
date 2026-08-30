@@ -10,6 +10,7 @@ import { Sfx } from '@/audio/Sfx';
 import { Debug } from '@/ui/Debug';
 import { GameOver, type Best } from '@/ui/GameOver';
 import { FloatText } from '@/ui/FloatText';
+import { ComboBanner } from '@/ui/ComboBanner';
 import { Hud } from '@/ui/Hud';
 import { RestRoom } from '@/ui/RestRoom';
 import { Title } from '@/ui/Title';
@@ -65,6 +66,15 @@ function mount(): void {
   const music = new Music();
   const debug = Debug.enabled() ? new Debug(ui) : null;
   const hud = new Hud(ui);
+  const combo = new ComboBanner(ui);
+  /*
+   * Where the flying numbers land.
+   *
+   * A callback, not a coordinate: the HUD owns its own layout and measures the
+   * counter itself, so nothing here has to know how tall a depth line is or
+   * what happens to it when the font finishes loading.
+   */
+  floats.aimAt(() => hud.crystalAnchor());
 
   const best: Best = { depth: 0, gems: 0 };
   let run: Run | null = null;
@@ -81,6 +91,7 @@ function mount(): void {
     run = new Run(randomSeed(), 'pistol', mode);
     rest.hide();
     floats.clear();
+    combo.clear();
     hud.show();
     hud.invalidate();
   };
@@ -220,7 +231,9 @@ function mount(): void {
       renderer.consume(events);
       for (const e of events) {
         if (e.t === 'rest') rest.open(run, e.zone);
+        if (e.t === 'stomp') combo.hit(e.combo);
         if (e.t === 'gameover') {
+          combo.clear();
           best.depth = Math.max(best.depth, run.depth);
           best.gems = Math.max(best.gems, run.gems);
           // Bank first, then show: the numbers on the game-over card are read
@@ -234,6 +247,9 @@ function mount(): void {
       // Effects run on real time, so a freeze still decays and a shake still
       // ends while the simulation is held.
       renderer.draw(run, elapsed, acc / Run.DT);
+      // Real time, like the rest of the effects: a freeze holds the simulation,
+      // not the banner announcing what the freeze was for.
+      combo.update(elapsed);
       hud.update(run);
     }
 

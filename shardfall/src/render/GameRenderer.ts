@@ -32,6 +32,9 @@ const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
 const BACKDROP_Z = -1200;
 
+/** How far above the player's top edge a number is born, in px. */
+const HEAD_GAP = 16;
+
 export class GameRenderer {
   private readonly root = new THREE.Group();
   private readonly blocks: BlockRenderer;
@@ -49,6 +52,17 @@ export class GameRenderer {
   private readonly skyTop = new THREE.Color();
   private readonly skyBottom = new THREE.Color();
   private readonly scratch = new THREE.Color();
+  /**
+   * Where the player's head was last frame, in world px.
+   *
+   * The owner asked for the numbers to pop "บนหัวตัวละคร" — over the character's
+   * head — and the events do not carry that: a stomp knows where the creature
+   * was, a payout knows where the chain was paid. So the renderer keeps it,
+   * refreshed in `draw()`. That is one frame stale when `consume()` reads it,
+   * which at 60 fps is sixteen milliseconds of a number's spawn point: less
+   * than the width of the glyph, and never wrong in a way anyone can see.
+   */
+  private readonly head = { x: T.W / 2, y: 0 };
 
   constructor(private readonly stage: Scene, private readonly floats?: FloatText) {
     stage.scene.add(this.root);
@@ -155,7 +169,7 @@ export class GameRenderer {
           // else the player already knows by its shape.
           if (e.gun) {
             const gun = GUNS[e.gun as GunKey];
-            this.floats?.add(`${gun.mark} ${t(gun.key)}`, e.x, e.y - 14, 1.15, gun.col);
+            this.floats?.add(`${gun.mark} ${t(gun.key)}`, e.x, e.y - 14, 'name', gun.col);
             this.juice.ring(e.x, e.y, Number.parseInt(gun.col.slice(1), 16));
           }
           break;
@@ -169,7 +183,7 @@ export class GameRenderer {
            * it never does. So the name goes up where it was taken, in its own
            * colour, and the line saying what it does goes to the HUD.
            */
-          this.floats?.add(t(`power.${e.id}`), e.x, e.y - 14, 1.15, hex(powerOf(e.id as PowerId).colour));
+          this.floats?.add(t(`power.${e.id}`), e.x, e.y - 14, 'name', hex(powerOf(e.id as PowerId).colour));
           this.juice.ring(e.x, e.y, powerOf(e.id as PowerId).colour);
           this.juice.burst(powerOf(e.id as PowerId).colour);
           this.fx.spark(e.x, e.y, 14, powerOf(e.id as PowerId).colour, 320);
@@ -182,7 +196,7 @@ export class GameRenderer {
         case 'mount':
           // Named for the same reason the power-ups are: it is met once,
           // mid-fall, and the HUD line is easy to miss on the way past.
-          this.floats?.add(t(mountOf(e.id as MountId).name), e.x, e.y - 14, 1.1, hex(mountOf(e.id as MountId).colour));
+          this.floats?.add(t(mountOf(e.id as MountId).name), e.x, e.y - 14, 'name', hex(mountOf(e.id as MountId).colour));
           this.juice.ring(e.x, e.y, mountOf(e.id as MountId).colour);
           this.fx.spark(e.x, e.y, 10, 0xd8ffcf, 260);
           break;
@@ -222,7 +236,12 @@ export class GameRenderer {
           this.juice.shake(1);
           this.juice.hitStop('hard');
           this.debris.spawn(e.x, e.y, 10, 0xffd23f, [1.8, 3.6]);
-          if (e.combo > 1) this.floats?.add(`×${e.combo}`, e.x, e.y, e.combo >= 8 ? 2 : 1);
+          // No number here. The chain used to put a small `×3` where the
+          // creature was; the combo banner now says the same thing bigger, in
+          // one place, and holds it for the whole chain. Two things announcing
+          // one event is how a screen gets noisy — the owner asked for the
+          // banner "ด้วย", as well as the score numbers, not as a duplicate
+          // of something already on screen.
           break;
         case 'hurt':
           this.juice.shake(2);
@@ -262,7 +281,10 @@ export class GameRenderer {
           this.juice.ring(e.x, e.y, 0x7ff6ff);
           break;
         case 'score':
-          this.floats?.add(`+${e.n}`, e.x, e.y, e.n >= 40 ? 2 : 1, '#7ff6ff');
+          // The one float that has somewhere to be: it is crystals, and the
+          // crystal counter is in the corner. Popping over the head and flying
+          // there is what makes the total worth glancing at.
+          this.floats?.add(`+${e.n}`, this.head.x, this.head.y, e.n >= 40 ? 2 : 1, '#7ff6ff', true);
           break;
         default:
           break;
@@ -278,6 +300,8 @@ export class GameRenderer {
    */
   draw(run: Run, dt: number, alpha = 1): void {
     const camY = run.prev.camY + (run.camY - run.prev.camY) * alpha;
+    this.head.x = run.player.x + run.player.w / 2;
+    this.head.y = run.player.y - HEAD_GAP;
     this.stage.follow(camY);
     this.backdrop.position.set(0, -(camY + T.H / 2), BACKDROP_Z);
     this.paintBackdrop(run.depth);

@@ -50,6 +50,28 @@ const SCATTER: Record<SoundKind, { hz: number; dur: number; vol: number }> = {
   dud: { hz: 1200, dur: 0.05, vol: 0.02 },
 };
 
+/**
+ * A minor pentatonic ladder, in semitones from the root.
+ *
+ * The combo sound used to be `520 + combo * 80` Hz, which is a straight line
+ * through frequency and therefore through no scale at all: by a chain of twenty
+ * it was a 2.1 kHz whistle, and every step on the way there was a slightly
+ * different amount of musically nothing. A pentatonic has no interval in it
+ * that can sound wrong against another, so a chain climbing it sounds like a
+ * phrase being played rather than a dial being turned.
+ */
+export const PENTATONIC = [0, 3, 5, 7, 10];
+/** C4. Low enough that twelve steps up is still a note and not an alarm. */
+const COMBO_ROOT = 262;
+/** Where the ladder stops climbing. Past here the chain is loud, not shrill. */
+export const COMBO_TOP = 12;
+
+/** The `step`th rung of the ladder, in Hz. */
+export function rung(step: number): number {
+  const n = Math.max(0, Math.min(COMBO_TOP, step));
+  return COMBO_ROOT * 2 ** (Math.floor(n / PENTATONIC.length) + PENTATONIC[n % PENTATONIC.length] / 12);
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
@@ -188,9 +210,25 @@ export class Sfx {
         case 'kill':
           this.tone(420, 0.1);
           break;
-        case 'stomp':
-          // Rising with the combo, so a long chain sounds like it is building.
-          this.tone(520 + e.combo * 80, 0.15, 'square', 0.1);
+        case 'stomp': {
+          // Rising with the combo, so a long chain sounds like it is building —
+          // up a pentatonic rather than up a straight line, and it stops
+          // climbing before it starts hurting.
+          const f = rung(e.combo - 2);
+          this.tone(f, 0.15, 'square', 0.1);
+          // The octave on top is the shine. It only joins once the chain is
+          // worth noticing, so a chain of two and a chain of ten are different
+          // sounds and not just different pitches.
+          if (e.combo >= 4) this.tone(f * 2, 0.1, 'sine', 0.05);
+          break;
+        }
+        case 'score':
+          // The number flying to the counter has a voice: two notes up, bright,
+          // short. A payout is the one thing in the game that should sound like
+          // money, and it is deliberately not the pickup sound — a crystal
+          // going into your hand and a chain paying out are different events.
+          this.tone(1175, 0.06, 'sine', 0.07);
+          this.tone(1760, 0.12, 'sine', 0.06);
           break;
         case 'hurt':
           this.tone(120, 0.25, 'sawtooth', 0.12);

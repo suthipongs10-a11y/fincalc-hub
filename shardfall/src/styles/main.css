@@ -551,31 +551,64 @@ body {
   color: var(--steel);
 }
 
-.hud__combo {
+/* ------------------------------------------------------------ hit combo --- */
+
+/*
+ * HIT COMBO ×7, across the screen. Not part of the HUD bar on purpose: the bar
+ * is state you consult, this is an event you feel.
+ *
+ * It sits below the buff row rather than at the old 78px, which the buff chips
+ * had grown into — two things drawn on the same pixels is not a layering
+ * question, it is a bug that only shows up when the run is going well.
+ */
+.combo {
   position: absolute;
-  top: 78px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 19px;
+  left: 50%;
+  top: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate(-50%, 0);
+  transform-origin: 50% 0;
+  --combo: #5ef0d8;
+  --combo-scale: 1;
+}
+
+.combo[hidden] {
+  display: none;
+}
+
+.combo__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  line-height: 1;
+  color: var(--combo);
+  -webkit-text-stroke: 0.18em rgba(6, 4, 10, 0.9);
+  paint-order: stroke fill;
+  text-shadow: 0 0 9px var(--combo), 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* Grown by --combo-scale rather than by the transform, so the punch on each
+   hit and the size of the chain stay separate animations. */
+.combo__count {
+  font-size: calc(34px * var(--combo-scale));
   font-weight: 800;
-  opacity: 0;
-  transform: scale(0.85);
-  transition: opacity 0.12s ease, transform 0.12s ease;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--combo);
+  -webkit-text-stroke: 0.11em rgba(6, 4, 10, 0.92);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 6px var(--combo),
+    0 0 16px var(--combo),
+    0 0 34px var(--combo),
+    0 3px 6px rgba(0, 0, 0, 0.75);
 }
-
-.hud__combo.is-on {
-  opacity: 1;
-  transform: scale(1);
-}
-
-/* Each payout tier gets its own colour, so crossing one is legible without
-   reading the number. */
-.hud__combo { color: #ffd23f; }
-.hud__combo[data-tier='gems'] { color: var(--shard-lit); }
-.hud__combo[data-tier='ammo'] { color: #7ff6ff; }
-.hud__combo[data-tier='heart'] { color: #ff4d6d; }
 
 /* ------------------------------------------------------------ game over --- */
 
@@ -660,27 +693,57 @@ body {
 }
 
 /* Positioned by transform in logical px — the play plane projects 1:1, so a
-   world point is simply (x, y - camY) here. No projection maths to drift. */
+   world point is simply (x, y - camY) here. No projection maths to drift.
+
+   Neon, because the owner asked for it in those words: "สีตัวเลขให้เป็นสีออร่า
+   นีออน". A neon sign is three things at once and needs all three — a bright
+   core, a dark tube edge that stops the core dissolving, and an aura thrown
+   onto whatever is behind it. The core is the fill, the edge is the stroke
+   under `paint-order`, and the aura is the stack of blurred shadows.
+
+   Every colour in the stack comes from --glow, which FloatText sets from the
+   text colour. One value, so a number can never glow a colour it is not. */
 .float {
   position: absolute;
   left: 0;
   top: 0;
   will-change: transform, opacity;
+  /* Around its own middle: `pop()` overshoots the scale, and a number that
+     grew from its top-left corner would lurch sideways as it did. */
+  transform-origin: 50% 50%;
   font-weight: 800;
-  font-size: 15px;
+  font-size: 20px;
   line-height: 1;
+  white-space: nowrap;
   color: #ffd23f;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  --glow: #ffd23f;
+  -webkit-text-stroke: 0.12em rgba(6, 4, 10, 0.92);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 4px var(--glow),
+    0 0 11px var(--glow),
+    0 0 24px var(--glow),
+    0 2px 5px rgba(0, 0, 0, 0.7);
   transform: translate(-1000px, -1000px);
 }
 
 .float[data-tier='1'] {
-  font-size: 19px;
+  font-size: 27px;
 }
 
 .float[data-tier='2'] {
-  font-size: 26px;
-  letter-spacing: -0.01em;
+  font-size: 38px;
+  letter-spacing: -0.02em;
+}
+
+/* A name, not a number: the name of a gun or a buff, read once and gone. It
+   keeps the outline so it stays legible over any biome, and drops the aura,
+   which at this size would smear the letters into each other. */
+.float[data-tier='name'] {
+  font-size: 15px;
+  font-weight: 700;
+  -webkit-text-stroke-width: 0.16em;
+  text-shadow: 0 0 8px var(--glow), 0 2px 5px rgba(0, 0, 0, 0.8);
 }
 
 /* Air, underwater only. A bar rather than a number: what matters is how much

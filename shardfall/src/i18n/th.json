@@ -24,7 +24,6 @@
   "gun.smg": "กลเบา",
   "gun.laser": "เลเซอร์",
   "hud.gems": "คริสตัล",
-  "hud.combo": "คอมโบ",
   "over.water": "จมแล้ว!",
   "over.hearts": "หมดแรง!",
   "over.depth": "ลึก {m} ม.",
@@ -350,5 +349,6 @@
   "rule.glassy": "พื้นบางส่วนไม่มีตัวตนจนกว่าจะมีอะไรไปแตะ",
   "crystal.sugilite": "ซูกิไลต์",
   "crystal.electrum": "อิเล็กตรัม",
-  "crystal.selenite": "เซเลไนต์"
+  "crystal.selenite": "เซเลไนต์",
+  "combo.hit": "คอมโบ"
 }
