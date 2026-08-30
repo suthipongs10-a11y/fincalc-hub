@@ -13,7 +13,7 @@
  *
  * Thirty bespoke update functions would be thirty places for a bug. Instead
  * the role decides how a thing moves and the flags below decide what makes it
- * memorable — so a lava frog and a flying snakehead share their code and
+ * memorable — so a slag bounder and a flying snakehead share their code and
  * nothing else.
  */
 
@@ -94,7 +94,7 @@ const list: EnemyDef[] = [
   { key: 'giantturtle', name: 'enemy.giantturtle', role: 'tank', hp: 99, speed: 0.5, w: 32, h: 24, colour: 0x7fd07f, armored: true },
 
   // --- 6. lava ---
-  { key: 'lavafrog', name: 'enemy.lavafrog', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 20, colour: 0xff8a65, hops: true },
+  { key: 'slagbound', name: 'enemy.slagbound', role: 'stomp', hp: 1, speed: 1.1, w: 22, h: 20, colour: 0xff8a65, hops: true },
   { key: 'hotrock', name: 'enemy.hotrock', role: 'spike', hp: 3, speed: 0.8, w: 24, h: 22, colour: 0xffa76e },
   { key: 'firespirit', name: 'enemy.firespirit', role: 'flier', hp: 1, speed: 1.3, w: 20, h: 22, colour: 0xffca28, ghost: true, chases: true },
   { key: 'firesnake', name: 'enemy.firesnake', role: 'wall', hp: 2, speed: 1.4, w: 14, h: 30, colour: 0xffe2c0 },

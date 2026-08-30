@@ -144,8 +144,22 @@ export const PROTO = {
 
   /** Floor rows: chance a cell is unbreakable stone, at difficulty 0 and 1. */
   stoneChance: [0.1, 0.28],
-  /** Chance a non-stone floor cell holds a crystal. */
-  gemChance: 0.1,
+  /*
+   * `gemChance` used to live here, at 0.1, described as "chance a non-stone
+   * floor cell holds a crystal". Nothing read it. Crystals are placed by
+   * `PLACEMENT.veinChance` in `LevelGen.decorateFloor` and always have been,
+   * so this value had been quietly doing nothing — and it cost a real change
+   * to find out: raising it to 0.24 moved the measured crystal count by
+   * exactly zero. Deleted rather than fixed, because a tuning knob wired to
+   * nothing is worse than no knob: it is a knob the next person will turn.
+   */
+  /**
+   * What one crystal cell pays.
+   *
+   * One was the original, and one is not a find. A cell you had to spot, dig
+   * across to and break should read as treasure next to the 2 a kill pays.
+   */
+  gemValue: 3,
   /** Chance a floor row gets one gap rather than two. */
   oneGapChance: 0.5,
   /** Gap width is 2 with this chance (else 3), rising with difficulty. */
@@ -249,8 +263,16 @@ export const PLACEMENT = {
   /** Chance a soil cell is packed rather than loose, at difficulty 0 and 1. */
   packedChance: [0.12, 0.4],
 
-  /** Crystals come in seams, never scattered. Chance a floor row carries one. */
-  veinChance: 0.34,
+  /**
+   * Crystals come in seams, never scattered. Chance a floor row carries one.
+   *
+   * Was 0.34, which measured out as 5.9 crystal cells in the entire world a
+   * beginner's run passes through — against a heart in the shop costing 30.
+   * The shop was decoration and the owner felt it as "ช่วงแรกๆคะแนนไม่ขึ้น".
+   * A seam also loses whatever part of it falls across a gap the generator has
+   * already punched, so the rate on paper was never the rate on the floor.
+   */
+  veinChance: 0.6,
   /** A big rock sits on the floor and blocks the way for four shots. */
   bigRockChance: [0.06, 0.22],
   /** A floor cell that looks solid and gives way underfoot. */

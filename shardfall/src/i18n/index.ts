@@ -71,6 +71,25 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   );
 }
 
+/**
+ * The English string for a key, whatever language the game is set to.
+ *
+ * One place uses this and it is deliberate. The owner asked for the on-screen
+ * announcements — the biome you just fell into, the buff you just picked up —
+ * to be English-forward: "เน้นภาษาอังกฤษ". That is an arcade convention rather
+ * than a translation failure: the big word across the screen is the name of the
+ * thing, and STAGE CLEAR reads as a game shouting at you in a way that a
+ * translated equivalent does not. The line UNDER it, which is the part that
+ * says what the thing actually does, still goes through `t()` in the player's
+ * own language.
+ *
+ * Not a way around section 1. Every key this reaches is in both files, checked
+ * by the same test as everything else; this picks one of the two on purpose.
+ */
+export function tEn(key: string): string {
+  return TABLES.en[key] ?? TABLES[DEFAULT][key] ?? key;
+}
+
 /** Every key in a table, for the test that keeps the two files in step. */
 export function keysOf(lang: Lang): string[] {
   return Object.keys(TABLES[lang]).sort();

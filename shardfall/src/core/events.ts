@@ -55,6 +55,17 @@ export type RunEvent =
   | { t: 'bought'; id: string; price: number }
   /** The floor opened and the descent continues. */
   | { t: 'dive'; zone: number }
+  /**
+   * The shaft crossed into a new biome.
+   *
+   * Twelve worlds went in and nothing on screen ever said you had entered one:
+   * the palette changed, the rules changed, and the player was left to work out
+   * which. The owner asked for it directly — "เวลาเปลี่ยนพื้นที่ … ให้มีตัวหนังสือ
+   * ลอยมาหรือขึ้นมาบอกด้วยให้ชัดเจน". `rule` is the biome's special, which is
+   * the half that matters: the name is which room you are in, the rule is what
+   * is different about it.
+   */
+  | { t: 'biome'; key: string; rule: string; index: number }
   /** A boss arrived. */
   | { t: 'bossIn'; key: string; name: string }
   /** A boss took damage, or a shot rang off its armour. */

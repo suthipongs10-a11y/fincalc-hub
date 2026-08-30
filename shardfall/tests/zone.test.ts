@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { T, FREE_PLAYTEST, ZONE } from '@/config/tuning';
+import { FREE_PLAYTEST, PROTO, T, ZONE } from '@/config/tuning';
 import { REST, EMPTY, DIRT } from '@/config/materials';
 import { BIOMES } from '@/config/biomes';
 import { STOCK, UPGRADES, UPGRADE_CHOICES, priceOf } from '@/config/items';
@@ -390,7 +390,11 @@ describe('the sixteen upgrades', () => {
     run.grid.set(7, 7, DIRT);
     run.items.push({ x: run.player.x + 10, y: run.player.y + 10, vx: 0, vy: 0, kind: 'gem', got: false });
     run.step(idle);
-    expect(run.gems).toBe(before + ZONE.collectorMult);
+    // What the collector multiplies is whatever a crystal pays, not the number
+    // one: this read `before + ZONE.collectorMult` while a crystal happened to
+    // be worth exactly one, and broke the moment that changed. The rule was
+    // always the product.
+    expect(run.gems).toBe(before + PROTO.gemValue * ZONE.collectorMult);
     expect(run.player.heartsMax).toBeLessThan(maxBefore);
   });
 

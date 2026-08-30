@@ -11,6 +11,10 @@ import { Debug } from '@/ui/Debug';
 import { GameOver, type Best } from '@/ui/GameOver';
 import { FloatText } from '@/ui/FloatText';
 import { ComboBanner } from '@/ui/ComboBanner';
+import { Announce } from '@/ui/Announce';
+import { powerOf, type PowerId } from '@/config/powers';
+import { mountOf, type MountId } from '@/config/mounts';
+import { BIOMES } from '@/config/biomes';
 import { Hud } from '@/ui/Hud';
 import { RestRoom } from '@/ui/RestRoom';
 import { Title } from '@/ui/Title';
@@ -67,6 +71,19 @@ function mount(): void {
   const debug = Debug.enabled() ? new Debug(ui) : null;
   const hud = new Hud(ui);
   const combo = new ComboBanner(ui);
+  const announce = new Announce(ui);
+  /** `#rrggbb` for the announcement, which is CSS rather than three.js. */
+  const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+  /*
+   * A world announces itself in its own brightest colour.
+   *
+   * `palette.enemy` rather than a colour picked by eye: it is the one value in
+   * a biome's palette that `tests/contrast.test.ts` already holds to a ratio
+   * against that biome's own soil AND its own sky, which is exactly the pair of
+   * backgrounds this word is read against.
+   */
+  const palette = (key: string): string =>
+    hex(BIOMES.find((b) => b.key === key)?.palette.enemy ?? 0xffc247);
   /*
    * Where the flying numbers land.
    *
@@ -92,6 +109,7 @@ function mount(): void {
     rest.hide();
     floats.clear();
     combo.clear();
+    announce.clear();
     hud.show();
     hud.invalidate();
   };
@@ -232,6 +250,22 @@ function mount(): void {
       for (const e of events) {
         if (e.t === 'rest') rest.open(run, e.zone);
         if (e.t === 'stomp') combo.hit(e.combo);
+        /*
+         * The three things worth stopping to read.
+         *
+         * A new world, a buff, and a machine — each says its own name in
+         * English and its own rule underneath. Guns are deliberately NOT here:
+         * a gun already announces itself by changing how the boots sound and
+         * look, and a fourth thing competing for the same band of screen is
+         * how a helpful announcement turns into noise.
+         */
+        if (e.t === 'biome') announce.show(e.key, `rule.${e.rule}`, palette(e.key), 'zone');
+        if (e.t === 'power') {
+          announce.show(`power.${e.id}`, `power.${e.id}.blurb`, hex(powerOf(e.id as PowerId).colour), 'buff');
+        }
+        if (e.t === 'mount') {
+          announce.show(`mount.${e.id}`, `mount.${e.id}.blurb`, hex(mountOf(e.id as MountId).colour), 'buff');
+        }
         if (e.t === 'gameover') {
           combo.clear();
           best.depth = Math.max(best.depth, run.depth);
@@ -250,6 +284,7 @@ function mount(): void {
       // Real time, like the rest of the effects: a freeze holds the simulation,
       // not the banner announcing what the freeze was for.
       combo.update(elapsed);
+      announce.update(elapsed);
       hud.update(run);
     }
 

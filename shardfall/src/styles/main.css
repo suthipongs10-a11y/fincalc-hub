@@ -603,11 +603,83 @@ body {
   color: var(--combo);
   -webkit-text-stroke: 0.11em rgba(6, 4, 10, 0.92);
   paint-order: stroke fill;
+  /* Same halving as the score numbers, and for the same reason: this is the
+     biggest number on the screen, so it had the most light to lose in its own
+     counters. Two layers, the wide one kept for the throw onto the rock. */
   text-shadow:
-    0 0 6px var(--combo),
-    0 0 16px var(--combo),
-    0 0 34px var(--combo),
+    0 0 4px var(--combo),
+    0 0 15px var(--combo),
     0 3px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* ----------------------------------------------------------- announce --- */
+
+/*
+ * The name of the world you just fell into, and the buff you just took.
+ *
+ * Below the combo banner, above where the player usually sits: the three loud
+ * transients in this game each get their own band of screen, so two of them
+ * arriving together is a busy screen rather than a broken one.
+ *
+ * No panel behind it on purpose — see Announce.ts. You read it through the
+ * gaps in the letters, and the shaft you are falling down stays visible.
+ */
+.announce {
+  position: absolute;
+  left: 50%;
+  top: 188px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 300px;
+  text-align: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate(-50%, 0);
+  --tone: var(--ore);
+}
+
+.announce[hidden] {
+  display: none;
+}
+
+.announce__title {
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.05em;
+  text-wrap: balance;
+  color: var(--tone);
+  -webkit-text-stroke: 0.11em rgba(6, 4, 10, 0.92);
+  paint-order: stroke fill;
+  /* The same halved aura as the score numbers: enough to throw light on the
+     rock behind, not enough to close up the letters. */
+  text-shadow:
+    0 0 4px var(--tone),
+    0 0 15px var(--tone),
+    0 3px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* A buff is a smaller event than a whole new world, and says so by being
+   smaller. Same component, because it is the same job. */
+.announce[data-kind='buff'] .announce__title {
+  font-size: 21px;
+}
+
+.announce__sub {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--ink);
+  -webkit-text-stroke: 0.2em rgba(6, 4, 10, 0.86);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.9);
+}
+
+.announce__sub[hidden] {
+  display: none;
 }
 
 /* ------------------------------------------------------------ game over --- */
@@ -702,7 +774,17 @@ body {
    under `paint-order`, and the aura is the stack of blurred shadows.
 
    Every colour in the stack comes from --glow, which FloatText sets from the
-   text colour. One value, so a number can never glow a colour it is not. */
+   text colour. One value, so a number can never glow a colour it is not.
+
+   The aura was three layers (4/11/24px) and the owner could not read the
+   digits through it: "เอาเรืองแสงให้ลดลง 50% ครับ มันเยอะเกินไปจนดูตัวเลขไม่ชัด".
+   Measured against the same text with no shadow at all, that stack added 111
+   units of light — and 81% of it landed INSIDE the glyph box, in the hole of
+   the 4 and the two holes of the 8. The aura was not around the number, it was
+   in it. Two layers now, 57 units, 53% of it in the gaps: half the light and
+   half the interference, with the wide 11px layer kept so it still throws a
+   glow onto the rock behind. Re-measure with the scratch glow meter if these
+   values ever move. */
 .float {
   position: absolute;
   left: 0;
@@ -720,9 +802,8 @@ body {
   -webkit-text-stroke: 0.12em rgba(6, 4, 10, 0.92);
   paint-order: stroke fill;
   text-shadow:
-    0 0 4px var(--glow),
+    0 0 3px var(--glow),
     0 0 11px var(--glow),
-    0 0 24px var(--glow),
     0 2px 5px rgba(0, 0, 0, 0.7);
   transform: translate(-1000px, -1000px);
 }

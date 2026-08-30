@@ -205,7 +205,7 @@ export const BIOMES: Biome[] = [
     // The fastest, and the last. It only reads as fast because the water above it was not.
     bpm: 138,
     hazards: [EMBER, STEAM],
-    enemies: ['lavafrog', 'hotrock', 'firespirit', 'firesnake', 'stonegolem'],
+    enemies: ['slagbound', 'hotrock', 'firespirit', 'firesnake', 'stonegolem'],
     crystals: ['crystal.ruby', 'crystal.garnet', 'crystal.obsidian'],
   },
 

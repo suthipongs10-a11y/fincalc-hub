@@ -244,6 +244,17 @@ export class Run {
   prev = { x: 0, y: 0, camY: 0 };
   /** Deepest point reached, in metres. The score. */
   depth = 0;
+  /**
+   * The last biome announced, so a crossing is announced exactly once.
+   *
+   * Seeded with the world a run starts in rather than left empty. Empty needed
+   * a "skip the first call" flag to stop the game announcing FARMLAND over the
+   * title as it left — and that flag also swallowed the first real crossing of
+   * any run that did not begin its life at the top, which is every run a test
+   * or a continue sets up. Naming the starting world removes the special case
+   * instead of guarding it.
+   */
+  private saidBiome = biomeAtM(0).key;
   gems = 0;
   /*
    * Three tallies a run reports when it ends, for the daily missions.
@@ -357,6 +368,25 @@ export class Run {
     return biomeAtM(Math.max(0, this.depth));
   }
 
+  /**
+   * Say so, once, when the shaft crosses into a new world.
+   *
+   * Compared by key rather than by depth band: the world loops, so the same
+   * biome is entered again a thousand metres down, and comparing the metre it
+   * started at would either fire every loop as if it were new or never fire
+   * again. Comparing what you are IN gets both right for free.
+   *
+   * `depth` only ever grows, so this cannot fire twice for one crossing on a
+   * bounce back up. And the world a run opens in is already named, so it never
+   * announces itself over the title screen on its way out.
+   */
+  private announceBiome(): void {
+    const b = this.biome;
+    if (b.key === this.saidBiome) return;
+    this.saidBiome = b.key;
+    this.emit({ t: 'biome', key: b.key, rule: b.special, index: b.index });
+  }
+
   /** How many times round the world the player has been. */
   get loop(): number {
     return loopAtM(Math.max(0, this.depth));
@@ -379,7 +409,24 @@ export class Run {
      * and leaves the shape of the world alone.
      */
     const rich = this.biome.special === 'rich' ? RULES.richPay : 1;
-    this.gems += Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich);
+    const paid = Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich);
+    this.gems += paid;
+    /*
+     * And every one of them says so.
+     *
+     * The owner, playing: "ช่วงแรกๆคะแนนไม่ขึ้น" — the score does not go up
+     * early on. Measured, a beginner's run raised a floating number 0.02 times:
+     * once in fifty runs. Crystals from a pickup, a kill and a stomp all
+     * arrived in silence, because only two of the six paying sites bothered to
+     * emit. Six sites is exactly why: a rule spread across six call sites is a
+     * rule that is missing from four of them.
+     *
+     * So it goes where the money goes. The position is the player rather than
+     * the thing that paid, because the renderer spawns the number over their
+     * head anyway — and a `score` event is now, by construction, impossible to
+     * earn without.
+     */
+    if (paid > 0) this.emit({ t: 'score', x: this.px, y: this.py, n: paid });
   }
 
   private get px(): number {
@@ -1316,11 +1363,8 @@ export class Run {
     const wasGround = p.ground;
     p.ground = moveY(p, this.grid, dt);
     if (p.ground && !wasGround) {
-      if (p.combo > 1) {
-        const paid = p.combo * PROTO.comboGems;
-        this.addGems(paid);
-        this.emit({ t: 'score', x: this.px, y: p.y, n: paid });
-      }
+      // `addGems` raises the number; it does not need telling twice.
+      if (p.combo > 1) this.addGems(p.combo * PROTO.comboGems);
       this.emit({ t: 'land', x: this.px, y: p.y + p.h, combo: p.combo });
       // One landing a zone that does not break the chain, if the run took it.
       if (p.combo > 1 && this.comboSaves > 0) this.comboSaves--;
@@ -1471,6 +1515,7 @@ export class Run {
     // --- camera, depth, water ---
     this.camY = approach(this.camY, p.y - T.H * PROTO.camAnchor, PROTO.camEase, dt);
     this.depth = Math.max(this.depth, depthOf(p));
+    this.announceBiome();
 
     // The rest room is the one place the water stops. That is what makes it a
     // rest rather than a shop counter you are being chased past.
@@ -1956,10 +2001,7 @@ export class Run {
     const kind = rewardAt(combo);
     if (!kind) return;
     const p = this.player;
-    if (kind === 'gems') {
-      this.addGems(PROTO.comboBonusGems);
-      this.emit({ t: 'score', x, y, n: PROTO.comboBonusGems });
-    }
+    if (kind === 'gems') this.addGems(PROTO.comboBonusGems);
     if (kind === 'ammo') {
       p.ammoBonus++;
       p.ammoMax++;
@@ -1972,7 +2014,7 @@ export class Run {
   private collect(it: Item): void {
     const p = this.player;
     if (it.kind === 'gem') {
-      this.addGems(1);
+      this.addGems(PROTO.gemValue);
       if (this.has('crystalammo')) {
         p.ammo = Math.min(p.ammoMax, p.ammo + ZONE.crystalAmmoRounds);
       }

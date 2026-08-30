@@ -224,7 +224,7 @@ describe('what they do, seen from outside', () => {
     const run = standing();
     const { c, r } = feet(run);
     const hearts = run.player.hearts;
-    run.mount = { id: 'mole', name: 'mount.mole', blurb: 'mount.mole.blurb', colour: 0, fromM: 0, digs: false };
+    run.mount = { id: 'auger', name: 'mount.auger', blurb: 'mount.auger.blurb', colour: 0, fromM: 0, digs: false };
     for (let cc = c - 1; cc <= c + 1; cc++) run.grid.set(cc, r, THORN);
     run.step(idle);
     expect(run.player.hearts).toBe(hearts);

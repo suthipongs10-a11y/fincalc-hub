@@ -463,18 +463,25 @@ const giantturtle: Art = {
 // 6. Lava — everything here glows, so these carry an accent colour.
 // ---------------------------------------------------------------------------
 
-const lavafrog: Art = {
+/*
+ * EMBER HOPPER. This was a lava frog — two eyes on stalks and splayed legs —
+ * until the owner asked for the toads to go: "เปลี่ยนพวกคางคก". It kept the
+ * job (it hops, you stomp it) and lost the face: a cracked lump of cooling
+ * magma on two stubby legs, glowing along the fissures. Nothing in the lava
+ * biome needs to be an animal for the biome to read.
+ */
+const slagbound: Art = {
   rows: [
-    '..##........##..',
-    '.#ww#......#ww#.',
-    '.#o##oooooo##o#.',
-    '#OooooooooooooO#',
-    '#oooaaoooaaoooo#',
-    '#oooooooooooooo#',
-    '.#xxxxxxxxxxxx#.',
-    '..##oo####oo##..',
-    '..#oo#..#oo#....',
-    '..###....###....',
+    '.....######.....',
+    '...##OaaaaO##...',
+    '..#OooaooaooO#..',
+    '.#OoooaooaoooO#.',
+    '#Ooooaooooaoooo#',
+    '#oooaooooooooao#',
+    '.#xxaxxxxxxaxx#.',
+    '..##a######a##..',
+    '..#oo#....#oo#..',
+    '..####....####..',
   ],
   accent: FLAME,
 };
@@ -731,123 +738,156 @@ const bomb: Art = {
 };
 
 // ---------------------------------------------------------------------------
-// 7. The creatures you ride. Wide and low, because the player sits on top of
-//    one: anything tall would put a head where the boots go, and the feet line
+// 7. The machines you ride. Wide and low, because the player sits on top of
+//    one: anything tall would put a cab where the boots go, and the feet line
 //    is what every landing in this game is judged by.
+//
+//    These were animals until the owner asked for equipment instead — "แนว
+//    เครื่องมือขุดเจาะ รถหรือยานขุดเจาะ". At sixteen pixels a machine reads by
+//    exactly two things: a hard flat underside (tracks, skids, a hull) and one
+//    working part on the right in the accent colour — a drill head, a scoop,
+//    a magnet, a lamp. That working part is the sprite's whole job: it is what
+//    tells you which rule you just climbed into, from across the shaft, while
+//    falling.
 // ---------------------------------------------------------------------------
 
-const mountMole: Art = {
+/*
+ * The grammar, arrived at by drawing them once and looking at the result: the
+ * first pass gave every machine a rounded hull and a one-pixel working part,
+ * and on screen they were eight coloured blobs — the jack read as a cushion,
+ * the dredger still read as a fish. At sixteen pixels a machine is three things
+ * and it needs all three:
+ *
+ *   a FLAT bottom edge          tracks, wheels or skids. Nothing alive is flat
+ *                               underneath, so this alone kills the animal read
+ *   a CAB                       one white window, which puts a driver in it
+ *   a FAT working part          the drill, dish, scoop or magnet, in the accent
+ *                               colour and at least three pixels across, or it
+ *                               disappears at this size
+ *
+ * The accent is the part that says WHICH machine, so it is always on the right,
+ * always the widest thing outside the hull, and never shares a colour with the
+ * body.
+ */
+
+/** AUGER CRAWLER — tracked, with a drill head. The reason the floor gives way. */
+const mountAuger: Art = {
   rows: [
-    '....######......',
-    '..##OOOOOO##....',
-    '.#OoooooooooO#..',
-    '#Oooooo#woooooO#',
-    '#ooooooooooooaa#',
-    '#Ooooooooooooaa#',
-    '.#xxooooooxxx#..',
-    '..#a##xx##a#....',
-    '..#a#....#a#....',
+    '.###########....',
+    '#OOOOOOOOOOO#...',
+    '#OoooowwoooO#aa.',
+    '#Ooooooooooo#aaa',
+    '#ooooooooooo#aaa',
+    '#xxxxxxxxxxx#aa.',
+    '#O#O#O#O#O#O#...',
+    '.###########....',
   ],
-  accent: 0xffc6d0,
+  accent: 0xdfe6f2,
 };
 
-const mountFrog: Art = {
+/** JUMP JACK — a hull on two hydraulic rams, coiled and about to go. */
+const mountJack: Art = {
   rows: [
-    '..##........##..',
-    '.#wO#......#Ow#.',
-    '.#woo#....#oow#.',
-    '..#ooo####ooo#..',
-    '.#Ooooooooooo#..',
-    '#Oooooooooooox#.',
-    '#ooooooooooo#x#.',
-    '.#x##oooooo#x#..',
-    '..##a#####a##...',
+    '..###########...',
+    '.#OOOOOOOOOO#...',
+    '#OoowwoooooooO#.',
+    '#ooooooooooooo#.',
+    '#xxxxxxxxxxxxx#.',
+    '.#aaa#...#aaa#..',
+    '.#aaa#...#aaa#..',
+    '##aaa##.##aaa##.',
   ],
   accent: 0xf6ffb0,
 };
 
-const mountFirefly: Art = {
+/** SCAN DRONE — hovering, with a survey dish. It finds the hidden stone. */
+const mountScanner: Art = {
   rows: [
-    '...#######......',
-    '..#Owwwwwo#.....',
-    '.#Oowwwwwoo#....',
-    'aaxoooooooooO#..',
-    'aaaxoooooooowo#.',
-    'aaxoooooooooO#..',
-    '..#OoooooooO#...',
-    '...#########....',
+    '..########..aaa.',
+    '.#OOOOOOO#.aaaa.',
+    '#OoowwoooO#aaaaa',
+    '#Ooooooooo#aaaa.',
+    '#ooooooooo#aaa..',
+    '#xxxxxxxxx#.....',
+    '.#a#....#a#.....',
+    '..a......a......',
   ],
   accent: 0xfff6c8,
 };
 
-const mountPangolin: Art = {
+/** PLATE HAULER — overlapping armour the whole way along, on heavy wheels. */
+const mountBulwark: Art = {
   rows: [
-    '.......#####....',
-    '.....##xOxOx##..',
-    '...##xOxOxOxOx#.',
-    '..#xOxOxOxOxO#o#',
-    '.#xOxOxOxOxOx#ow',
-    '#xxOxOxOxOxOx#o#',
-    '.##xOxOxOxOx###.',
-    '...##x##x##x#...',
+    '.#############..',
+    '#xOx#xOx#xOx#O#.',
+    '#xOx#xOx#xOx#Ow#',
+    '#xOx#xOx#xOx#O#.',
+    '#xOx#xOx#xOx#O#.',
+    '#xxxxxxxxxxxxx#.',
+    '#OO#O#O#O#O#OO#.',
+    '.#############..',
   ],
 };
 
-const mountAnt: Art = {
+/** SALVAGE LOADER — a scoop out front. What it digs, it strips for rounds. */
+const mountLoader: Art = {
   rows: [
-    '..#####....###..',
-    '.#OooooO#.#OooO#',
-    '#Ooooooxxxoooo#a',
-    '#ooooooxxxooow#.',
-    '#Ooooooxxxoooo#a',
-    '.#OooooO#.#OooO#',
-    '..#####...#####.',
-    '..#..#....#..#..',
+    '..########..aaa.',
+    '.#OOOOOOO#.aaaa.',
+    '#OoowwoooO#aaaaa',
+    '#Ooooooooo#aaaa.',
+    '#ooooooooo#aaaa.',
+    '#xxxxxxxxx#aaa..',
+    '#OO#O#O#OO#.....',
+    '.##########.....',
   ],
-  accent: 0x6b4326,
+  accent: 0xffc79a,
 };
 
-const mountBeetle: Art = {
+/** MAGNET RIG — the coil drags a crystal to you across a gap you cannot cross. */
+const mountMagrig: Art = {
   rows: [
-    '....######......',
-    '..##OoooooO#....',
-    '.#OooooxooooO#..',
-    '#OooooxxooooO#a#',
-    '#Oooooxxoooow#aa',
-    '#OooooxxooooO#a#',
-    '.#OooooxooooO#..',
-    '..#x#.#x#.#x#...',
+    '..########..aaa.',
+    '.#OOOOOOO#.aa#a.',
+    '#OoowwoooO#aa#..',
+    '#Ooooooooo#aa#..',
+    '#ooooooooo#aa#..',
+    '#xxxxxxxxx#aa#a.',
+    '#O#O#O#O#O#.aaa.',
+    '.##########.....',
   ],
-  accent: 0x8c7a52,
+  accent: 0xff6b6b,
 };
 
-const mountEel: Art = {
+/** DIVE POD — a sealed hull and a screw. The water cannot get into this one. */
+const mountDivepod: Art = {
   rows: [
-    '..........######',
-    '........##Ooooow',
-    '.....####oooooo#',
-    '..###Oooooooo##.',
-    '.#xoooooooo##...',
-    '#xxoooooo##.....',
-    '#xx#####........',
-    '.##.............',
+    '.....########...',
+    '...##OOOOOOO##..',
+    '#a##OowwwoooooO#',
+    'aaa#Oowwwooooooo',
+    '#a##Oooooooooo##',
+    '...##xxxxxxxx#..',
+    '.....########...',
+    '................',
   ],
+  accent: 0xbfe9ff,
 };
 
-const mountOtter: Art = {
+/** PUMP DREDGER — the intake pipe. It empties the shaft behind you as you fall. */
+const mountDredger: Art = {
   rows: [
-    '..........####..',
-    '........##OoooO#',
-    '.....###oooowoo#',
-    '..###Ooooooooo#a',
-    '#Ooooooooooooo#.',
-    '#oooooooooooo#..',
-    '.#xoooooooox#...',
-    '..##x##..##x#...',
+    '.....#########..',
+    'aaa##OOOOOOOOO#.',
+    'aaa#OoowwoooooO#',
+    'aaa#Ooooooooooo#',
+    'aaa#Oooooooooo#.',
+    'aaa##xxxxxxxx#..',
+    '.....#O#..#O#...',
+    '.....###..###...',
   ],
-  accent: 0xfff4d0,
+  accent: 0x9be8ff,
 };
-
 
 // ---------------------------------------------------------------------------
 // 8. Power-ups. Small, because they lie on the floor next to crystals and
@@ -1455,7 +1495,7 @@ export const ART: Record<string, Art> = {
   wallsquid,
   giantturtle,
   // lava
-  lavafrog,
+  slagbound,
   hotrock,
   firespirit,
   firesnake,
@@ -1476,14 +1516,14 @@ export const ART: Record<string, Art> = {
   bomb,
 
   // the creatures you ride
-  'mount.mole': mountMole,
-  'mount.frog': mountFrog,
-  'mount.firefly': mountFirefly,
-  'mount.pangolin': mountPangolin,
-  'mount.ant': mountAnt,
-  'mount.beetle': mountBeetle,
-  'mount.eel': mountEel,
-  'mount.otter': mountOtter,
+  'mount.auger': mountAuger,
+  'mount.jack': mountJack,
+  'mount.scanner': mountScanner,
+  'mount.bulwark': mountBulwark,
+  'mount.loader': mountLoader,
+  'mount.magrig': mountMagrig,
+  'mount.divepod': mountDivepod,
+  'mount.dredger': mountDredger,
 
   // power-ups
   'power.yantra': powYantra,

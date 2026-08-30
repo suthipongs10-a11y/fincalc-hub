@@ -17,9 +17,6 @@ import { WaterRenderer } from './WaterRenderer';
 import { paletteAtM, paletteAtRow } from './palette';
 import type { FloatText } from '@/ui/FloatText';
 
-/** `#rrggbb` for the float text, which is CSS rather than three.js. */
-const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
-
 /**
  * Draws one run. Reads the core, never writes to it — ARCH.md section 1.
  *
@@ -183,7 +180,10 @@ export class GameRenderer {
            * it never does. So the name goes up where it was taken, in its own
            * colour, and the line saying what it does goes to the HUD.
            */
-          this.floats?.add(t(`power.${e.id}`), e.x, e.y - 14, 'name', hex(powerOf(e.id as PowerId).colour));
+          // The name is not floated here any more: `ui/Announce.ts` puts it
+          // across the middle of the screen with the line that says what it
+          // does. A small word lifting off the floor said the same thing worse,
+          // and saying it twice at once is how a screen gets noisy.
           this.juice.ring(e.x, e.y, powerOf(e.id as PowerId).colour);
           this.juice.burst(powerOf(e.id as PowerId).colour);
           this.fx.spark(e.x, e.y, 14, powerOf(e.id as PowerId).colour, 320);
@@ -196,7 +196,6 @@ export class GameRenderer {
         case 'mount':
           // Named for the same reason the power-ups are: it is met once,
           // mid-fall, and the HUD line is easy to miss on the way past.
-          this.floats?.add(t(mountOf(e.id as MountId).name), e.x, e.y - 14, 'name', hex(mountOf(e.id as MountId).colour));
           this.juice.ring(e.x, e.y, mountOf(e.id as MountId).colour);
           this.fx.spark(e.x, e.y, 10, 0xd8ffcf, 260);
           break;

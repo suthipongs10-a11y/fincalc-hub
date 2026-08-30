@@ -109,32 +109,32 @@ describe('finding one', () => {
     run.items.push({
       x: run.player.x + run.player.w / 2,
       y: run.player.y + run.player.h / 2,
-      vx: 0, vy: 0, kind: 'mount', mount: 'mole', got: false,
+      vx: 0, vy: 0, kind: 'mount', mount: 'auger', got: false,
     });
     run.step(idle);
-    expect(run.mount?.id).toBe('mole');
-    expect(run.drain().some((e) => e.t === 'mount' && e.id === 'mole')).toBe(true);
+    expect(run.mount?.id).toBe('auger');
+    expect(run.drain().some((e) => e.t === 'mount' && e.id === 'auger')).toBe(true);
   });
 });
 
 describe('one at a time', () => {
   it('drops the one you are riding when you take another', () => {
     const run = standing();
-    run.mount = mountOf('mole');
+    run.mount = mountOf('auger');
     run.drain();
     run.items.push({
       x: run.player.x + run.player.w / 2,
       y: run.player.y + run.player.h / 2,
-      vx: 0, vy: 0, kind: 'mount', mount: 'frog', got: false,
+      vx: 0, vy: 0, kind: 'mount', mount: 'jack', got: false,
     });
     run.step(idle);
 
-    expect(run.mount?.id).toBe('frog');
+    expect(run.mount?.id).toBe('jack');
     const events = run.drain();
-    expect(events.some((e) => e.t === 'dismount' && e.id === 'mole' && !e.hit)).toBe(true);
+    expect(events.some((e) => e.t === 'dismount' && e.id === 'auger' && !e.hit)).toBe(true);
     // The old one is still in the world, and briefly out of reach — otherwise
     // it would be swallowed again on the same frame it was let go.
-    const dropped = run.items.find((it) => it.kind === 'mount' && it.mount === 'mole');
+    const dropped = run.items.find((it) => it.kind === 'mount' && it.mount === 'auger');
     expect(dropped).toBeDefined();
     expect(dropped?.wait).toBeGreaterThan(0);
   });
@@ -142,7 +142,7 @@ describe('one at a time', () => {
   it('spends the creature on a hit instead of a heart, and throws it clear', () => {
     const run = standing();
     const hearts = run.player.hearts;
-    run.mount = mountOf('mole');
+    run.mount = mountOf('auger');
     run.drain();
     // Rock, landing on the player. Without a creature this costs a heart.
     run.chunks.push({
@@ -155,7 +155,7 @@ describe('one at a time', () => {
     expect(run.player.hearts).toBe(hearts);
     expect(run.mount).toBeNull();
     expect(run.drain().some((e) => e.t === 'dismount' && e.hit)).toBe(true);
-    expect(run.items.some((it) => it.kind === 'mount' && it.mount === 'mole')).toBe(true);
+    expect(run.items.some((it) => it.kind === 'mount' && it.mount === 'auger')).toBe(true);
   });
 
   it('costs a heart once there is nothing left to throw', () => {
@@ -176,7 +176,7 @@ describe('the eight rules, each seen from outside', () => {
     const run = standing();
     const { c, r } = feetCell(run);
     run.grid.set(c, r, DIRT);
-    run.mount = mountOf('mole');
+    run.mount = mountOf('auger');
     run.step(idle);
     expect(run.grid.tile(c, r)).toBe(EMPTY);
 
@@ -189,16 +189,16 @@ describe('the eight rules, each seen from outside', () => {
   });
 
   it('frog: every launch off the floor is bigger', () => {
-    const jumpVy = (mount: 'frog' | null): number => {
+    const jumpVy = (mount: 'jack' | null): number => {
       const run = standing();
       if (mount) run.mount = mountOf(mount);
       run.step({ hold: false, dirX: 0, press: true });
       return run.player.vy;
     };
     const plain = jumpVy(null);
-    const frog = jumpVy('frog');
+    const frog = jumpVy('jack');
     expect(frog).toBeLessThan(plain);
-    expect(frog / plain).toBeCloseTo(mountOf('frog').bounce ?? 1, 1);
+    expect(frog / plain).toBeCloseTo(mountOf('jack').bounce ?? 1, 1);
   });
 
   it('firefly: a hidden block nearby gives itself away, once, without opening', () => {
@@ -207,7 +207,7 @@ describe('the eight rules, each seen from outside', () => {
     const hc = c + 1;
     const hr = r + 2;
     run.grid.set(hc, hr, HIDDEN);
-    run.mount = mountOf('firefly');
+    run.mount = mountOf('scanner');
     run.drain();
 
     run.step(idle);
@@ -223,7 +223,7 @@ describe('the eight rules, each seen from outside', () => {
   it('pangolin: falling rock bounces off', () => {
     const run = standing();
     const hearts = run.player.hearts;
-    run.mount = mountOf('pangolin');
+    run.mount = mountOf('bulwark');
     run.chunks.push({
       x: run.player.x + run.player.w / 2,
       y: run.player.y + run.player.h / 2,
@@ -232,7 +232,7 @@ describe('the eight rules, each seen from outside', () => {
     run.step(idle);
     // Neither the heart nor the creature: armour is not a spare life.
     expect(run.player.hearts).toBe(hearts);
-    expect(run.mount?.id).toBe('pangolin');
+    expect(run.mount?.id).toBe('bulwark');
   });
 
   it('pangolin: a spiked back bounces you off, and stays alive', () => {
@@ -240,7 +240,7 @@ describe('the eight rules, each seen from outside', () => {
     // gun exists (GDD section 5). Armour removes the damage and nothing else:
     // a creature that turned a porcupine into a stomp would delete one of the
     // five jobs the whole bestiary is built from.
-    const drop = (mount: 'pangolin' | null) => {
+    const drop = (mount: 'bulwark' | null) => {
       const run = standing();
       const p = run.player;
       p.y -= 60;
@@ -266,7 +266,7 @@ describe('the eight rules, each seen from outside', () => {
     const bare = drop(null);
     expect(bare.lost).toBe(1);
 
-    const scaled = drop('pangolin');
+    const scaled = drop('bulwark');
     expect(scaled.lost).toBe(0);
     /*
      * And still being ridden — this is the assertion that makes the test
@@ -278,7 +278,7 @@ describe('the eight rules, each seen from outside', () => {
      * for exactly that reason; only the creature still being under your feet
      * separates "bounced off" from "that one cost me the pangolin".
      */
-    expect(scaled.riding).toBe('pangolin');
+    expect(scaled.riding).toBe('bulwark');
     // And sideways, not straight up. Straight up is a trampoline: the body
     // comes down on the same spiked back and does it again forever, which is
     // how twenty-three runs in six hundred ended on one stationary porcupine.
@@ -293,7 +293,7 @@ describe('the eight rules, each seen from outside', () => {
     const run = standing();
     const { c, r } = feetCell(run);
     run.player.ammo = 1;
-    run.mount = mountOf('ant');
+    run.mount = mountOf('loader');
     run.grid.set(c, r + 2, DIRT);
     run.breakTile(c, r + 2);
     expect(run.player.ammo).toBe(2);
@@ -307,7 +307,7 @@ describe('the eight rules, each seen from outside', () => {
 
   it('beetle: crystals come from further than an arm away', () => {
     const far = PROTO.pickupRadius * 2;
-    const collect = (mount: 'beetle' | null): number => {
+    const collect = (mount: 'magrig' | null): number => {
       const run = standing();
       if (mount) run.mount = mountOf(mount);
       const gems = run.gems;
@@ -320,11 +320,11 @@ describe('the eight rules, each seen from outside', () => {
       return run.gems - gems;
     };
     expect(collect(null)).toBe(0);
-    expect(collect('beetle')).toBeGreaterThan(0);
+    expect(collect('magrig')).toBeGreaterThan(0);
   });
 
   it('eel: the air meter does not run down under water', () => {
-    const air = (mount: 'eel' | null): number => {
+    const air = (mount: 'divepod' | null): number => {
       const run = standing();
       // Deep enough to be in the drowning biome, which is the only place the
       // meter means anything.
@@ -336,11 +336,11 @@ describe('the eight rules, each seen from outside', () => {
       return run.player.air;
     };
     expect(air(null)).toBeLessThan(RULES.air.max);
-    expect(air('eel')).toBe(RULES.air.max);
+    expect(air('divepod')).toBe(RULES.air.max);
   });
 
   it('otter: the water climbs more slowly', () => {
-    const climb = (mount: 'otter' | null): number => {
+    const climb = (mount: 'dredger' | null): number => {
       const run = standing();
       run.depth = 200;
       if (mount) run.mount = mountOf(mount);
@@ -349,7 +349,7 @@ describe('the eight rules, each seen from outside', () => {
       return run.waterY - from;
     };
     const plain = climb(null);
-    const otter = climb('otter');
+    const otter = climb('dredger');
     expect(plain).toBeGreaterThan(0);
     expect(otter).toBeGreaterThan(0);
     expect(otter).toBeLessThan(plain);
