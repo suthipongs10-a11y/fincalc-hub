@@ -1005,6 +1005,424 @@ const powGiant: Art = {
  * them as something else, which is the exact failure this whole change is
  * meant to fix.
  */
+
+// ---------------------------------------------------------------------------
+// 7-12. The crystal depths. Everything down here is faceted rather than furry:
+// hard edges, a lit facet and a shaded one, so a creature reads as grown out of
+// the wall it is standing on. Same five roles as every biome above.
+// ---------------------------------------------------------------------------
+
+const sporehop: Art = {
+  rows: [
+    '....####....',
+    '..##OOOO##..',
+    '.#OoooooooO#',
+    '#Oooowooooo#',
+    '#ooooooooox#',
+    '.#xxxxxxxx#.',
+    '..#o#..#o#..',
+    '..##....##..',
+  ],
+};
+
+const thornpod: Art = {
+  rows: [
+    '..#..#..#..#',
+    '.###.##.###.',
+    '#O#o#o#o#o#O',
+    '#OOOOOOOOOO#',
+    '#oooowoooooo',
+    '#oooooooooo#',
+    '.#xxxxxxxx#.',
+    '..##.##.##..',
+  ],
+};
+
+const sporemoth: Art = {
+  rows: [
+    '.##......##.',
+    '#OO##..##OO#',
+    '#oooo##oooo#',
+    '.#oo#ww#oo#.',
+    '..###oo###..',
+    '....#oo#....',
+    '....#xx#....',
+    '.....##.....',
+  ],
+};
+
+const vinecrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#ooowoo#',
+    '#oooooo#',
+    '.#o##o#.',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#oooooo#',
+    '.#o##o#.',
+    '.#oooo#.',
+    '..#xx#..',
+    '...##...',
+  ],
+};
+
+const mossgolem: Art = {
+  rows: [
+    '..##....##..',
+    '.#Oo####oO#.',
+    '#OooOOOOooO#',
+    '#oowoooowoo#',
+    '#oooooooooo#',
+    '#xoooooooox#',
+    '.#xxxxxxxx#.',
+    '.#o#....#o#.',
+    '.###....###.',
+  ],
+};
+
+const rosebeetle: Art = {
+  rows: [
+    '...######...',
+    '..#OOOOOO#..',
+    '.#OoooooooO#',
+    '#Ooooowooooo',
+    '#oo#oooo#oo#',
+    '#oooooooooo#',
+    '.#xxxxxxxx#.',
+    '..#.#..#.#..',
+  ],
+};
+
+const shardquill: Art = {
+  rows: [
+    '.#.#.#.#.#.#',
+    '###########.',
+    '#OOOOOOOOO#.',
+    '#oooowoooo##',
+    '#ooooooooo#o',
+    '#xxxxxxxxx#.',
+    '.##.##.##...',
+  ],
+};
+
+const prismbat: Art = {
+  rows: [
+    '#o#......#o#',
+    '#oo#....#oo#',
+    '#ooo####ooo#',
+    '.#OOwwwwOO#.',
+    '..#oooooo#..',
+    '...#xxxx#...',
+    '....#..#....',
+  ],
+};
+
+const rosecrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#Ooowo##',
+    '#oooooo#',
+    '#o#oo#o#',
+    '.#oooo#.',
+    '#o#oo#o#',
+    '.#oooo#.',
+    '.#xxxx#.',
+    '..#oo#..',
+    '..#..#..',
+  ],
+};
+
+const geodeshell: Art = {
+  rows: [
+    '...######...',
+    '..#OOOOOO#..',
+    '.#O######O#.',
+    '#Oo#wwww#oO#',
+    '#oo#oooo#oo#',
+    '#ooo####ooo#',
+    '#xoooooooox#',
+    '.#xxxxxxxx#.',
+    '..##....##..',
+  ],
+};
+
+const driftjelly: Art = {
+  rows: [
+    '...####.....',
+    '..#OOOO#....',
+    '.#OooooooO#.',
+    '#Ooowooooo#.',
+    '#ooooooooo#.',
+    '.#xx##xx#x#.',
+    '.#o#.#o#.#o#',
+    '..#...#...#.',
+  ],
+};
+
+const voidurchin: Art = {
+  rows: [
+    '..#..#..#...',
+    '#.###.##.#.#',
+    '.#OOOOOOO#..',
+    '#OooooooooO#',
+    '#oowoooowoo#',
+    '.#ooooooo#..',
+    '#.#xxxxx#.#.',
+    '..#..#..#...',
+  ],
+};
+
+const nullmoth: Art = {
+  rows: [
+    '.##......##.',
+    '#OO#....#OO#',
+    '#ooo#..#ooo#',
+    '.#oo####oo#.',
+    '..#owwwwo#..',
+    '...#oooo#...',
+    '...#xxxx#...',
+    '....####....',
+  ],
+};
+
+const gravcrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#Oooooo#',
+    '#oow#oo#',
+    '.#oooo#.',
+    '#o#oo#o#',
+    '#.#oo#.#',
+    '.#oooo#.',
+    '.#xxxx#.',
+    '#o#oo#o#',
+    '..####..',
+  ],
+};
+
+const amethystbrute: Art = {
+  rows: [
+    '..#....#....',
+    '.###..###...',
+    '#OOO##OOO#..',
+    '#OooooooO##.',
+    '#oowoooooo#o',
+    '#oooooooooo#',
+    '#xoooooooox#',
+    '.#xxxxxxxx#.',
+    '.##.####.##.',
+  ],
+};
+
+const emberhop: Art = {
+  rows: [
+    '....####....',
+    '..##OOOO##..',
+    '.#OoooooooO#',
+    '#Ooowoooooo#',
+    '#ooooooooox#',
+    '.#xxxxxxx#..',
+    '..#o#.#o#...',
+    '..##...##...',
+  ],
+};
+
+const cinderquill: Art = {
+  rows: [
+    '.#..#..#..#.',
+    '###.###.###.',
+    '#O#o#o#o#o#.',
+    '#OOOOOOOOO##',
+    '#oooowooooo#',
+    '#ooooooooo#o',
+    '.#xxxxxxx#..',
+    '..##.#.##...',
+  ],
+};
+
+const ashkite: Art = {
+  rows: [
+    '#oo#......#o',
+    '#ooo##..##oo',
+    '.#oooo##ooo#',
+    '..#OOwwwwO#.',
+    '...#oooooo#.',
+    '....#xxxx#..',
+    '.....####...',
+  ],
+};
+
+const ventcrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#Ooowoo#',
+    '#oooooo#',
+    '.#o##o#.',
+    '#oooooo#',
+    '#o#oo#o#',
+    '.#oooo#.',
+    '.#xxxx#.',
+    '#oooooo#',
+    '..#..#..',
+  ],
+};
+
+const amberhusk: Art = {
+  rows: [
+    '..########..',
+    '.#OOOOOOOO#.',
+    '#OooooooooO#',
+    '#oowoooowoo#',
+    '#oooooooooo#',
+    '#o########o#',
+    '#xoooooooox#',
+    '.#xxxxxxxx#.',
+    '..#.#..#.#..',
+  ],
+};
+
+const gildedmite: Art = {
+  rows: [
+    '...######...',
+    '..#OOOOOO#..',
+    '.#OoooooooO#',
+    '#Ooowooowoo#',
+    '#oooooooooo#',
+    '.#xxxxxxxx#.',
+    '..#.#..#.#..',
+    '..#.#..#.#..',
+  ],
+};
+
+const goldspine: Art = {
+  rows: [
+    '..#.#..#.#..',
+    '.###.##.###.',
+    '#OOOOOOOOOO#',
+    '#OooooooooO#',
+    '#oowoooowoo#',
+    '#oooooooooo#',
+    '.#xxxxxxxx#.',
+    '..##.##.##..',
+  ],
+};
+
+const coinmoth: Art = {
+  rows: [
+    '..##....##..',
+    '.#OO#..#OO#.',
+    '#Oooo##oooO#',
+    '#ooo#ww#ooo#',
+    '.#o#oooo#o#.',
+    '...#oooo#...',
+    '...#xxxx#...',
+    '....####....',
+  ],
+};
+
+const bullioncrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#OooooO#',
+    '#oow#oo#',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#OooooO#',
+    '#oooooo#',
+    '.#xxxx#.',
+    '#oooooo#',
+    '..#oo#..',
+  ],
+};
+
+const goldenidol: Art = {
+  rows: [
+    '....####....',
+    '..##OOOO##..',
+    '.#OoooooooO#',
+    '#OowoooowoO#',
+    '#oooooooooo#',
+    '#o#oooooo#o#',
+    '#xoooooooox#',
+    '.#xxxxxxxx#.',
+    '.####..####.',
+  ],
+};
+
+const glasshop: Art = {
+  rows: [
+    '.....##.....',
+    '...##OO##...',
+    '..#OooooO#..',
+    '.#Ooowoooo#.',
+    '#OooooooooO#',
+    '#ooooooooox#',
+    '.#xxxxxxx#..',
+    '..#o#.#o#...',
+  ],
+};
+
+const prismquill: Art = {
+  rows: [
+    '..#..#..#...',
+    '.###.##.###.',
+    '#O#O#O#O#O#.',
+    '#OOOOOOOOO##',
+    '#ooowooooo#o',
+    '#ooooooooo#.',
+    '.#xxxxxxx#..',
+    '..##.##.##..',
+  ],
+};
+
+const glasswing: Art = {
+  rows: [
+    '#o#........#',
+    '#ooo#....#oo',
+    '.#oooo##ooo#',
+    '..#OOwwwwO#.',
+    '..#oooooooo#',
+    '...#xxxxxx#.',
+    '....##..##..',
+  ],
+};
+
+const clearcrawler: Art = {
+  rows: [
+    '..####..',
+    '.#OOOO#.',
+    '#Ooowo##',
+    '#oooooo#',
+    '.#o##o#.',
+    '.#oooo#.',
+    '#o#oo#o#',
+    '.#oooo#.',
+    '.#xxxx#.',
+    '#o#oo#o#',
+    '..#..#..',
+  ],
+};
+
+const crystalward: Art = {
+  rows: [
+    '.....##.....',
+    '...##OO##...',
+    '..#OooooO#..',
+    '.#Oooooooo#.',
+    '#OowoooowoO#',
+    '#oooooooooo#',
+    '#o#oooooo#o#',
+    '.#xxxxxxxx#.',
+    '..##....##..',
+  ],
+};
+
 export const ART: Record<string, Art> = {
   // farmland
   worm,
@@ -1076,6 +1494,14 @@ export const ART: Record<string, Art> = {
   'power.pocketbomb': powBomb,
   'power.star': powStar,
   'power.giant': powGiant,
+
+  // the crystal depths
+  sporehop, thornpod, sporemoth, vinecrawler, mossgolem,
+  rosebeetle, shardquill, prismbat, rosecrawler, geodeshell,
+  driftjelly, voidurchin, nullmoth, gravcrawler, amethystbrute,
+  emberhop, cinderquill, ashkite, ventcrawler, amberhusk,
+  gildedmite, goldspine, coinmoth, bullioncrawler, goldenidol,
+  glasshop, prismquill, glasswing, clearcrawler, crystalward,
   'power.vessel': powVessel,
   'power.mend': powMend,
   'power.ward': powWard,

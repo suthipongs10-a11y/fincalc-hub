@@ -317,6 +317,54 @@ export const RULES = {
    */
   slipperyGrip: 3.5,
 
+  // --- the crystal depths ---
+  /**
+   * Green: seconds before broken soil grows back.
+   *
+   * Long enough that a shaft you dug is still there when you fall down it, and
+   * short enough that a shaft you dug two rooms ago is not. It is the one rule
+   * in the game that punishes going back up.
+   */
+  regrowAfter: 6,
+  /** Rose: how many times a shot rings off the crystal before it stops. */
+  ringBounces: 2,
+  /** Amethyst: gravity, as a fraction of the usual. */
+  weightlessG: 0.42,
+  /**
+   * Amber: how hard the vents blow across the shaft, px/s per second.
+   *
+   * Sideways, and that is the whole design note. This rule was an UPDRAFT
+   * first, and the bot answered in one gate: a thousand runs, not one past
+   * 1081 m — which is exactly where this biome starts. Anything that opposes
+   * the fall can stop it, and a depth you cannot descend is the bottom of the
+   * game rather than a place in it. Making the boots beat it did not help
+   * either, because ammunition runs out and then the shaft is shut again.
+   *
+   * A crosswind cannot do that. It never touches vertical speed, so the fall
+   * always works; what it costs is the thing this game is actually about,
+   * which is arriving over the gap you meant to.
+   */
+  gustPush: 520,
+  /** Rows per band before the wind swaps sides. */
+  gustBand: 6,
+  /**
+   * Gold: every crystal is worth this many.
+   *
+   * The payout, not the placement. Scattering extra gem tiles through the gold
+   * floor broke the generator's own rule that crystals come in seams — and a
+   * depth whose treasure looks like a bug is not a treasure depth.
+   */
+  richPay: 3,
+  /**
+   * Clear crystal: how far a break cracks its neighbours.
+   *
+   * Crystal is brittle, so one hit runs through it. This replaced an invisible
+   * floor, which read well on paper and quietly broke the promise the whole
+   * game rests on: every layer has a free way down you can SEE. A gap you
+   * cannot tell from a hidden block is not a way down, it is a coin toss.
+   */
+  glassyCrack: 1,
+
   /** Underwater. Seconds of air, and what running out costs. */
   air: { max: 20, damageEvery: 2.2, warnAt: 6 },
 

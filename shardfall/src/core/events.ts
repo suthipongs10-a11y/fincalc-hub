@@ -47,6 +47,8 @@ export type RunEvent =
   | { t: 'rest'; zone: number; offer: string[] }
   /** A run was paid for and resumed where it ended. */
   | { t: 'revive'; x: number; y: number }
+  /** The green depth closed a hole you dug. */
+  | { t: 'regrow'; x: number; y: number }
   /** An upgrade was taken. */
   | { t: 'upgrade'; id: string }
   /** Something was bought in the shop. */

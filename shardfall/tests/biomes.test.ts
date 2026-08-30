@@ -44,7 +44,9 @@ function tilesInZone(zone: number, seed = 5, seeds = 6): Set<number> {
 
 describe('biomes', () => {
   it('ships the six v1.0 asks for, one per zone', () => {
-    expect(BIOMES.length).toBe(6);
+    // Six in v1.0, twelve once the owner asked for the crystal depths. The
+    // shape of the list is what this file is about, not its length.
+    expect(BIOMES.length).toBeGreaterThanOrEqual(6);
     BIOMES.forEach((b, i) => expect(b.index).toBe(i));
   });
 
@@ -69,7 +71,7 @@ describe('biomes', () => {
       all.push(...b.enemies);
     }
     expect(new Set(all).size).toBe(BIOMES.length * 5);
-    expect(all.length).toBe(30);
+    expect(all.length).toBe(BIOMES.length * 5);
   });
 
   it('gives every biome its own palette and crystals', () => {
@@ -105,10 +107,16 @@ describe('biomes', () => {
     }
   });
 
+  /*
+   * Written against the LENGTH of the world rather than against six, because
+   * the world got longer: the first pass now runs to twelve biomes and the
+   * loop starts after the last of them, wherever that is.
+   */
   it('counts loops and speeds enemies up by a fifth each time', () => {
+    const last = BIOMES.length;
     expect(loopAtM(0)).toBe(0);
-    expect(loopAtM(T.ZONE_M * 5)).toBe(0);
-    expect(loopAtM(T.ZONE_M * 6)).toBe(1);
+    expect(loopAtM(T.ZONE_M * (last - 1))).toBe(0);
+    expect(loopAtM(T.ZONE_M * last)).toBe(1);
     expect(loopSpeed(0)).toBe(1);
     expect(loopSpeed(1)).toBeCloseTo(1.2);
   });

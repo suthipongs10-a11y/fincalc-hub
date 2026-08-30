@@ -99,6 +99,62 @@ const list: EnemyDef[] = [
   { key: 'firespirit', name: 'enemy.firespirit', role: 'flier', hp: 1, speed: 1.3, w: 20, h: 22, colour: 0xffca28, ghost: true, chases: true },
   { key: 'firesnake', name: 'enemy.firesnake', role: 'wall', hp: 2, speed: 1.4, w: 14, h: 30, colour: 0xffe2c0 },
   { key: 'stonegolem', name: 'enemy.stonegolem', role: 'tank', hp: 5, speed: 0.5, w: 34, h: 32, colour: 0xd8b48c, crumbles: true, bounty: 4 },
+
+  /*
+   * --- the crystal depths, biomes 7 to 12 ---
+   *
+   * Six more worlds, asked for by colour: "ทำด่านเพิ่ม เป็นพวกคริสตัลสีเขียว
+   * ชมพู ม่วง ส้ม ทอง ฟ้า ให้ยาวมากขึ้น". Same five roles as every biome above,
+   * because the roles are the game's vocabulary and a seventh would be a new
+   * thing to learn 700 m down rather than a new place; what changes is who
+   * fills them, what the floor is made of, and the one rule of the depth.
+   *
+   * They are tougher than the first six across the board, which is the point of
+   * being below them — but tougher by hit points and speed, never by a new
+   * trick the player has no answer to.
+   */
+
+  // --- 7. sporebloom: green crystal, and the soil closes behind you ---
+  { key: 'sporehop', name: 'enemy.sporehop', role: 'stomp', hp: 2, speed: 1.1, w: 20, h: 18, colour: 0x8ce68c, hops: true },
+  { key: 'thornpod', name: 'enemy.thornpod', role: 'spike', hp: 3, speed: 1.0, w: 22, h: 20, colour: 0x6fd47a },
+  { key: 'sporemoth', name: 'enemy.sporemoth', role: 'flier', hp: 2, speed: 1.3, w: 20, h: 16, colour: 0xb9f5a8 },
+  { key: 'vinecrawler', name: 'enemy.vinecrawler', role: 'wall', hp: 3, speed: 1.2, w: 16, h: 26, colour: 0x7fe0a0 },
+  { key: 'mossgolem', name: 'enemy.mossgolem', role: 'tank', hp: 5, speed: 0.6, w: 28, h: 24, colour: 0x9ad8a0, crumbles: true },
+
+  // --- 8. rose crystal: shots ring off the walls here ---
+  { key: 'rosebeetle', name: 'enemy.rosebeetle', role: 'stomp', hp: 2, speed: 1.2, w: 22, h: 18, colour: 0xffa8c8 },
+  { key: 'shardquill', name: 'enemy.shardquill', role: 'spike', hp: 3, speed: 1.1, w: 22, h: 20, colour: 0xff8fb8 },
+  { key: 'prismbat', name: 'enemy.prismbat', role: 'flier', hp: 2, speed: 1.5, w: 20, h: 14, colour: 0xffc4dc },
+  { key: 'rosecrawler', name: 'enemy.rosecrawler', role: 'wall', hp: 3, speed: 1.3, w: 16, h: 26, colour: 0xff9fd0 },
+  { key: 'geodeshell', name: 'enemy.geodeshell', role: 'tank', hp: 6, speed: 0.5, w: 28, h: 24, colour: 0xffb0c0, armored: true },
+
+  // --- 9. amethyst void: almost no gravity ---
+  { key: 'driftjelly', name: 'enemy.driftjelly', role: 'stomp', hp: 2, speed: 0.9, w: 20, h: 20, colour: 0xc9a8ff },
+  { key: 'voidurchin', name: 'enemy.voidurchin', role: 'spike', hp: 3, speed: 1.0, w: 22, h: 22, colour: 0xb48cff },
+  { key: 'nullmoth', name: 'enemy.nullmoth', role: 'flier', hp: 2, speed: 1.4, w: 20, h: 16, colour: 0xdcc4ff },
+  { key: 'gravcrawler', name: 'enemy.gravcrawler', role: 'wall', hp: 3, speed: 1.2, w: 16, h: 26, colour: 0xc4aeff },
+  { key: 'amethystbrute', name: 'enemy.amethystbrute', role: 'tank', hp: 6, speed: 0.6, w: 28, h: 26, colour: 0xbfa0ff, enrage: true },
+
+  // --- 10. amber vents: the whole shaft breathes upward ---
+  { key: 'emberhop', name: 'enemy.emberhop', role: 'stomp', hp: 2, speed: 1.2, w: 20, h: 18, colour: 0xffb347, hops: true },
+  { key: 'cinderquill', name: 'enemy.cinderquill', role: 'spike', hp: 3, speed: 1.1, w: 22, h: 20, colour: 0xffb060 },
+  { key: 'ashkite', name: 'enemy.ashkite', role: 'flier', hp: 2, speed: 1.6, w: 22, h: 14, colour: 0xffd9a0 },
+  { key: 'ventcrawler', name: 'enemy.ventcrawler', role: 'wall', hp: 3, speed: 1.3, w: 16, h: 26, colour: 0xffb877 },
+  { key: 'amberhusk', name: 'enemy.amberhusk', role: 'tank', hp: 6, speed: 0.5, w: 28, h: 24, colour: 0xffc880, splits: 2 },
+
+  // --- 11. gold seam: every block pays, and every block is harder ---
+  { key: 'gildedmite', name: 'enemy.gildedmite', role: 'stomp', hp: 3, speed: 1.2, w: 20, h: 18, colour: 0xffd76a, bounty: 3 },
+  { key: 'goldspine', name: 'enemy.goldspine', role: 'spike', hp: 4, speed: 1.1, w: 22, h: 20, colour: 0xffc94a, bounty: 3 },
+  { key: 'coinmoth', name: 'enemy.coinmoth', role: 'flier', hp: 2, speed: 1.5, w: 20, h: 16, colour: 0xffe9a0, bounty: 3 },
+  { key: 'bullioncrawler', name: 'enemy.bullioncrawler', role: 'wall', hp: 4, speed: 1.2, w: 16, h: 26, colour: 0xffd98c },
+  { key: 'goldenidol', name: 'enemy.goldenidol', role: 'tank', hp: 7, speed: 0.4, w: 28, h: 26, colour: 0xffdf94, bounty: 8 },
+
+  // --- 12. clear crystal: some of the floor is not there until you touch it ---
+  { key: 'glasshop', name: 'enemy.glasshop', role: 'stomp', hp: 3, speed: 1.3, w: 20, h: 18, colour: 0xa8e8ff, hops: true },
+  { key: 'prismquill', name: 'enemy.prismquill', role: 'spike', hp: 4, speed: 1.2, w: 22, h: 20, colour: 0x8cd8ff },
+  { key: 'glasswing', name: 'enemy.glasswing', role: 'flier', hp: 2, speed: 1.7, w: 22, h: 14, colour: 0xc8f0ff },
+  { key: 'clearcrawler', name: 'enemy.clearcrawler', role: 'wall', hp: 4, speed: 1.4, w: 16, h: 26, colour: 0x9ce0ff, ghost: true },
+  { key: 'crystalward', name: 'enemy.crystalward', role: 'tank', hp: 7, speed: 0.5, w: 28, h: 26, colour: 0xb0ecff, armored: true },
 ];
 
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries(

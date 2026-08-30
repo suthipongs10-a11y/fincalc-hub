@@ -39,8 +39,14 @@ const run = (e: Enemy, w: EnemyWorld, seconds: number, dt = 1 / 120): void => {
 };
 
 describe('the roster', () => {
-  it('is thirty: five roles in each of six biomes', () => {
-    expect(ENEMY_KEYS.length).toBe(30);
+  /*
+   * Five roles in every biome, whatever the biome count is. The number moved
+   * from thirty to sixty when the crystal depths went in; what must not move
+   * is that each depth fields one of each role, because the roles are how a
+   * player reads a creature they have never seen before.
+   */
+  it('fields five roles in every biome', () => {
+    expect(ENEMY_KEYS.length).toBe(BIOMES.length * 5);
     for (const biome of BIOMES) {
       const roles = biome.enemies.map((k) => enemyDef(k).role).sort();
       expect(roles, biome.key).toEqual(['flier', 'spike', 'stomp', 'tank', 'wall']);
@@ -49,7 +55,7 @@ describe('the roster', () => {
 
   it('gives every one its own name, colour and size', () => {
     const names = new Set(Object.values(ENEMIES).map((d) => d.name));
-    expect(names.size).toBe(30);
+    expect(names.size).toBe(ENEMY_KEYS.length);
     for (const d of Object.values(ENEMIES)) {
       expect(d.w, d.key).toBeGreaterThan(8);
       expect(d.h, d.key).toBeGreaterThan(8);

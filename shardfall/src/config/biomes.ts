@@ -32,7 +32,29 @@ export type SpecialRule =
   /** Underwater: an air meter, refilled by bubbles. */
   | 'drowning'
   /** Lava: some blocks are hot and standing on one burns. */
-  | 'scorching';
+  | 'scorching'
+  /*
+   * --- the crystal depths ---
+   *
+   * Six rules for six new worlds, and every one of them deliberately reuses
+   * machinery the game already has and has already tested: a gravity scale, a
+   * constant lift like the bubble columns', a bounce like the bouncer's, a
+   * block that hides like the hidden ones, a payout roll like the crystal
+   * veins', and a timer that puts a tile back. Inventing six new systems 700 m
+   * down is how a game gets six new kinds of bug instead of six new places.
+   */
+  /** Green: broken soil grows back, so a shaft you dug does not stay dug. */
+  | 'regrowing'
+  /** Rose: shots ring off the crystal instead of stopping in it. */
+  | 'ringing'
+  /** Amethyst: barely any gravity — you float rather than fall. */
+  | 'weightless'
+  /** Amber: the vents blow across the shaft, so lining up with a gap is work. */
+  | 'gusty'
+  /** Gold: every block pays, and every block is a grade harder. */
+  | 'rich'
+  /** Clear crystal: some of the floor is invisible until something touches it. */
+  | 'glassy';
 
 export interface BiomePalette {
   sky: number;
@@ -185,6 +207,125 @@ export const BIOMES: Biome[] = [
     hazards: [EMBER, STEAM],
     enemies: ['lavafrog', 'hotrock', 'firespirit', 'firesnake', 'stonegolem'],
     crystals: ['crystal.ruby', 'crystal.garnet', 'crystal.obsidian'],
+  },
+
+  /*
+   * The crystal depths, 720 m and below.
+   *
+   * The owner named them by colour — "คริสตัลสีเขียว ชมพู ม่วง ส้ม ทอง ฟ้า" —
+   * and asked for them because runs did not go far enough. They double the
+   * first pass from 720 m to 1,440 m, which only matters because the same
+   * session raised the heart ceiling: the bot's mean run was 840 m, so before
+   * that change most players would never have seen any of this.
+   *
+   * The tempo keeps zig-zagging rather than climbing, for the reason written at
+   * the top of this file: a score that only accelerates has nothing left by
+   * the bottom.
+   */
+  {
+    key: 'biome.sporebloom',
+    index: 6,
+    palette: {
+      sky: 0x0f2418, deep: 0x081409,
+      dirt: 0x4e7a3c, dirtDark: 0x2c4a22, stone: 0x86a884, enemy: 0x8ce68c,
+    },
+    rock: [0.35, 0.4, 0.25],
+    packed: 0.4,
+    rockiness: 0.36,
+    special: 'regrowing',
+    // Quick and nervous, because standing still is what this depth punishes.
+    bpm: 126,
+    hazards: [THORN, WEB],
+    enemies: ['sporehop', 'thornpod', 'sporemoth', 'vinecrawler', 'mossgolem'],
+    crystals: ['crystal.jade', 'crystal.peridot', 'crystal.malachite'],
+  },
+  {
+    key: 'biome.rose',
+    index: 7,
+    palette: {
+      sky: 0x2a1220, deep: 0x180a13,
+      dirt: 0xa8546e, dirtDark: 0x662f43, stone: 0xd8a8bc, enemy: 0xffa8c8,
+    },
+    rock: [0.3, 0.43, 0.27],
+    packed: 0.35,
+    rockiness: 0.38,
+    special: 'ringing',
+    bpm: 102,
+    hazards: [ICESPIKE, MIRAGE],
+    enemies: ['rosebeetle', 'shardquill', 'prismbat', 'rosecrawler', 'geodeshell'],
+    crystals: ['crystal.rose', 'crystal.rhodonite', 'crystal.spinel'],
+  },
+  {
+    key: 'biome.amethyst',
+    index: 8,
+    palette: {
+      sky: 0x1d1030, deep: 0x100820,
+      dirt: 0x7654ad, dirtDark: 0x3d2860, stone: 0xa892cc, enemy: 0xc9a8ff,
+    },
+    rock: [0.3, 0.41, 0.29],
+    packed: 0.35,
+    rockiness: 0.4,
+    special: 'weightless',
+    // The slowest thing in the game. Everything here already hangs in the air.
+    bpm: 60,
+    hazards: [JET, STEAM],
+    enemies: ['driftjelly', 'voidurchin', 'nullmoth', 'gravcrawler', 'amethystbrute'],
+    crystals: ['crystal.sugilite', 'crystal.charoite', 'crystal.fluorite'],
+  },
+  {
+    key: 'biome.amber',
+    index: 9,
+    palette: {
+      sky: 0x2e1c0c, deep: 0x1a1006,
+      dirt: 0xb87a2e, dirtDark: 0x6e451a, stone: 0xd8b078, enemy: 0xffb347,
+    },
+    rock: [0.3, 0.39, 0.31],
+    packed: 0.35,
+    rockiness: 0.42,
+    special: 'gusty',
+    bpm: 144,
+    hazards: [EMBER, MUD],
+    enemies: ['emberhop', 'cinderquill', 'ashkite', 'ventcrawler', 'amberhusk'],
+    crystals: ['crystal.amber', 'crystal.citrine', 'crystal.sunstone'],
+  },
+  {
+    key: 'biome.gold',
+    index: 10,
+    palette: {
+      sky: 0x2c2408, deep: 0x181305,
+      // Darker than gold wants to be, and measured rather than chosen: at
+      // #b89530 this was the lightest soil in the game, and the contrast test
+      // caught a LAVA creature disappearing on it (1.04 against a bar of 1.3)
+      // — anything can be thrown into any biome, so the palette is held to
+      // every creature, not only its own five.
+      dirt: 0x9c7d1c, dirtDark: 0x5e4a10, stone: 0xe0c878, enemy: 0xffd76a,
+    },
+    // The hardest floor in the game, which is the price of the payout.
+    rock: [0.22, 0.45, 0.33],
+    packed: 0.5,
+    rockiness: 0.44,
+    special: 'rich',
+    bpm: 90,
+    hazards: [THORN, ICESPIKE],
+    enemies: ['gildedmite', 'goldspine', 'coinmoth', 'bullioncrawler', 'goldenidol'],
+    crystals: ['crystal.gold', 'crystal.electrum', 'crystal.topaz'],
+  },
+  {
+    key: 'biome.clear',
+    index: 11,
+    palette: {
+      sky: 0x0c2430, deep: 0x06141c,
+      dirt: 0x3f7f9e, dirtDark: 0x224a5e, stone: 0xa8d8ec, enemy: 0xa8e8ff,
+    },
+    rock: [0.25, 0.4, 0.35],
+    packed: 0.4,
+    rockiness: 0.46,
+    special: 'glassy',
+    // The deepest, and the fastest. It is the last thing the first pass says.
+    bpm: 156,
+    hazards: [MIRAGE, JET],
+    enemies: ['glasshop', 'prismquill', 'glasswing', 'clearcrawler', 'crystalward'],
+    crystals: ['crystal.clear', 'crystal.moonstone', 'crystal.selenite'],
   },
 ];
 

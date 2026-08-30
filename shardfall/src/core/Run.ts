@@ -1,7 +1,7 @@
 import { T, FREE_PLAYTEST, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
 import {
-  BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, HIDDEN, HOT, PACKED, REST, TNT,
+  BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT, PACKED, REST, TNT,
   breakable, hazardOf, hazardOn, materialOf,
 } from '@/config/materials';
 import {
@@ -179,6 +179,8 @@ export class Run {
   restZone = -1;
   /** How many boons endless mode has already sent past. */
   private boonsGiven = 0;
+  /** Cells the green depth will close again, and when. */
+  private regrow: Array<{ c: number; r: number; tile: number; at: number }> = [];
   /** Zones whose rest room has already been used, so it opens only once. */
   private restDone = new Set<number>();
   /** Absorbs one hit. Bought in the shop. */
@@ -367,7 +369,17 @@ export class Run {
   /** Every crystal the run earns comes through here, so the collector
    *  multiplier cannot be forgotten at one of the six places they are paid. */
   private addGems(n: number): void {
-    this.gems += this.has('collector') ? n * ZONE.collectorMult : n;
+    /*
+     * Gold: the depth pays, without touching where crystals are PUT.
+     *
+     * The first version scattered gem tiles across the gold floor and the
+     * generator's own test caught it: crystals come in seams, not as singles,
+     * and a depth that broke that rule would have looked like a bug rather
+     * than like treasure. Paying more for the same seams says the same thing
+     * and leaves the shape of the world alone.
+     */
+    const rich = this.biome.special === 'rich' ? RULES.richPay : 1;
+    this.gems += Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich);
   }
 
   private get px(): number {
@@ -447,6 +459,40 @@ export class Run {
     if (tile === BOX) this.dropFrom(x, y, PLACEMENT.boxDrops);
     if (tile === HIDDEN) this.dropFrom(x, y, PLACEMENT.hiddenDrops);
     if (mat?.dropsChunk) this.spawnChunk(x, y, mat.chunkPierces === true);
+    /*
+     * Green: the soil closes behind you.
+     *
+     * Only plain soil, and only where the biome says so. Remembering the cell
+     * and the tile rather than a general "regrow everything" is what keeps this
+     * from filling in a ? block you emptied or a gap the generator promised —
+     * the free way down through a layer has to stay free, and a rule that could
+     * seal it would break the one invariant the whole game rests on.
+     */
+    /*
+     * Clear crystal: brittle. A break runs through what is beside it.
+     *
+     * Guarded by the same `blasting` latch the dirt-blast upgrade uses, so a
+     * crack cannot start a crack that starts a crack — one hit clears a small
+     * patch, not the entire depth. It only ever REMOVES blocks, so a layer's
+     * free way down cannot be sealed by it.
+     */
+    if (this.biome.special === 'glassy' && !this.blasting) {
+      this.blasting = true;
+      const R = RULES.glassyCrack;
+      for (let dr = -R; dr <= R; dr++) {
+        for (let dc = -R; dc <= R; dc++) {
+          if (dc === 0 && dr === 0) continue;
+          const t2 = this.grid.tile(c + dc, r + dr);
+          if (t2 === DIRT || t2 === PACKED || t2 === GRAVEL) {
+            this.damageTile(c + dc, r + dr, 255);
+          }
+        }
+      }
+      this.blasting = false;
+    }
+    if (this.biome.special === 'regrowing' && (tile === DIRT || tile === PACKED)) {
+      this.regrow.push({ c, r, tile, at: this.time + RULES.regrowAfter });
+    }
     return 'broke';
   };
 
@@ -1192,9 +1238,17 @@ export class Run {
     steer(p, input.dirX, dt, grip);
 
     // --- gunboots ---
+    /*
+     * Amethyst: barely any gravity.
+     *
+     * A scale on `G` rather than a new movement mode, so every other rule that
+     * reads a fall — the hover cap, the wings, the mud, terminal velocity —
+     * keeps working without knowing this depth exists.
+     */
+    const gravity = T.G * (this.biome.special === 'weightless' ? RULES.weightlessG : 1);
     p.shooting = input.hold && !p.ground && p.ammo > 0;
     if (p.shooting) {
-      p.vy += T.G * dt;
+      p.vy += gravity * dt;
       if (p.vy > T.HOVER_VY) p.vy = T.HOVER_VY;
       this.fireT -= dt;
       if (this.fireT <= 0) {
@@ -1205,6 +1259,18 @@ export class Run {
           : 0;
         for (const b of spawnShot(this.gun, this.px, p.y + p.h, this.rng.play)) {
           b.dmg += bonus;
+          /*
+           * Rose crystal: shots ring off the walls instead of stopping in them.
+           *
+           * The bouncer's own field, handed to every gun for the length of this
+           * depth — so the depth changes what your gun DOES rather than adding
+           * a thing to dodge, and a player who already knows the bouncer knows
+           * exactly what is happening. A gun that bounces already keeps its own,
+           * bigger number.
+           */
+          if (this.biome.special === 'ringing') {
+            b.bounce = Math.max(b.bounce ?? 0, RULES.ringBounces);
+          }
           this.bullets.push(b);
         }
         // Ejected casings answer the "I want to shoot sideways" itch without
@@ -1213,7 +1279,24 @@ export class Run {
         this.emit({ t: 'shoot', x: this.px, y: p.y + p.h, gun: this.gunKey });
       }
     } else {
-      p.vy += T.G * dt;
+      p.vy += gravity * dt;
+    }
+    /*
+     * Amber: the vents blow across the shaft, and swap sides as you descend.
+     *
+     * Sideways only. This was an updraft first and the bot found the result in
+     * one gate — a thousand runs, none past 1081 m, which is where this biome
+     * begins. Anything that opposes the fall can stop it; a crosswind cannot,
+     * because it never touches vertical speed. What it costs is arriving over
+     * the gap you meant to, which is what this game is about anyway.
+     *
+     * The side is a function of the row band, so it is the same wind on every
+     * machine for a seed, and a player can learn to read the change coming.
+     */
+    if (this.biome.special === 'gusty' && !p.ground) {
+      const band = Math.floor(p.y / (T.TILE * RULES.gustBand));
+      const dir = (((band * 73856093) >>> 0) & 1) === 0 ? 1 : -1;
+      p.vx += dir * RULES.gustPush * dt;
     }
     /*
      * Wings: a second, lower terminal velocity, for nothing.
@@ -1301,6 +1384,7 @@ export class Run {
 
     tickTimers(p, dt);
     this.stepPowers(dt);
+    this.stepRegrow();
     this.stepHazards(dt);
     this.stepMount();
     this.stepBiomeRule(dt);
@@ -1979,6 +2063,41 @@ export class Run {
     this.emit({
       t: 'power', x: this.px, y: this.py, id, seconds: power.seconds,
     });
+  }
+
+  /**
+   * Put the green depth's soil back where it was.
+   *
+   * Never into the player, and never into a cell something else has since
+   * filled: a block that grew back inside a body would be a death nobody could
+   * see coming, and this depth is meant to make you keep moving, not to kill
+   * you for standing still in the wrong pixel.
+   */
+  private stepRegrow(): void {
+    if (this.regrow.length === 0) return;
+    const p = this.player;
+    let kept = 0;
+    for (const cell of this.regrow) {
+      if (this.time < cell.at) {
+        this.regrow[kept++] = cell;
+        continue;
+      }
+      if (this.grid.tile(cell.c, cell.r) !== EMPTY) continue;
+      const x = Run.cellX(cell.c);
+      const y = Run.cellY(cell.r);
+      const clear =
+        p.x + p.w <= x - T.TILE / 2 || p.x >= x + T.TILE / 2 ||
+        p.y + p.h <= y - T.TILE / 2 || p.y >= y + T.TILE / 2;
+      if (!clear) {
+        // Occupied. Try again next step rather than dropping it, so the soil
+        // closes the moment the player is out of the way.
+        this.regrow[kept++] = cell;
+        continue;
+      }
+      this.grid.set(cell.c, cell.r, cell.tile);
+      this.emit({ t: 'regrow', x, y });
+    }
+    this.regrow.length = kept;
   }
 
   /** Count the clocks down, and say when one runs out. */

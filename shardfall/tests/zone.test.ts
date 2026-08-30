@@ -46,7 +46,10 @@ describe('zones', () => {
     expect(zoneAtM(0)).toBe(0);
     expect(zoneAtM(T.ZONE_M - 1)).toBe(0);
     expect(zoneAtM(T.ZONE_M)).toBe(1);
-    expect(BIOMES.length).toBe(6);
+    // The world grew to twelve when the owner asked for the crystal depths.
+    // What has to hold is one zone per biome, not a particular count.
+    expect(BIOMES.length).toBeGreaterThanOrEqual(6);
+    expect(zoneAtM(BIOMES.length * T.ZONE_M - 1)).toBe(BIOMES.length - 1);
   });
 
   it('puts a rest room at every zone seam and nowhere else', () => {
