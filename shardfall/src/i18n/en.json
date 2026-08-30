@@ -279,5 +279,13 @@
   "rest.inUse": "In use",
   "meta.freePrice": "Free",
   "meta.freeNote": "Playtest: everything here is free. The real prices are still in the code, waiting to be set properly.",
-  "rest.rackFree": "Gun rack — playtest: take any of them, free"
+  "rest.rackFree": "Gun rack — playtest: take any of them, free",
+  "power.vessel": "Heart Vessel",
+  "power.vessel.blurb": "+1 to your maximum hearts, filled. Lasts the run.",
+  "power.mend": "Herbal Poultice",
+  "power.mend.blurb": "Two hearts back, now",
+  "power.ward": "Warding Charm",
+  "power.ward.blurb": "Two hits cost no heart — it waits rather than ticking down",
+  "title.endless": "Endless",
+  "title.howto.endless": "Endless: no rest rooms. The buffs drift in the shaft — go and get them."
 }

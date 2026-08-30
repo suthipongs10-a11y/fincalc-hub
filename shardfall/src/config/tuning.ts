@@ -73,7 +73,19 @@ export const T = {
 
   // --- hearts ---
   HEARTS_START: 3,
-  HEARTS_MAX: 6,
+  /**
+   * The ceiling on hearts, raised from 6.
+   *
+   * Not taste — the bot says so. Over a thousand runs, 918 ended on hearts, 82
+   * on the clock and none on the water: health is the wall the owner hit when
+   * they said "มันไปได้ไม่ไกล". A deeper world does nothing for a run that
+   * ends at 840 m for want of a heart, so the ceiling comes up first and the
+   * new depths come after.
+   *
+   * Ten rather than twenty: the HUD draws them in a row across a 360 px screen,
+   * and a bar you cannot count at a glance is a bar that stops being read.
+   */
+  HEARTS_MAX: 10,
   /** Hearts collected past the cap that convert into one extra max heart. */
   BONUS_HEART_STACK: 4,
 
@@ -259,6 +271,25 @@ export const PLACEMENT = {
 
   /** TNT clears this radius in cells (1 = the 3x3 GDD asks for). */
   blastRadius: 1,
+  /**
+   * A buff hangs drifting in the open every this many layers.
+   *
+   * Five, against a hidden block's six and a ? block's two, so the shaft has
+   * roughly one of these per 15 m: often enough to be a rhythm you learn to
+   * watch for, rare enough that letting one go still costs something. The
+   * owner's ask was for buffs you go and get rather than buffs you are handed,
+   * and something you meet every few seconds is being handed to you.
+   */
+  driftEvery: 5,
+  /**
+   * How fast one slides across the shaft, px/s.
+   *
+   * Slow enough to intercept while falling — the player descends at 70 px/s
+   * hovering and far faster free — and fast enough that it visibly crosses
+   * rather than hanging. It bounces off the walls, so this is also how long a
+   * lap takes: about three seconds across a 360 px shaft.
+   */
+  driftSpeed: 110,
   /** A blast sets off TNT it touches after this much of a fuse. */
   chainFuse: 0.12,
 

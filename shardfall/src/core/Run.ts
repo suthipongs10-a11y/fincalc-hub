@@ -53,7 +53,15 @@ export interface StepInput {
   press: boolean;
 }
 
-export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo' | 'mount' | 'power';
+export type ItemKind = 'gem' | 'heart' | 'gun' | 'ammo' | 'mount' | 'power' | 'boon';
+
+/**
+ * Which shape a run takes.
+ *
+ * `classic` is the game as designed: 120 m zones with a rest room between
+ * them, a shop, and one upgrade card in three. `endless` never stops.
+ */
+export type RunMode = 'classic' | 'endless';
 
 export interface Item {
   x: number;
@@ -66,6 +74,8 @@ export interface Item {
   mount?: MountId;
   /** Which power-up this is, when `kind` is 'power'. */
   power?: PowerId;
+  /** Which run upgrade this is, when `kind` is 'boon'. Endless mode only. */
+  boon?: UpgradeId;
   /**
    * Which gun this is, when `kind` is 'gun'.
    *
@@ -76,6 +86,15 @@ export interface Item {
   gun?: GunKey;
   /** Seconds before it can be picked up: a thrown creature runs first. */
   wait?: number;
+  /**
+   * It hangs in the air and slides wall to wall instead of falling.
+   *
+   * The owner asked for buffs "ลอยอยู่ด้านล่างไป มา ให้ผู้เล่นเก็บเอาเอง". A
+   * dropped buff lands on the nearest floor and waits, which makes taking it a
+   * question about whether to stop; one crossing the shaft below you is a
+   * question about timing, and that is a different decision worth having.
+   */
+  drift?: boolean;
 }
 
 /** A lit stick of dynamite, counting down where it stands. */
@@ -158,6 +177,8 @@ export class Run {
   offer: UpgradeId[] = [];
   /** Which zone's rest room the player is standing in. */
   restZone = -1;
+  /** How many boons endless mode has already sent past. */
+  private boonsGiven = 0;
   /** Zones whose rest room has already been used, so it opens only once. */
   private restDone = new Set<number>();
   /** Absorbs one hit. Bought in the shop. */
@@ -182,6 +203,8 @@ export class Run {
    * to check.
    */
   readonly powers = new Map<PowerId, number>();
+  /** Where the generator wants a drifting buff; drained into `items` each step. */
+  private readonly drifts: Array<{ x: number; y: number }> = [];
   /** The obstacle the player is standing in, so entering one is announced once. */
   private inHazard = '';
   /**
@@ -235,13 +258,28 @@ export class Run {
   dug = 0;
   private fireT = 0;
 
-  constructor(readonly seed: number, gunKey: GunKey = 'pistol') {
+  constructor(
+    readonly seed: number,
+    gunKey: GunKey = 'pistol',
+    /**
+     * `endless` takes the rest rooms out and puts what they gave into the shaft.
+     *
+     * The owner's words: "ขอโหมดที่ไม่มีห้องพัก เล่นยาวเลย บัฟให้เป็นของที่
+     * ซ่อนอยู่ในบล็อคและลอยอยู่ด้านล่างไป มา ให้ผู้เล่นเก็บเอาเอง". So it is
+     * not simply the same run with the shop removed — the upgrade card you
+     * would have been handed every 120 m becomes a boon drifting across the
+     * shaft that you have to go and catch. Same reward, taken rather than
+     * given, and nothing stops the fall.
+     */
+    readonly mode: RunMode = 'classic'
+  ) {
     this.rng = makeRunRng(seed);
-    this.gen = new LevelGen(this.rng.gen);
+    this.gen = new LevelGen(this.rng.gen, mode === 'classic');
     this.gunKey = gunKey;
     this.player = createPlayer(GUNS[gunKey].ammo);
     this.prev = { x: this.player.x, y: this.player.y, camY: this.camY };
-    this.gen.to(this.grid, Math.ceil(T.H / T.TILE) + PROTO.genAhead, this.enemies);
+    this.gen.to(this.grid, Math.ceil(T.H / T.TILE) + PROTO.genAhead, this.enemies, this.drifts);
+    this.takeDrifts();
   }
 
   get gun(): Gun {
@@ -1371,9 +1409,66 @@ export class Run {
     this.gen.to(
       this.grid,
       Math.ceil((this.camY + T.H) / T.TILE) + PROTO.genAhead,
-      this.enemies
+      this.enemies,
+      this.drifts
     );
+    this.takeDrifts();
+    this.endlessBoon();
     this.grid.prune(Math.floor((this.waterY - PROTO.pruneAbove) / T.TILE));
+  }
+
+  /**
+   * Turn the positions the generator reported into buffs hanging in the air.
+   *
+   * Which buff each one is, is rolled here rather than in `LevelGen`, because
+   * the power table is `Run`'s business and the generator's job is the shape of
+   * the world. Same seeded stream either way, so a seed still means one
+   * descent — that is the whole reason it is `this.rng.play` and not `Math`.
+   */
+  private takeDrifts(): void {
+    if (this.drifts.length === 0) return;
+    for (const at of this.drifts) {
+      this.items.push({
+        x: at.x,
+        y: at.y,
+        vx: this.rng.play.sign() * PLACEMENT.driftSpeed,
+        vy: 0,
+        kind: 'power',
+        power: this.rng.play.pick(POWER_IDS),
+        got: false,
+        drift: true,
+      });
+    }
+    this.drifts.length = 0;
+  }
+
+  /**
+   * In endless, the upgrade you would have been offered comes past instead.
+   *
+   * One per zone's worth of depth, which is exactly the cadence of the rest
+   * room it replaces — the reward schedule is the part that was tuned, and it
+   * would be strange to throw that away along with the room. It is always one
+   * you do not already hold, so a long run keeps handing out new ones rather
+   * than eventually offering nothing.
+   */
+  private endlessBoon(): void {
+    if (this.mode !== 'endless') return;
+    const due = Math.floor(this.depth / T.ZONE_M);
+    if (due <= this.boonsGiven) return;
+    this.boonsGiven = due;
+    const left = UPGRADES.map((u) => u.id).filter((id) => !this.upgrades.has(id));
+    if (left.length === 0) return;
+    this.items.push({
+      x: this.rng.play.range(T.TILE * 2, T.W - T.TILE * 2),
+      // Below the player, so it is something to fall towards.
+      y: this.player.y + T.H * 0.7,
+      vx: this.rng.play.sign() * PLACEMENT.driftSpeed,
+      vy: 0,
+      kind: 'boon',
+      boon: this.rng.play.pick(left),
+      got: false,
+      drift: true,
+    });
   }
 
   /**
@@ -1729,16 +1824,33 @@ export class Run {
 
   private stepItems(dt: number): void {
     for (const it of this.items) {
-      it.vy += PROTO.itemG * dt;
-      it.x += it.vx * dt;
-      it.y += it.vy * dt;
-      it.vx *= 0.96;
-      const r = Math.floor((it.y + 6) / T.TILE);
-      const c = Math.floor(it.x / T.TILE);
-      if (this.grid.solid(c, r)) {
-        it.y = r * T.TILE - 6;
-        it.vy = 0;
-        it.vx *= 0.7;
+      if (it.drift === true) {
+        /*
+         * A drifter ignores gravity and turns at anything solid, which is the
+         * shaft walls most of the time and a shelf the rest. No damping: it
+         * keeps the same speed forever, so a player can read where it will be
+         * a second from now and aim their fall at it. Friction would make that
+         * unreadable and, worse, would eventually park it against a wall.
+         */
+        it.x += it.vx * dt;
+        const ahead = Math.floor((it.x + Math.sign(it.vx) * 7) / T.TILE);
+        const row = Math.floor(it.y / T.TILE);
+        if (this.grid.solid(ahead, row)) {
+          it.x -= it.vx * dt;
+          it.vx = -it.vx;
+        }
+      } else {
+        it.vy += PROTO.itemG * dt;
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        it.vx *= 0.96;
+        const r = Math.floor((it.y + 6) / T.TILE);
+        const c = Math.floor(it.x / T.TILE);
+        if (this.grid.solid(c, r)) {
+          it.y = r * T.TILE - 6;
+          it.vy = 0;
+          it.vx *= 0.7;
+        }
       }
       if (it.wait !== undefined && it.wait > 0) {
         it.wait -= dt;
@@ -1798,6 +1910,13 @@ export class Run {
       this.takePower(it.power);
       return;
     }
+    if (it.kind === 'boon' && it.boon !== undefined && !this.upgrades.has(it.boon)) {
+      // The same grant the rest room's card makes, so an upgrade behaves
+      // identically however it was come by.
+      this.upgrades.add(it.boon);
+      this.applyUpgrade(it.boon);
+      this.emit({ t: 'upgrade', id: it.boon });
+    }
     if (it.kind === 'gun') {
       // The one on the pod, not a fresh roll: what you saw is what you get.
       this.gunKey = it.gun ?? this.rng.play.pick(GUN_KEYS.filter((k) => k !== this.gunKey));
@@ -1824,13 +1943,39 @@ export class Run {
   private takePower(id: PowerId): void {
     this.powersTaken += 1;
     const power = powerOf(id);
+    const p = this.player;
+    /*
+     * The ones that happen and are over.
+     *
+     * They must not land in `this.powers`: that map is what the status row
+     * reads, and a bar showing "Heart Vessel" forever after the heart was
+     * already given is a bar that lies about what is running. `push` was the
+     * first of these and the three survival buffs are the rest.
+     */
+    let instant = power.push !== undefined;
     if (power.push !== undefined) {
       // Straight down, and never upward: a player who is already far ahead
       // keeps the lead they earned, exactly as the rest room does.
-      this.waterY = Math.min(this.waterY, this.player.y - T.H * power.push);
-    } else {
-      this.powers.set(id, power.seconds > 0 ? power.seconds : Infinity);
+      this.waterY = Math.min(this.waterY, p.y - T.H * power.push);
     }
+    if (power.vessel !== undefined) {
+      instant = true;
+      // A bigger bar, and filled: a raised ceiling you then have to go and
+      // fill is a reward you feel two minutes later, or never.
+      p.heartsMax = Math.min(T.HEARTS_MAX, p.heartsMax + power.vessel);
+      p.hearts = Math.min(p.heartsMax, p.hearts + power.vessel);
+    }
+    if (power.mend !== undefined) {
+      instant = true;
+      p.hearts = Math.min(p.heartsMax, p.hearts + power.mend);
+    }
+    if (power.ward !== undefined) {
+      instant = true;
+      // The same counter the shop's shield fills. "A hit that costs no heart"
+      // is one idea and it should stay one number, however it was come by.
+      this.shield += power.ward;
+    }
+    if (!instant) this.powers.set(id, power.seconds > 0 ? power.seconds : Infinity);
     this.emit({
       t: 'power', x: this.px, y: this.py, id, seconds: power.seconds,
     });

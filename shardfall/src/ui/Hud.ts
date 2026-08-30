@@ -1,5 +1,6 @@
 import { T, RULES } from '@/config/tuning';
 import { GUNS } from '@/config/guns';
+import { powerOf, type PowerId } from '@/config/powers';
 import type { Run } from '@/core/Run';
 import { BOSSES } from '@/config/bosses';
 import { bossHealth } from '@/core/Boss';
@@ -59,11 +60,21 @@ export class Hud {
     this.root.innerHTML =
       '<div class="hud__bar">' +
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
-      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div>' +
-      '<div class="hud__powers"></div></div>' +
+      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
-      '</div><div class="hud__boss" hidden><span></span><i></i></div>' +
+      '</div>' +
+      /*
+       * The buffs you are carrying, across the top under the bar.
+       *
+       * It was a 10 px line of names squeezed into the left column beside the
+       * depth, which is why the owner asked for this after already having it:
+       * a status you cannot find is a status you do not have. Its own row, its
+       * own chips, each in the buff's own colour so it matches the thing you
+       * picked up off the floor.
+       */
+      '<div class="hud__powers"></div>' +
+      '<div class="hud__boss" hidden><span></span><i></i></div>' +
       '<div class="hud__air" hidden><i></i></div><div class="hud__combo"></div>';
 
     this.depth = this.root.querySelector('.hud__depth') as HTMLElement;
@@ -82,6 +93,31 @@ export class Hud {
     this.air = this.root.querySelector('.hud__air') as HTMLElement;
     this.airBar = this.air.querySelector('i') as HTMLElement;
     parent.append(this.root);
+  }
+
+  /**
+   * One buff, in its own colour, with its clock.
+   *
+   * The colour is the same one the pickup was painted with in
+   * `config/powers.ts` and the same one the guide shows, so the chip, the
+   * thing on the floor and the page that explains it never disagree. A held
+   * buff with no clock (a pocket bomb waits for a landing) shows no number
+   * rather than a misleading one.
+   */
+  private powerChip(id: PowerId, left: number): HTMLElement {
+    const el = document.createElement('span');
+    el.className = 'hud__power';
+    const dot = document.createElement('i');
+    dot.style.background = `#${powerOf(id).colour.toString(16).padStart(6, '0')}`;
+    const name = document.createElement('b');
+    name.textContent = t(`power.${id}`);
+    el.append(dot, name);
+    if (Number.isFinite(left)) {
+      const clock = document.createElement('u');
+      clock.textContent = String(Math.ceil(left));
+      el.append(clock);
+    }
+    return el;
   }
 
   show(): void {
@@ -169,13 +205,21 @@ export class Hud {
      * clock is the part that changes a decision — a star with a second left
      * is not a star.
      */
-    const running = [...run.powers.entries()]
-      .filter(([, left]) => left > 0)
-      .map(([id, left]) => `${t(`power.${id}`)}${Number.isFinite(left) ? ` ${Math.ceil(left)}` : ''}`)
-      .join(' · ');
-    if (running !== this.lastPowers) {
-      this.lastPowers = running;
-      this.powers.textContent = running;
+    /*
+     * Rebuilt only when the LIST changes, not when a clock ticks.
+     *
+     * The key is the ids and their whole seconds, so a chip's number updates
+     * once a second and the row is otherwise untouched — rebuilding six
+     * elements every frame at 120 Hz to redraw the same text is the kind of
+     * thing that quietly eats the frame budget in section 3.
+     */
+    const running = [...run.powers.entries()].filter(([, left]) => left > 0);
+    const key = running
+      .map(([id, left]) => `${id}${Number.isFinite(left) ? Math.ceil(left) : ''}`)
+      .join(',');
+    if (key !== this.lastPowers) {
+      this.lastPowers = key;
+      this.powers.replaceChildren(...running.map(([id, left]) => this.powerChip(id, left)));
     }
 
     if (p.hearts !== this.last.hearts || p.heartsMax !== this.last.heartsMax) {

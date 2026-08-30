@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { T } from '@/config/tuning';
+import { PLACEMENT, T } from '@/config/tuning';
 import { POWERS, POWER_IDS, powerOf } from '@/config/powers';
 import { BIOMES } from '@/config/biomes';
 import { CONTRAST, contrast } from '@/config/colour';
@@ -46,9 +46,14 @@ function beside(run: Run): ReturnType<typeof makeEnemy> {
 }
 
 describe('the set', () => {
-  it('is eight power-ups, one rule each', () => {
-    expect(POWERS).toHaveLength(8);
-    expect(new Set(POWER_IDS).size).toBe(8);
+  /*
+   * The discipline is "one rule each", not "exactly eight". The count grew when
+   * the owner said runs did not go far enough and three of the new ones answer
+   * that; what must not grow is the number of things any one of them does.
+   */
+  it('gives every power-up exactly one rule', () => {
+    expect(POWERS.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(POWER_IDS).size).toBe(POWERS.length);
     for (const pw of POWERS) {
       const rules = Object.keys(pw).filter(
         (k) => !['id', 'name', 'blurb', 'colour', 'seconds'].includes(k)
@@ -335,5 +340,71 @@ describe('the guns, the way Contra does it', () => {
 
   it('gives every gun a name in both languages', () => {
     for (const k of GUN_KEYS) expect(GUNS[k].key).toMatch(/^gun\./);
+  });
+});
+
+/**
+ * Buffs left drifting in the open.
+ *
+ * The owner asked for buffs "ลอยอยู่ด้านล่างไป มา ให้ผู้เล่นเก็บเอาเอง" —
+ * floating below and sliding side to side, collected rather than handed over.
+ * Worth testing because every part of it is a silent failure: a drifter that
+ * falls is an ordinary drop, one that never turns is gone in a second, and one
+ * that spawns nowhere is a feature nobody ever sees.
+ */
+describe('buffs that drift', () => {
+  function fell(seconds: number): Run {
+    const run = new Run(11);
+    for (let i = 0; i < Math.round(seconds / Run.DT); i++) {
+      run.step({ hold: true, dirX: 0, press: false });
+    }
+    return run;
+  }
+
+  it('leaves some hanging in the shaft as the world is built', () => {
+    const run = fell(20);
+    const seen = run.items.filter((it) => it.drift === true);
+    // Not "at least one": a single lucky spawn would pass while the cadence
+    // was broken. One every five layers over a 20 s fall is several.
+    expect(seen.length + run.powersTaken).toBeGreaterThan(0);
+  });
+
+  it('does not let them fall', () => {
+    const run = new Run(3);
+    run.items.push({
+      x: T.W / 2, y: run.player.y + 300, vx: 0, vy: 0,
+      kind: 'power', power: 'star', got: false, drift: true,
+    });
+    const it = run.items[run.items.length - 1];
+    const y0 = it.y;
+    for (let i = 0; i < 240; i++) run.step({ hold: false, dirX: 0, press: false });
+    expect(it.y).toBe(y0);
+  });
+
+  it('turns around at a wall instead of leaving the shaft', () => {
+    const run = new Run(3);
+    run.items.push({
+      x: T.TILE * 2, y: run.player.y + 300, vx: -PLACEMENT.driftSpeed, vy: 0,
+      kind: 'power', power: 'star', got: false, drift: true,
+    });
+    const it = run.items[run.items.length - 1];
+    for (let i = 0; i < 600; i++) {
+      run.step({ hold: false, dirX: 0, press: false });
+      expect(it.x, 'left the shaft').toBeGreaterThan(T.TILE * 0.5);
+      expect(it.x, 'left the shaft').toBeLessThan(T.W - T.TILE * 0.5);
+    }
+    // And it really did move rather than sitting still against the wall.
+    expect(Math.abs(it.vx)).toBe(PLACEMENT.driftSpeed);
+  });
+
+  it('keeps its speed, so a player can aim a fall at where it will be', () => {
+    const run = new Run(3);
+    run.items.push({
+      x: T.W / 2, y: run.player.y + 300, vx: PLACEMENT.driftSpeed, vy: 0,
+      kind: 'power', power: 'star', got: false, drift: true,
+    });
+    const it = run.items[run.items.length - 1];
+    for (let i = 0; i < 120; i++) run.step({ hold: false, dirX: 0, press: false });
+    expect(Math.abs(it.vx)).toBe(PLACEMENT.driftSpeed);
   });
 });

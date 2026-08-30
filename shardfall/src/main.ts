@@ -1,7 +1,7 @@
 import { T, BOSS } from '@/config/tuning';
 import { initI18n } from '@/i18n';
 import { randomSeed } from '@/core/Rng';
-import { Run } from '@/core/Run';
+import { Run, type RunMode } from '@/core/Run';
 import { Scene } from '@/render/Scene';
 import { GameRenderer } from '@/render/GameRenderer';
 import { Input } from '@/systems/Input';
@@ -68,6 +68,8 @@ function mount(): void {
 
   const best: Best = { depth: 0, gems: 0 };
   let run: Run | null = null;
+  /** Which shape the next run takes. Set by whichever button on the title. */
+  let mode: RunMode = 'classic';
 
   const startRun = (): void => {
     sfx.unlock();
@@ -76,7 +78,7 @@ function mount(): void {
     music.attach(sfx.context);
     music.start();
     input.clear();
-    run = new Run(randomSeed());
+    run = new Run(randomSeed(), 'pistol', mode);
     rest.hide();
     floats.clear();
     hud.show();
@@ -94,7 +96,10 @@ function mount(): void {
     if (run) music.setBiome(run.biome);
   });
   const title = new Title(ui, {
-    onPlay: startRun,
+    onPlay: (chosen) => {
+      mode = chosen;
+      startRun();
+    },
     // A new outfit has to reach the sheet the sprites are drawn from, and that
     // is one texture upload rather than a rebuilt renderer.
     onMetaChange: () => {

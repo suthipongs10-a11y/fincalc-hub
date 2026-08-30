@@ -589,3 +589,95 @@ describe('the gun rack', () => {
     expect([...reached].sort()).toEqual([...GUN_KEYS].sort());
   });
 });
+
+/**
+ * Endless: the same shaft with the seams taken out.
+ *
+ * The owner asked for "โหมดที่ไม่มีห้องพัก เล่นยาวเลย" and, in the same
+ * breath, for the buffs to become things you catch. Both halves matter: a mode
+ * that only removes the room is a mode that quietly removes the sixteen
+ * upgrades with it, and that is a worse game rather than a longer one.
+ */
+describe('endless mode', () => {
+  function dive(mode: 'classic' | 'endless', seconds: number, seed = 5): Run {
+    const run = new Run(seed, 'pistol', mode);
+    for (let i = 0; i < Math.round(seconds / Run.DT) && run.state === 'playing'; i++) {
+      run.step({ hold: true, dirX: 0, press: false });
+    }
+    return run;
+  }
+
+  it('builds no rest floors at all', () => {
+    const run = new Run(5, 'pistol', 'endless');
+    // Well past three zones' worth of layers.
+    run.gen.to(run.grid, 500, run.enemies);
+    let rests = 0;
+    for (let r = 0; r < 500; r++) {
+      for (let c = 0; c < T.COLS; c++) if (run.grid.tile(c, r) === REST) rests++;
+    }
+    expect(rests).toBe(0);
+  });
+
+  it('still builds them in a classic run, so the test above means something', () => {
+    const run = new Run(5, 'pistol', 'classic');
+    run.gen.to(run.grid, 500, run.enemies);
+    let rests = 0;
+    for (let r = 0; r < 500; r++) {
+      for (let c = 0; c < T.COLS; c++) if (run.grid.tile(c, r) === REST) rests++;
+    }
+    expect(rests).toBeGreaterThan(0);
+  });
+
+  it('never stops the fall for a room', () => {
+    const run = dive('endless', 40);
+    expect(run.phase).toBe('diving');
+  });
+
+  it('sends a boon past once a zone would have ended', () => {
+    const run = new Run(5, 'pistol', 'endless');
+    run.depth = T.ZONE_M + 1;
+    run.step({ hold: false, dirX: 0, press: false });
+    const boons = run.items.filter((it) => it.kind === 'boon');
+    expect(boons).toHaveLength(1);
+    expect(boons[0].drift, 'a boon has to be caught, not landed on').toBe(true);
+    expect(boons[0].boon).toBeDefined();
+  });
+
+  it('sends none in a classic run, which has the room instead', () => {
+    const run = new Run(5, 'pistol', 'classic');
+    run.depth = T.ZONE_M + 1;
+    run.step({ hold: false, dirX: 0, press: false });
+    expect(run.items.filter((it) => it.kind === 'boon')).toHaveLength(0);
+  });
+
+  it('grants the upgrade when the boon is caught, exactly as a card would', () => {
+    const run = new Run(5, 'pistol', 'endless');
+    run.depth = T.ZONE_M + 1;
+    run.step({ hold: false, dirX: 0, press: false });
+    const boon = run.items.find((it) => it.kind === 'boon');
+    expect(boon).toBeDefined();
+    // Put it on the player and let the pickup radius do the rest.
+    boon!.x = run.player.x + run.player.w / 2;
+    boon!.y = run.player.y + run.player.h / 2;
+    run.step({ hold: false, dirX: 0, press: false });
+    expect(run.upgrades.has(boon!.boon!)).toBe(true);
+  });
+
+  it('never offers one it has already given', () => {
+    const run = new Run(5, 'pistol', 'endless');
+    const given = new Set<string>();
+    for (let zone = 1; zone <= UPGRADES.length + 3; zone++) {
+      run.depth = zone * T.ZONE_M + 1;
+      run.step({ hold: false, dirX: 0, press: false });
+      for (const it of run.items.filter((i) => i.kind === 'boon')) {
+        // Take it, as a player would, so the next roll has one fewer to pick.
+        if (it.boon !== undefined && !run.upgrades.has(it.boon)) {
+          expect(given.has(it.boon), `offered ${it.boon} twice`).toBe(false);
+          given.add(it.boon);
+          run.upgrades.add(it.boon);
+        }
+      }
+    }
+    expect(given.size).toBeGreaterThan(3);
+  });
+});

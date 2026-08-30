@@ -25,7 +25,10 @@ export type PowerId =
   | 'giant'
   | 'wings'
   | 'yantra'
-  | 'raft';
+  | 'raft'
+  | 'vessel'
+  | 'mend'
+  | 'ward';
 
 export interface Power {
   id: PowerId;
@@ -60,8 +63,28 @@ export interface Power {
   push?: number;
   /** Multiplier on how fast the water climbs, for `seconds`. */
   calm?: number;
+  /** Hearts added to the ceiling, and filled, for the rest of the run. */
+  vessel?: number;
+  /** Hearts given back now, up to the ceiling. */
+  mend?: number;
+  /** Hits absorbed before a heart is, for the rest of the run. */
+  ward?: number;
 }
 
+/*
+ * Three of these are about surviving, and that is the whole reason they exist.
+ *
+ * The bot ends 918 runs in a thousand on hearts and none on the water. The
+ * owner played the same game and said "มันไปได้ไม่ไกล". Those are the same
+ * sentence said twice, and a deeper world answers neither: a run that stops at
+ * 840 m for want of a heart stops there whether or not there is more below it.
+ *
+ * They are three different answers on purpose, the same way the water got
+ * three: the vessel raises the ceiling for good, the poultice fills what you
+ * have now, and the ward spends itself instead of a heart. One is a bigger
+ * bar, one is a refill, one is a shield — and a player can tell which of the
+ * three they need by looking at their own hearts.
+ */
 export const POWERS: Power[] = [
   {
     id: 'yantra',
@@ -134,6 +157,48 @@ export const POWERS: Power[] = [
     colour: 0x9ae66e,
     seconds: 15,
     giant: true,
+  },
+  {
+    /*
+     * A bigger bar, for good. The only thing in the game that raises the
+     * ceiling rather than filling it, which is why it is the rarest of the
+     * three and why it is worth going out of your way for.
+     */
+    id: 'vessel',
+    name: 'power.vessel',
+    blurb: 'power.vessel.blurb',
+    // Magenta, measured. The obvious heart-red read 1.20 against farmland
+    // soil (the bar is 1.4) and sat 31 away from the pocket bomb's salmon,
+    // which is two ways of being invisible at once.
+    colour: 0xff78e1,
+    seconds: 0,
+    vessel: 1,
+  },
+  {
+    // A refill. Worth nothing when you are full, which is the point: it is the
+    // one to detour for when you are down to your last heart and not before.
+    id: 'mend',
+    name: 'power.mend',
+    blurb: 'power.mend.blurb',
+    // Cream, not green and not red: every warm-light and leaf-green slot in
+    // the eight was already taken, and a salve reads as a dressing anyway.
+    colour: 0xfff3d6,
+    seconds: 0,
+    mend: 2,
+  },
+  {
+    /*
+     * Two hits that cost no heart, held until they are spent rather than for a
+     * number of seconds. A timed shield is a shield you watch expire while
+     * nothing is attacking you; this one waits.
+     */
+    id: 'ward',
+    name: 'power.ward',
+    blurb: 'power.ward.blurb',
+    // Teal. The pale blue it started as was 60 from the time crystal.
+    colour: 0x5ef0d8,
+    seconds: 0,
+    ward: 2,
   },
 ];
 

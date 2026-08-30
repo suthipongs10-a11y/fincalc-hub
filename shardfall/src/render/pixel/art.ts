@@ -939,6 +939,51 @@ const powStar: Art = {
   ],
 };
 
+/*
+ * The three that keep you alive.
+ *
+ * All three read as one shape at 8 px: a heart, a jar, a shield. `o` is the
+ * power's own colour off `config/powers.ts`, so the silhouette carries the
+ * meaning and the paint carries which one it is.
+ */
+const powVessel: Art = {
+  rows: [
+    '.##..##.',
+    '#oo##oo#',
+    '#oooooo#',
+    '#oooooo#',
+    '.#oooo#.',
+    '..#oo#..',
+    '...##...',
+  ],
+};
+
+/** A stoppered jar of salve. */
+const powMend: Art = {
+  rows: [
+    '..####..',
+    '..#oo#..',
+    '.######.',
+    '#oooooo#',
+    '#o#oo#o#',
+    '#oooooo#',
+    '.######.',
+  ],
+};
+
+/** A charm on a cord: a shield with a notch out of the top. */
+const powWard: Art = {
+  rows: [
+    '.#.##.#.',
+    '########',
+    '#oooooo#',
+    '#o####o#',
+    '#oooooo#',
+    '.#oooo#.',
+    '..####..',
+  ],
+};
+
 const powGiant: Art = {
   rows: [
     '..####..',
@@ -1031,6 +1076,9 @@ export const ART: Record<string, Art> = {
   'power.pocketbomb': powBomb,
   'power.star': powStar,
   'power.giant': powGiant,
+  'power.vessel': powVessel,
+  'power.mend': powMend,
+  'power.ward': powWard,
 };
 
 export const ART_KEYS = Object.keys(ART);

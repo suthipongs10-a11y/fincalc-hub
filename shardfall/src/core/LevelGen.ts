@@ -46,6 +46,15 @@ export interface LayerResult {
    * and checks each one is still open once the layer is finished.
    */
   gaps: number[];
+  /**
+   * Open-air spots where a buff should be left drifting, in pixels.
+   *
+   * Positions only, not items: an `Item` belongs to `Run`, and `Run` already
+   * imports this file, so naming the type here would close a circle. Which
+   * buff it turns out to be is `Run`'s roll from the same seeded stream, so a
+   * seed still means one descent.
+   */
+  drifts: Array<{ x: number; y: number }>;
 }
 
 const PER_LAYER = T.GEN.rowsPerLayer;
@@ -106,17 +115,26 @@ export class LevelGen {
    */
   private ceiling: Uint8Array | null = null;
 
-  constructor(private readonly rng: Rng) {
+  /**
+   * `rests: false` builds a shaft with no rest rooms in it.
+   *
+   * The generator has to know, not just `Run`: a rest layer is a solid slab of
+   * unbreakable REST across the shaft, so leaving it in and merely declining to
+   * open the shop would wall the run off every 120 m. Endless has no seam.
+   */
+  constructor(private readonly rng: Rng, private readonly rests = true) {
     this.nextCluster = rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
   }
 
   /** Fill the grid down to at least `row`, collecting whatever spawns. */
-  to(grid: Grid, row: number, out: Enemy[]): void {
+  to(grid: Grid, row: number, out: Enemy[], drifts?: Array<{ x: number; y: number }>): void {
     while (grid.maxRow < row) {
       const layer = Math.floor((grid.maxRow + 1) / PER_LAYER);
-      const { rows, spawns } = this.layer(layer);
+      const built = this.layer(layer);
+      const { rows, spawns } = built;
       for (let i = 0; i < rows.length; i++) grid.put(layer * PER_LAYER + i, rows[i]);
       for (const e of spawns) out.push(e);
+      if (drifts) for (const d of built.drifts) drifts.push(d);
     }
   }
 
@@ -130,6 +148,7 @@ export class LevelGen {
     });
     const spawns: Enemy[] = [];
     const gaps: number[] = [];
+    const drifts: LayerResult['drifts'] = [];
 
     // Layer 0 is the shaft the run starts in, with one solid floor under the
     // player's feet. Without it the run begins mid-fall and the first jump —
@@ -137,7 +156,7 @@ export class LevelGen {
     if (L === 0) {
       for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = DIRT;
       this.ceiling = rows[FLOOR];
-      return { rows, spawns, gaps };
+      return { rows, spawns, gaps, drifts };
     }
 
     const floorRow = L * PER_LAYER + FLOOR;
@@ -155,15 +174,15 @@ export class LevelGen {
         gaps.push(c);
       }
       this.ceiling = rows[FLOOR];
-      return { rows, spawns, gaps };
+      return { rows, spawns, gaps, drifts };
     }
 
     // The seam between two biomes. Nothing else goes in it — a rest room with
     // an enemy in it is not a rest room.
-    if (isRestLayer(L)) {
+    if (this.rests && isRestLayer(L)) {
       for (let c = 1; c < T.COLS - 1; c++) rows[FLOOR][c] = REST;
       this.ceiling = rows[FLOOR];
-      return { rows, spawns, gaps };
+      return { rows, spawns, gaps, drifts };
     }
 
     if (L >= this.nextCluster) {
@@ -172,7 +191,7 @@ export class LevelGen {
       this.ceiling = out[FLOOR];
       // A cluster has no free way down on purpose — it is the one place the
       // player must spend ammunition — so it reports none.
-      return { rows: out, spawns, gaps };
+      return { rows: out, spawns, gaps, drifts };
     }
 
     this.fillFloor(rows[FLOOR], biome);
@@ -184,9 +203,32 @@ export class LevelGen {
     this.biomeRule(rows, biome);
     this.hazard(rows, biome, diff);
     this.floorEnemy(rows[FLOOR], floorRow, diff, spawns, biome);
+    this.driftingBuff(L, floorRow, drifts);
 
     this.ceiling = rows[FLOOR];
-    return { rows, spawns, gaps };
+    return { rows, spawns, gaps, drifts };
+  }
+
+  /**
+   * A buff left hanging in the open, sliding wall to wall.
+   *
+   * The owner asked for buffs "ลอยอยู่ด้านล่างไป มา ให้ผู้เล่นเก็บเอาเอง", and
+   * the reason it is worth having beside the ones inside blocks is that it is
+   * a different decision. A buff in a block is a question about ammunition; a
+   * buff crossing the shaft below you is a question about timing and about
+   * whether you are willing to stop falling to line it up.
+   *
+   * It goes in the open rows, never the floor row, so it is always something
+   * you fall past rather than something you land on.
+   */
+  private driftingBuff(L: number, floorRow: number, out: LayerResult['drifts']): void {
+    if (L % PLACEMENT.driftEvery !== 0) return;
+    const rng = this.rng;
+    const i = rng.int(0, FLOOR);
+    out.push({
+      x: rng.range(T.TILE * 2, T.W - T.TILE * 2),
+      y: (floorRow - FLOOR + i) * T.TILE + T.TILE / 2,
+    });
   }
 
   /**

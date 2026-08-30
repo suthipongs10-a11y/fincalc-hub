@@ -1,6 +1,7 @@
 import { getLang, LANGS, setLang, t, type Lang } from '@/i18n';
 import { Guide } from '@/ui/Guide';
 import { Meta } from '@/ui/Meta';
+import type { RunMode } from '@/core/Run';
 
 /**
  * The title screen.
@@ -21,7 +22,7 @@ import { Meta } from '@/ui/Meta';
  */
 
 export interface TitleOptions {
-  onPlay: () => void;
+  onPlay: (mode: RunMode) => void;
   /** Called when the shop changes the wallet or the equipped outfit. */
   onMetaChange?: () => void;
   /** Called after a language switch so the rest of the UI can re-read `t()`. */
@@ -34,6 +35,7 @@ const HOWTO_KEYS = [
   'title.howto.ammo',
   'title.howto.combo',
   'title.howto.water',
+  'title.howto.endless',
 ] as const;
 
 export class Title {
@@ -41,6 +43,7 @@ export class Title {
   private readonly name: HTMLElement;
   private readonly tagline: HTMLElement;
   private readonly play: HTMLButtonElement;
+  private readonly endless: HTMLButtonElement;
   private readonly guideBtn: HTMLButtonElement;
   private readonly guide: Guide;
   private readonly menuBtn: HTMLButtonElement;
@@ -72,7 +75,17 @@ export class Title {
     this.play = document.createElement('button');
     this.play.className = 'title__play';
     this.play.type = 'button';
-    this.play.addEventListener('click', () => this.leave());
+    this.play.addEventListener('click', () => this.leave('classic'));
+
+    /*
+     * The second way to play, asked for by name: "ขอโหมดที่ไม่มีห้องพัก เล่นยาว
+     * เลย". Its own button rather than a toggle, because a toggle is a setting
+     * you have to notice and a button is a thing you can press.
+     */
+    this.endless = document.createElement('button');
+    this.endless.className = 'title__endless';
+    this.endless.type = 'button';
+    this.endless.addEventListener('click', () => this.leave('endless'));
 
     this.guide = new Guide(parent);
     this.guideBtn = document.createElement('button');
@@ -119,7 +132,8 @@ export class Title {
     }
 
     this.root.append(
-      langs, mark, this.name, this.tagline, this.play, this.menuBtn, this.guideBtn, list
+      langs, mark, this.name, this.tagline, this.play, this.endless,
+      this.menuBtn, this.guideBtn, list
     );
     parent.append(this.root);
     this.refresh();
@@ -130,6 +144,7 @@ export class Title {
     this.name.textContent = t('game.title');
     this.tagline.textContent = t('game.subtitle');
     this.play.textContent = t('title.play');
+    this.endless.textContent = t('title.endless');
     this.guideBtn.textContent = t('title.guide');
     if (this.guide.visible) this.guide.refresh();
 
@@ -163,14 +178,14 @@ export class Title {
   }
 
   /** Fade out, then hand over. The fade is 250ms; see `.title` in main.css. */
-  private leave(): void {
+  private leave(mode: RunMode): void {
     this.guide.hide();
     this.meta.hide();
     this.root.classList.add('is-leaving');
     globalThis.setTimeout(() => {
       this.root.hidden = true;
       this.root.classList.remove('is-leaving');
-      this.opts.onPlay();
+      this.opts.onPlay(mode);
     }, 250);
   }
 

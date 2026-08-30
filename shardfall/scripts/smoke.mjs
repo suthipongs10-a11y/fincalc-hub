@@ -241,6 +241,20 @@ try {
   await page.locator('.meta__close').click();
   await page.waitForSelector('.meta[hidden]', { state: 'attached', timeout: 3000 });
 
+  // --- endless: the second way to play --------------------------------------
+
+  /*
+   * That the button starts a run in the other mode, and that the mode reaches
+   * the simulation. A title button wired to the wrong argument looks identical
+   * from the outside and produces a classic run under an endless label.
+   */
+  await page.locator('.title__endless').click();
+  await page.waitForSelector('.hud:not([hidden])', { timeout: 3000 });
+  const endlessMode = await page.evaluate(() => window.__shardfall?.run?.mode);
+  eq(endlessMode, 'endless', 'mode after pressing endless');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('h1.title__name');
+
   // --- play: the run actually runs ---------------------------------------
 
   await page.locator('.title__play').click();
@@ -252,6 +266,33 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${SHOTS}/3-play.png` });
+
+  /*
+   * The buff status row.
+   *
+   * The owner asked for this after the game already had one, which is the
+   * whole finding: it was a 10 px line of names wedged into the left column
+   * beside the depth, and a status you cannot find is a status you do not
+   * have. Buffs are forced on here rather than waited for — a real one turns
+   * up every few layers and this test would otherwise be a coin toss.
+   */
+  await page.evaluate(() => {
+    const run = window.__shardfall?.run;
+    if (!run) return;
+    run.powers.set('star', 8);
+    run.powers.set('wings', 10);
+    run.powers.set('pocketbomb', Infinity);
+  });
+  await page.waitForTimeout(120);
+  const chips = await page.locator('.hud__power').count();
+  if (chips !== 3) fail(`the buff row drew ${chips} chips, expected 3`);
+  const chipText = (await page.locator('.hud__power').allTextContents()).join(' | ');
+  if (!chipText.includes(th['power.star'])) fail(`buff row reads "${chipText}"`);
+  // A held buff has no clock; a timed one does. Showing "Infinity" would be
+  // worse than showing nothing.
+  if (/Infinity|NaN/.test(chipText)) fail(`buff row shows a bad number: "${chipText}"`);
+  await page.screenshot({ path: `${SHOTS}/11-buffs.png` });
+  await page.evaluate(() => window.__shardfall?.run?.powers?.clear());
 
   const mid = await page.evaluate(() => {
     const run = window.__shardfall?.run;

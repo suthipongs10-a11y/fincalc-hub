@@ -39,21 +39,28 @@ describe('blocks with hp', () => {
     for (let i = 0; i < 50; i++) expect(run.damageTile(0, 14, 255)).toBe('blocked');
   });
 
+  /*
+   * What the break ADDED, not what the world happens to hold. The shaft also
+   * leaves buffs drifting in the open now, so a total was really asking "is
+   * this the only item in the game", which was never the claim.
+   */
   it('turns a ? block into a spent one rather than a hole', () => {
     const run = staged();
     run.grid.set(6, 14, BOX);
+    const before = run.items.length;
     expect(run.damageTile(6, 14, 1)).toBe('broke');
     expect(run.grid.tile(6, 14)).toBe(BOX_USED);
-    expect(run.items.length).toBe(1);
+    expect(run.items.length - before).toBe(1);
   });
 
   it('reveals a hidden block when something finds it', () => {
     const run = staged();
     run.grid.set(6, 14, HIDDEN);
+    const before = run.items.length;
     run.damageTile(6, 14, 1);
     const events = run.drain();
     expect(events.some((e) => e.t === 'reveal')).toBe(true);
-    expect(run.items.length).toBe(1);
+    expect(run.items.length - before).toBe(1);
   });
 });
 
