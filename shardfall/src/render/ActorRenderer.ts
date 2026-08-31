@@ -4,7 +4,6 @@ import { Scene } from './Scene';
 import { SpriteBatch } from './pixel/SpriteBatch';
 import { shade } from '@/config/colour';
 import { BOSSES } from '@/config/bosses';
-import { bossHealth } from '@/core/Boss';
 import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
 
 /**
@@ -114,6 +113,64 @@ export const AURA = {
 };
 
 /** One reading of the ring per boss, taken from what each of them does. */
+/** One mote of a ring, in world coordinates. */
+export interface AuraMote {
+  x: number;
+  y: number;
+  size: number;
+}
+
+/**
+ * Where a boss's aura sits this frame.
+ *
+ * Pure, and separate from drawing it, because "all four rings are actually
+ * drawn and no two of them are the same" is the thing the owner asked for and
+ * it should be measurable without a browser. Verifying it by screenshot cost
+ * four rewrites of a probe and produced one usable frame: the game clears an
+ * injected boss between frames, an endless requestAnimationFrame holder defeats
+ * Playwright's screenshot wait, forcing health to 1 got each boss killed by the
+ * player's own falling shots before the shutter, and a chaser that has spawned
+ * follows the player through every later zone, so all four pictures came out as
+ * the qilin.
+ */
+export function auraPoints(
+  boss: Pick<NonNullable<Run['boss']>, 'key' | 'x' | 'y' | 'w' | 'h' | 'hp' | 'maxHp' | 'open'>,
+  t: number
+): AuraMote[] {
+  const cx = boss.x + boss.w / 2;
+  const cy = boss.y + boss.h / 2;
+  const reach = Math.max(boss.w, boss.h) * 0.5;
+  // Thicker as its health goes, and it flares while the plates are open — the
+  // same moment `syncBoss` marks with a swell and a warm tint. Two quiet
+  // voices carry further than one loud one.
+  const hurt = 1 - Math.max(0, boss.hp / boss.maxHp);
+  const n = Math.round(AURA.motes + hurt * AURA.hurtMotes) + (boss.open ? AURA.openMotes : 0);
+  const size = AURA.size * (boss.open ? 1.35 : 1);
+  const spec = AURA_BY_KEY[boss.key] ?? AURA_BY_KEY.sentinel;
+
+  const out: AuraMote[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + t * spec.spin;
+    if (spec.rise) {
+      // The dragon does not orbit: its heat comes off it and goes up, so the
+      // "ring" is a column that wraps round at the top.
+      const up = (t * 0.55 + i / n) % 1;
+      out.push({
+        x: cx + Math.sin(a * 2) * reach * 0.7,
+        y: cy + boss.h * 0.3 - up * boss.h * 1.5,
+        size: size * (1 - up * 0.5),
+      });
+      continue;
+    }
+    out.push({
+      x: cx + Math.cos(a) * reach * spec.wide,
+      y: cy + Math.sin(a) * reach * spec.wide * AURA.flat,
+      size,
+    });
+  }
+  return out;
+}
+
 export const AURA_BY_KEY: Record<string, { spin: number; wide: number; rise?: boolean }> = {
   // Tight and fast: everything about this fight is the wind-up before a charge.
   qilin: { spin: 3.4, wide: 1.15 },
@@ -377,39 +434,8 @@ export class ActorRenderer {
    * same discipline the mounts and the biomes follow.
    */
   private auraFor(boss: NonNullable<Run['boss']>, colour: number, t: number): void {
-    const cx = boss.x + boss.w / 2;
-    const cy = boss.y + boss.h / 2;
-    const reach = Math.max(boss.w, boss.h) * 0.5;
-    // Thicker as its health goes, and it flares while the plates are open —
-    // the same moment `syncBoss` marks with a swell and a warm tint. Two quiet
-    // voices carry further than one loud one.
-    const hurt = 1 - bossHealth(boss);
-    const n = Math.round(AURA.motes + hurt * AURA.hurtMotes) + (boss.open ? AURA.openMotes : 0);
-    const size = AURA.size * (boss.open ? 1.35 : 1);
-
-    const spec = AURA_BY_KEY[boss.key] ?? AURA_BY_KEY.sentinel;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + t * spec.spin;
-      if (spec.rise) {
-        // The dragon does not orbit: its heat comes off it and goes up, so the
-        // "ring" is a column that wraps at the top.
-        const up = ((t * 0.55 + i / n) % 1);
-        this.sprites.add(
-          'boss.mote',
-          cx + Math.sin(a * 2) * reach * 0.7,
-          cy + boss.h * 0.3 - up * boss.h * 1.5,
-          size * (1 - up * 0.5),
-          { tint: colour, mix: 1 }
-        );
-        continue;
-      }
-      this.sprites.add(
-        'boss.mote',
-        cx + Math.cos(a) * reach * spec.wide,
-        cy + Math.sin(a) * reach * spec.wide * AURA.flat,
-        size,
-        { tint: colour, mix: 1 }
-      );
+    for (const m of auraPoints(boss, t)) {
+      this.sprites.add('boss.mote', m.x, m.y, m.size, { tint: colour, mix: 1 });
     }
   }
 

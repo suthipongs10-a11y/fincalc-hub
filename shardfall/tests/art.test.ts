@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
 import { buildAtlas, coloursFor, setPlayerSkin, uvRect } from '@/render/pixel/atlas';
-import { AURA, AURA_BY_KEY } from '@/render/ActorRenderer';
+import { AURA, AURA_BY_KEY, auraPoints } from '@/render/ActorRenderer';
 import { SKINS } from '@/config/skins';
 import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
-import { BOSSES } from '@/config/bosses';
+import { BOSSES, type BossKind } from '@/config/bosses';
 import { MOUNT_IDS } from '@/config/mounts';
 import { POWER_IDS } from '@/config/powers';
 
@@ -133,11 +133,57 @@ describe('the ring a boss turns inside', () => {
     }
   });
 
+  /** A boss standing still at full health, for the geometry to be read off. */
+  const standing = (key: BossKind, over: Partial<{ hp: number; open: boolean }> = {}) => {
+    const def = BOSSES.find((b) => b.key === key)!;
+    return {
+      key,
+      x: 100,
+      y: 400,
+      w: def.w ?? 54,
+      h: def.h ?? 34,
+      hp: over.hp ?? def.hp,
+      maxHp: def.hp,
+      open: over.open ?? false,
+    };
+  };
+
+  it('actually places a ring for every one of the four', () => {
+    // The thing a screenshot was supposed to prove and could not: four rewrites
+    // of a browser probe produced one usable frame. This reads the geometry.
+    for (const b of BOSSES.filter((x) => x.chases)) {
+      const ring = auraPoints(standing(b.key), 0.3);
+      expect(ring.length, `${b.key} draws no aura at all`).toBeGreaterThan(6);
+      // Around the body, not inside it: a ring drawn at the centre is a smudge.
+      const cx = 100 + (b.w ?? 54) / 2;
+      const cy = 400 + (b.h ?? 34) / 2;
+      const far = Math.max(...ring.map((m) => Math.hypot(m.x - cx, m.y - cy)));
+      expect(far, `${b.key}'s aura sits on top of it`).toBeGreaterThan(10);
+    }
+  });
+
+  it('turns, so the ring is a ring and not a decal', () => {
+    for (const b of BOSSES.filter((x) => x.chases)) {
+      const now = auraPoints(standing(b.key), 0);
+      const later = auraPoints(standing(b.key), 0.5);
+      const moved = now.some((m, i) =>
+        Math.hypot(m.x - later[i].x, m.y - later[i].y) > 1);
+      expect(moved, `${b.key}'s aura is painted on`).toBe(true);
+    }
+  });
+
   it('thickens the ring when it is hurt and again when it opens', () => {
     // The flare is half of the tell that a boss can be shot right now; the
-    // other half is the body swelling. Both live in `ActorRenderer`.
-    expect(AURA.openMotes).toBeGreaterThan(0);
-    expect(AURA.hurtMotes).toBeGreaterThan(0);
+    // other half is the body swelling. Measured through the geometry rather
+    // than by reading the constants back, which would hold nothing.
+    for (const b of BOSSES.filter((x) => x.chases)) {
+      const calm = auraPoints(standing(b.key), 0.2).length;
+      const hurt = auraPoints(standing(b.key, { hp: 1 }), 0.2).length;
+      const open = auraPoints(standing(b.key, { open: true }), 0.2).length;
+      expect(hurt, `${b.key} looks the same at one heart`).toBeGreaterThan(calm);
+      expect(open, `${b.key} looks the same when it can be shot`).toBeGreaterThan(calm);
+    }
+    void AURA;
   });
 });
 
