@@ -185,14 +185,21 @@ export class RestRoom {
     el.type = 'button';
     if (!run || !item) return el;
     const price = run.priceFor(id);
+    // Two different reasons a stall is dead, and the player has to be able to
+    // tell them apart: no crystals yet, or nothing left for it to give.
+    const useful = run.wouldDo(id);
     const afford = run.gems >= price;
-    el.classList.toggle('is-poor', !afford);
+    el.classList.toggle('is-poor', !afford && useful);
+    el.classList.toggle('is-full', !useful);
+    el.disabled = !useful;
     el.innerHTML =
       '<b class="stall__name"></b><span class="stall__desc"></span>' +
       '<span class="stall__price"></span>';
     (el.querySelector('.stall__name') as HTMLElement).textContent = t(item.name);
     (el.querySelector('.stall__desc') as HTMLElement).textContent = t(item.desc);
-    (el.querySelector('.stall__price') as HTMLElement).textContent = `◆ ${price}`;
+    (el.querySelector('.stall__price') as HTMLElement).textContent = useful
+      ? `◆ ${price}`
+      : t('shop.full');
     el.addEventListener('click', () => {
       this.run?.buy(id);
       this.refresh();

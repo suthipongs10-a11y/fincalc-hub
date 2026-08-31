@@ -370,9 +370,13 @@ describe('the shop', () => {
 });
 
 describe('the sixteen upgrades', () => {
-  it('are sixteen, each with a name and a description', () => {
-    expect(UPGRADES.length).toBe(16);
-    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(16);
+  it('all have a name and a description, and no id twice', () => {
+    // Counted `16` until four stacking cards were added to stop the rest room
+    // running dry at zone 17. A roster test should hold the rule — every card
+    // is named, no id appears twice — not the size of the roster on the day it
+    // was written, which is a test that fails for the crime of adding content.
+    expect(UPGRADES.length).toBeGreaterThanOrEqual(16);
+    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     for (const u of UPGRADES) {
       expect(u.name, u.id).toBeTruthy();
       expect(u.desc, u.id).toBeTruthy();

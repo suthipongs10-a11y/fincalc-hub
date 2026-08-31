@@ -671,6 +671,101 @@ const bossNaga: Art = {
   accent: 0xfff176,
 };
 
+/*
+ * The deep four, at the full 24x18 the atlas cell allows.
+ *
+ * Bigger than the early three because the owner asked for it — "บอสขอตัวใหญ่
+ * นิดนึง" — and because they arrive after two thousand metres of the same
+ * silhouettes. Each is built around the one thing it does, so the shape tells
+ * you the fight before the first attack does: horns forward on the charger,
+ * fists on the golem, jaws and wings on the dragon, an eye and a barrel on the
+ * machine.
+ */
+
+/** QILIN — horned, four-legged, and always facing the way it is about to run. */
+const bossQilin: Art = {
+  rows: [
+    '.....a....a.............',
+    '......a..a..............',
+    '.......aa...............',
+    '...#########............',
+    '..#OOOooooo##...........',
+    '.#Ooow#oooooo##.........',
+    '#Oooooooooooooo##.......',
+    '#ooooooooooooooooo##....',
+    '#Ooooooooooooooooooo#...',
+    '.#xoooooooooooooooo#aa..',
+    '..#xxooooooooooooo#aaaa.',
+    '...##x##xx##xx##x#aaa...',
+    '....#o#..#o#..#o#.......',
+    '....###..###..###.......',
+  ],
+  accent: 0xfff2a8,
+};
+
+/** GOLEM — a slab of rock with two fists, and the fists are the whole fight. */
+const bossGolem: Art = {
+  rows: [
+    '.....##########.........',
+    '....#OOOOOOOOOO#........',
+    '...#Ooow##oow#oo#.......',
+    '..#Ooooooooooooo#.......',
+    '..#oooooo##ooooo#.......',
+    '.##ooooooooooooo##......',
+    '#aa#ooooooooooooo#aa#...',
+    '#aaa#xxxxxxxxxxx#aaaa#..',
+    '#aaa#..........#aaaaa#..',
+    '#aa#............#aaaa#..',
+    '.##..............##a##..',
+    '...####....####.........',
+    '..#Oxxo#..#Oxxo#........',
+    '..######..######........',
+  ],
+  accent: 0x8f7f66,
+};
+
+/** DRAGON — wings up, jaws down. What comes out of the jaws is the fight. */
+const bossDragon: Art = {
+  rows: [
+    '#x#..................#x#',
+    '#xx#................#xx#',
+    '#xxx#....######....#xxx#',
+    '#xxxx#..#OOOOOO#..#xxxx#',
+    '#xxxxx##Ooow#oo##xxxxx#.',
+    '.#xxxx#Oooooooooo#xxxx#.',
+    '..#xxx#oooooooooo#xxx#..',
+    '...##xx#oooooooo#xx##...',
+    '.....##Ooooooooo##......',
+    '.......#ooooooo#........',
+    '.......#xoooox#.........',
+    '........#a##a#..........',
+    '........aaaaaa..........',
+    '.........aaaa...........',
+  ],
+  accent: 0xffb03a,
+};
+
+/** SENTINEL — one eye, one barrel, and a hull that says neither is decoration. */
+const bossSentinel: Art = {
+  rows: [
+    '....##############......',
+    '...#OOOOOOOOOOOOO#......',
+    '..#Oooooooooooooo#......',
+    '..#Ooo#aaaaaa#ooo#......',
+    '..#Ooo#awwwwa#ooo#......',
+    '..#Ooo#aaaaaa#ooo#......',
+    '..#Oooooooooooooo#aaaa..',
+    '..#Ooooooooooooooo#aaaa.',
+    '..#xoooooooooooooo#aaaa.',
+    '..#xxxxxxxxxxxxxxx#aaaa.',
+    '...#O#O#O#O#O#O#O#aaaa..',
+    '...###############......',
+    '....##..........##......',
+    '...####........####.....',
+  ],
+  accent: 0x6fd6ff,
+};
+
 // ---------------------------------------------------------------------------
 // Pickups. Small, high contrast, and readable while everything else moves.
 // ---------------------------------------------------------------------------
@@ -1508,6 +1603,10 @@ export const ART: Record<string, Art> = {
   'boss.joint': bossJoint,
   'boss.digger': bossDigger,
   'boss.naga': bossNaga,
+  'boss.qilin': bossQilin,
+  'boss.golem': bossGolem,
+  'boss.dragon': bossDragon,
+  'boss.sentinel': bossSentinel,
 
   gem,
   heart,

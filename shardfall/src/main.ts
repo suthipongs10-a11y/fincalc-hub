@@ -15,6 +15,7 @@ import { Announce } from '@/ui/Announce';
 import { powerOf, type PowerId } from '@/config/powers';
 import { mountOf, type MountId } from '@/config/mounts';
 import { BIOMES } from '@/config/biomes';
+import { BOSSES, bossNameOf, type BossKind } from '@/config/bosses';
 import { Hud } from '@/ui/Hud';
 import { RestRoom } from '@/ui/RestRoom';
 import { Title } from '@/ui/Title';
@@ -84,6 +85,9 @@ function mount(): void {
    */
   const palette = (key: string): string =>
     hex(BIOMES.find((b) => b.key === key)?.palette.enemy ?? 0xffc247);
+  /** And a boss in its own, which the contrast test already vouches for. */
+  const bossTone = (key: string): string =>
+    hex(BOSSES.find((b) => b.key === key)?.colour ?? 0xffc247);
   /*
    * Where the flying numbers land.
    *
@@ -260,12 +264,20 @@ function mount(): void {
          * how a helpful announcement turns into noise.
          */
         if (e.t === 'biome') announce.show(e.key, `rule.${e.rule}`, palette(e.key), 'zone');
+        // The lap condition, in the ore colour rather than a biome's: it is not
+        // about the room you are in, it is about all of them from here down.
+        if (e.t === 'lap') announce.show('lap.rule', `rule.${e.rule}`, '#ffc247', 'zone');
         if (e.t === 'power') {
           announce.show(`power.${e.id}`, `power.${e.id}.blurb`, hex(powerOf(e.id as PowerId).colour), 'buff');
         }
         if (e.t === 'mount') {
           announce.show(`mount.${e.id}`, `mount.${e.id}.blurb`, hex(mountOf(e.id as MountId).colour), 'buff');
         }
+        // A boss arriving is the loudest thing that happens in a zone, and the
+        // deep ones arrive twice: once when they turn up, and again when one
+        // you outran comes back down after the rest room.
+        if (e.t === 'bossIn') announce.show(e.name, '', bossTone(e.key), 'zone');
+        if (e.t === 'bossWaits') announce.show(bossNameOf(e.key as BossKind), 'boss.waits', bossTone(e.key), 'buff');
         if (e.t === 'gameover') {
           combo.clear();
           best.depth = Math.max(best.depth, run.depth);

@@ -64,6 +64,8 @@ const RIM_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 /** Enraged enemies are repainted, because they are a different threat now. */
 const ANGRY = 0xff2d55;
 const FLASH = 0xffffff;
+/** A sentinel's round: cold, so it is never mistaken for a dragon's fire. */
+const SHOT_COLD = 0x9fd8ff;
 
 function instanced(
   geo: THREE.BufferGeometry,
@@ -320,6 +322,22 @@ export class ActorRenderer {
       // Swells as its fuse runs down, which is the only warning it gives.
       const urgency = 1 + Math.max(0, 1 - bomb.fuse / 2) * 0.4;
       this.sprites.add('bomb', bomb.x, bomb.y, 20 * urgency);
+    }
+
+    /*
+     * What the deep bosses throw. Drawn as the flame sprite either way and
+     * separated by size and tint rather than by a second sprite: a dragon's
+     * fire is big and warm, a sentinel's round is small and cold, and at this
+     * scale those two facts are the whole difference a player can read.
+     */
+    for (const shot of run.shots) {
+      this.sprites.add(
+        'flame',
+        shot.x,
+        shot.y,
+        shot.fire ? 18 : 10,
+        shot.fire ? {} : { tint: SHOT_COLD, mix: 0.85 }
+      );
     }
   }
 

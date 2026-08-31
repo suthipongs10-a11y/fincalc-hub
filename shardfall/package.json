@@ -14,7 +14,9 @@
     "artifact": "npm run build && node scripts/build-artifact.mjs",
     "bot": "vite-node scripts/bot-play.ts",
     "check:3d": "node scripts/check-3d.mjs",
-    "art:sheet": "vite-node scripts/art-sheet.ts"
+    "art:sheet": "vite-node scripts/art-sheet.ts",
+    "bosses": "vite-node scripts/boss-sweep.ts",
+    "pay": "vite-node scripts/pay-curve.ts"
   },
   "dependencies": {
     "three": "^0.185.1"

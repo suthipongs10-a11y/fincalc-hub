@@ -5,17 +5,22 @@ import {
   breakable, hazardOf, hazardOn, materialOf,
 } from '@/config/materials';
 import {
-  STOCK, UPGRADES, UPGRADE_CHOICES, gunPriceOf, priceOf, type StockId, type UpgradeId,
+  REPEATABLE, STOCK, UPGRADES, UPGRADE_CHOICES, gunPriceOf, priceOf, upgradeOf,
+  type StockId, type UpgradeId,
 } from '@/config/items';
 import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
 import { POWER_IDS, powerOf, type Power, type PowerId } from '@/config/powers';
 import { zoneAtM } from './Zone';
-import { bossForZone } from '@/config/bosses';
+import {
+  BOSSES, bossChases, bossForZone, bossHpAt, type BossKind,
+} from '@/config/bosses';
 import {
   blastBoss, bossParts, hitBoss, makeBoss, updateBoss, type Boss,
 } from './Boss';
 import { makeEnemy } from './Enemy';
-import { biomeAtM, loopAtM, loopSpeed, type Biome } from '@/config/biomes';
+import {
+  biomeAtM, lapRule, loopAtM, loopSpeed, type Biome, type SpecialRule,
+} from '@/config/biomes';
 import { Grid } from './Grid';
 import { LevelGen } from './LevelGen';
 import { makeRunRng, type RunRng } from './Rng';
@@ -105,6 +110,19 @@ export interface Fuse {
 }
 
 /** Dynamite the ghost digger drops. Shooting one is the whole fight. */
+/** A fireball or a bullet a boss threw. */
+export interface BossShot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Seconds left before it burns out on its own. */
+  life: number;
+  /** A dragon's fire looks and sounds different from a sentinel's round. */
+  fire: boolean;
+  dead: boolean;
+}
+
 export interface Bomb {
   x: number;
   y: number;
@@ -158,11 +176,34 @@ export class Run {
   fuses: Fuse[] = [];
   chunks: Chunk[] = [];
   bombs: Bomb[] = [];
+  /**
+   * What the deep bosses throw at you.
+   *
+   * Separate from `bullets`, which are yours: these hurt the player and cannot
+   * hurt anything else, so sharing one list would mean a flag on every bullet
+   * checked at every collision. Two short lists is cheaper and cannot be wrong.
+   */
+  shots: BossShot[] = [];
   /** The boss currently being fought, if any. */
   boss: Boss | null = null;
   /** Zones whose boss has already appeared. */
   private bossDone = new Set<number>();
   private bossReward = 0;
+  /**
+   * A chaser is waiting out the rest room rather than fighting.
+   *
+   * Held rather than removed: the boss object keeps its health, its phase and
+   * its timers, so what comes back down is the same fight you walked away from.
+   */
+  /**
+   * A chaser waiting in the room above, as two numbers rather than a live boss.
+   *
+   * See `enterRest`: keeping the object alive across the room is what wedged
+   * four runs in three hundred inside it.
+   */
+  private pendingChase: { key: BossKind; hp: number } | null = null;
+  /** Rooms the current chaser has followed the player through. */
+  private chased = 0;
   private bossProof = false;
   events: RunEvent[] = [];
 
@@ -173,6 +214,15 @@ export class Run {
   gunKeyB: GunKey | null = null;
   /** Upgrades taken this run. They last exactly one descent. */
   readonly upgrades = new Set<UpgradeId>();
+  /**
+   * How many times each stacking upgrade has been taken.
+   *
+   * The set answers "do I have this", which is all sixteen switches ever
+   * needed. The four numeric ones need "how many", and keeping that beside the
+   * set rather than replacing it means every existing `has()` call site is
+   * untouched and cannot be quietly wrong.
+   */
+  private readonly stacks = new Map<UpgradeId, number>();
   /** The three (or four) cards on offer in the rest room. */
   offer: UpgradeId[] = [];
   /** Which zone's rest room the player is standing in. */
@@ -255,6 +305,8 @@ export class Run {
    * instead of guarding it.
    */
   private saidBiome = biomeAtM(0).key;
+  /** The last lap announced, so a new condition is announced exactly once. */
+  private saidLap = 0;
   gems = 0;
   /*
    * Three tallies a run reports when it ends, for the daily missions.
@@ -302,6 +354,11 @@ export class Run {
   /** Does the run have this upgrade? */
   has(id: UpgradeId): boolean {
     return this.upgrades.has(id);
+  }
+
+  /** How many times a stacking upgrade has been taken. Zero if never. */
+  stackOf(id: UpgradeId): number {
+    return this.stacks.get(id) ?? 0;
   }
 
   /** Is this power-up running? */
@@ -387,6 +444,34 @@ export class Run {
     this.emit({ t: 'biome', key: b.key, rule: b.special, index: b.index });
   }
 
+  /**
+   * Say so when the world comes round again under a new condition.
+   *
+   * Same shape as `announceBiome` and for the same reason: compared against
+   * what was last said rather than against a depth, so it fires once per lap
+   * however the run got there.
+   */
+  private announceLap(): void {
+    const loop = this.loop;
+    if (loop === this.saidLap) return;
+    this.saidLap = loop;
+    const rule = lapRule(loop);
+    if (rule) this.emit({ t: 'lap', loop, rule });
+  }
+
+  /**
+   * Is this rule in force here?
+   *
+   * Either because the biome owns it, or because the whole lap is running under
+   * it — see `lapRule`. Every rule check goes through this rather than reading
+   * `biome.special` directly: seven call sites each asking the biome is seven
+   * places a lap condition would have to be remembered, and six of them would
+   * eventually be right.
+   */
+  ruleOn(rule: SpecialRule): boolean {
+    return this.biome.special === rule || lapRule(this.loop) === rule;
+  }
+
   /** How many times round the world the player has been. */
   get loop(): number {
     return loopAtM(Math.max(0, this.depth));
@@ -408,8 +493,12 @@ export class Run {
      * than like treasure. Paying more for the same seams says the same thing
      * and leaves the shape of the world alone.
      */
-    const rich = this.biome.special === 'rich' ? RULES.richPay : 1;
-    const paid = Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich);
+    const rich = this.ruleOn('rich') ? RULES.richPay : 1;
+    // Every `richvein` card taken adds its step to the payout, so a deep run
+    // that keeps choosing it is visibly worth more per crystal than one that
+    // did not — which is the point of a card you can take again.
+    const vein = 1 + this.stackOf('richvein') * (upgradeOf('richvein').step ?? 0);
+    const paid = Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich * vein);
     this.gems += paid;
     /*
      * And every one of them says so.
@@ -523,7 +612,7 @@ export class Run {
      * patch, not the entire depth. It only ever REMOVES blocks, so a layer's
      * free way down cannot be sealed by it.
      */
-    if (this.biome.special === 'glassy' && !this.blasting) {
+    if (this.ruleOn('glassy') && !this.blasting) {
       this.blasting = true;
       const R = RULES.glassyCrack;
       for (let dr = -R; dr <= R; dr++) {
@@ -537,7 +626,7 @@ export class Run {
       }
       this.blasting = false;
     }
-    if (this.biome.special === 'regrowing' && (tile === DIRT || tile === PACKED)) {
+    if (this.ruleOn('regrowing') && (tile === DIRT || tile === PACKED)) {
       this.regrow.push({ c, r, tile, at: this.time + RULES.regrowAfter });
     }
     return 'broke';
@@ -900,12 +989,40 @@ export class Run {
    */
   private stepBoss(dt: number): void {
     const zone = this.zone;
+    /*
+     * A chaser left in the room above catches up as soon as the dive resumes.
+     *
+     * It arrives with the health it had, which is what makes outrunning one a
+     * debt rather than an escape — the owner asked for exactly this: "บอสถ้าไม่
+     * โดนจัดการ มันจะตามเราลงมาเรื่อยๆ".
+     */
+    const chaser = this.pendingChase;
+    if (chaser && !this.boss && this.phase === 'diving') {
+      const def = BOSSES.find((b) => b.key === chaser.key);
+      if (def) {
+        this.pendingChase = null;
+        this.boss = makeBoss(def, T.W / 2 - (def.w ?? 54) / 2, this.player.y + BOSS.offsetY);
+        this.boss.hp = chaser.hp;
+        this.bossReward = def.reward;
+        this.bossProof = def.bulletProof === true;
+        this.emit({ t: 'bossIn', key: def.key, name: def.name });
+      } else {
+        this.pendingChase = null;
+      }
+    }
+
     if (!this.boss && !this.bossDone.has(zone)) {
       const def = bossForZone(zone);
       const untilRest = (zone + 1) * T.ZONE_M - this.depth;
       if (def && untilRest <= BOSS.bandM) {
         this.bossDone.add(zone);
-        this.boss = makeBoss(def, T.W / 2 - 27, this.player.y + BOSS.offsetY);
+        // Deeper turns of the cycle are the same boss with more health, so the
+        // fourth sentinel is not the first sentinel again.
+        this.boss = makeBoss(
+          { ...def, hp: bossHpAt(def, zone) },
+          T.W / 2 - (def.w ?? 54) / 2,
+          this.player.y + BOSS.offsetY
+        );
         this.bossReward = def.reward;
         this.bossProof = def.bulletProof === true;
         this.emit({ t: 'bossIn', key: def.key, name: def.name });
@@ -914,6 +1031,9 @@ export class Run {
 
     const boss = this.boss;
     if (!boss) return;
+    // Nothing works while the shop is open. The room is the one pause in the
+    // game and a boss carving through it is the bug it has already had once.
+    if (this.phase === 'resting') return;
 
     for (const action of updateBoss(boss, {
       px: this.px,
@@ -927,12 +1047,58 @@ export class Run {
           fuse: BOSS.bombFuse, arming: BOSS.bombArm, dead: false,
         });
         this.emit({ t: 'fuse', x: action.x, y: action.y, seconds: BOSS.bombFuse });
+      } else if (action.t === 'slam') {
+        // The golem's fist takes the floor with it. Same blast the dynamite
+        // uses, so a hole a golem made and a hole you made are the same hole.
+        this.blastAt(action.x, action.y);
+        this.emit({ t: 'crush', x: action.x, y: action.y });
+      } else if (action.t === 'shot') {
+        this.shots.push({
+          x: action.x, y: action.y, vx: action.vx, vy: action.vy,
+          life: BOSS.shotLife, fire: action.fire, dead: false,
+        });
+        this.emit({ t: 'bossShot', x: action.x, y: action.y, fire: action.fire });
       } else {
         // It calls the biome's own enemies down, not a special boss minion.
         const key = this.rng.play.pick(this.biome.enemies);
         this.enemies.push(makeEnemy(key, action.x, action.y, this.rng.play.sign()));
       }
     }
+
+    /*
+     * Never below the floor it is guarding.
+     *
+     * Both `Boss.ts` and `groundBelow` carry a comment explaining why this
+     * matters — "a boss holding station below it sat where no shot could ever
+     * reach and the fight never ended" — and neither file contained the code.
+     * The three original bosses never went far enough down to find out; the
+     * qilin holds station under the player, so the moment the player stood on
+     * the rest floor it sank underneath and became unkillable. The bot named
+     * it exactly: eleven runs in a thousand, every one a qilin, every one at
+     * 1,315.2 m, which is one layer above the room at the end of zone ten.
+     *
+     * Only the rest floor counts. Clamping against ordinary ground is what the
+     * same comment says cost ninety-seven runs in a hundred: it pins the boss
+     * on top of the player for the whole descent.
+     */
+    /*
+     * A chase that has gone on this long breaks off, wherever the player is.
+     *
+     * The room-count bound assumes the player reaches a room. A boss they can
+     * neither kill nor get past means they never will, and then nothing ends —
+     * see `BOSS.chaseSeconds`. It leaves with its reward, exactly as one the
+     * player outran does.
+     */
+    if (boss.t > BOSS.chaseSeconds) {
+      this.emit({ t: 'bossFled', key: boss.key });
+      this.boss = null;
+      this.pendingChase = null;
+      this.chased = 0;
+      return;
+    }
+
+    const guarded = this.restFloorBelow();
+    if (guarded !== null && boss.y + boss.h > guarded) boss.y = guarded - boss.h;
 
     /*
      * A boss carves its way through the level.
@@ -979,6 +1145,22 @@ export class Run {
    * boss goes round it, and treating it as a wall pinned bosses on top of the
    * player through the whole descent, killing ninety-seven runs in a hundred.
    */
+  /**
+   * The rest-room floor under the player, if one is close below.
+   *
+   * `null` when there is none in range, which is most of the time — a boss is
+   * only ever near one in the last stretch of its zone, and clamping against a
+   * floor that is not there would be clamping against nothing.
+   */
+  private restFloorBelow(): number | null {
+    const c = Math.floor(this.px / T.TILE);
+    const from = Math.floor((this.player.y + this.player.h) / T.TILE);
+    for (let r = from; r < from + 30; r++) {
+      if (materialOf(this.grid.tile(c, r))?.name === 'rest') return r * T.TILE;
+    }
+    return null;
+  }
+
   private groundBelow(): number {
     const c = Math.floor(this.px / T.TILE);
     const from = Math.floor((this.player.y + this.player.h) / T.TILE);
@@ -1006,6 +1188,8 @@ export class Run {
       });
     }
     this.bossesBeaten += 1;
+    this.chased = 0;
+    this.pendingChase = null;
     this.emit({ t: 'bossDown', key: boss.key, x, y, reward });
     this.boss = null;
     // If they were already standing on the room it was guarding, it opens now.
@@ -1015,6 +1199,43 @@ export class Run {
       const cc = Math.floor(this.px / T.TILE);
       if (materialOf(this.grid.tile(cc, rr))?.name === 'rest') this.enterRest();
     }
+  }
+
+  /**
+   * A boss's fireballs and bullets, flying.
+   *
+   * They stop on solid rock, which matters: it means the floor between you and
+   * a dragon is cover, and a sentinel has to have a line on you. A shot that
+   * ignored the level would turn both fights into "take damage on a timer".
+   *
+   * `hurt()` is the one door damage comes through, so a shot in the rest room
+   * cannot hurt anybody — the same guard that already covers the water, the air
+   * and the burn.
+   */
+  private stepShots(dt: number): void {
+    if (this.shots.length === 0) return;
+    const p = this.player;
+    for (const s of this.shots) {
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.life <= 0 || s.x < 0 || s.x > T.W || s.y > this.camY + T.H * 1.5) {
+        s.dead = true;
+        continue;
+      }
+      const c = Math.floor(s.x / T.TILE);
+      const r = Math.floor(s.y / T.TILE);
+      if (this.grid.solid(c, r)) {
+        s.dead = true;
+        this.emit({ t: 'spark', x: s.x, y: s.y });
+        continue;
+      }
+      if (s.x > p.x && s.x < p.x + p.w && s.y > p.y && s.y < p.y + p.h) {
+        s.dead = true;
+        this.hurt(s.vx < 0 ? PROTO.hurtKnock : -PROTO.hurtKnock, 'enemy');
+      }
+    }
+    this.shots = this.shots.filter((s) => !s.dead);
   }
 
   /** Dropped dynamite: falls, lands, and goes off — or goes off when shot. */
@@ -1070,8 +1291,47 @@ export class Run {
     // Reaching the room ends the fight. The boss breaks off and the reward
     // goes with it: beating one is worth 60-120 crystals, so outrunning it is
     // a real choice with a real cost rather than a way to skip content.
+    /*
+     * Reaching the room ends the fight — unless it is one of the deep four.
+     *
+     * The early three break off and the reward goes with them, which is a real
+     * choice with a real cost while the player is still learning. The owner
+     * asked for the opposite once the run is deep: "บอสถ้าไม่โดนจัดการ มันจะตาม
+     * เราลงมาเรื่อยๆ". So a chaser is not lost, it is HELD: it stops moving
+     * while the room is open (the room is safe, and a boss circling the shop is
+     * a boss nobody can shop past), and it comes back down with you carrying
+     * exactly the health you left it.
+     *
+     * That turns outrunning one from a way out into a debt. You can take a
+     * dragon into the next zone on two hits, but it arrives with two hits.
+     */
     if (this.boss?.alive) {
-      this.emit({ t: 'bossFled', key: this.boss.key });
+      // It follows you through `BOSS.chaseZones` rooms and then gives up. Not
+      // for ever: a chase with no end is a run with no end, and the bot found
+      // that in one seed of two hundred — a fight it could not close, in a game
+      // where the rest room no longer ended one.
+      if (bossChases(this.boss.key) && this.chased < BOSS.chaseZones) {
+        /*
+         * It leaves the room and comes back in the next zone with the health
+         * you left it — remembered, not held.
+         *
+         * The first version kept the boss object alive and froze it while the
+         * shop was open. That put a live boss inside the one piece of state the
+         * rest room owns, and the bot found what it costs: four runs in three
+         * hundred wedged INSIDE the room at zone ten and never came out. Being
+         * stuck in a rest room is the one failure this game has shipped twice
+         * already; it does not get a third airing for a feature.
+         *
+         * A note is all the feature needs. Nothing survives the room but two
+         * numbers.
+         */
+        this.chased++;
+        this.pendingChase = { key: this.boss.key, hp: this.boss.hp };
+        this.emit({ t: 'bossWaits', key: this.boss.key });
+      } else {
+        this.emit({ t: 'bossFled', key: this.boss.key });
+        this.chased = 0;
+      }
       this.boss = null;
     }
     this.phase = 'resting';
@@ -1083,9 +1343,19 @@ export class Run {
     this.emit({ t: 'rest', zone, offer: this.offer.slice() });
   }
 
-  /** Cards the player has not already taken, drawn without repeats. */
+  /**
+   * Cards the player has not already taken — plus the ones that can come again.
+   *
+   * The `REPEATABLE` half is the whole point: sixteen one-shot cards and one
+   * card per zone means an empty rest room from zone 17, which is where the
+   * owner found it and reported it. Four cards that are numbers rather than
+   * switches can be dealt forever, so a deep run always has a decision waiting
+   * at the bottom of the zone.
+   */
   private drawOffer(): UpgradeId[] {
-    const pool = UPGRADES.map((u) => u.id).filter((id) => !this.upgrades.has(id));
+    const pool = UPGRADES.map((u) => u.id).filter(
+      (id) => !this.upgrades.has(id) || REPEATABLE.includes(id)
+    );
     const want = UPGRADE_CHOICES + (this.has('regular') ? 1 : 0);
     const out: UpgradeId[] = [];
     while (out.length < want && pool.length > 0) {
@@ -1098,6 +1368,7 @@ export class Run {
   chooseUpgrade(id: UpgradeId): boolean {
     if (this.phase !== 'resting' || !this.offer.includes(id)) return false;
     this.upgrades.add(id);
+    this.stacks.set(id, this.stackOf(id) + 1);
     this.offer = [];
     this.applyUpgrade(id);
     this.emit({ t: 'upgrade', id });
@@ -1117,11 +1388,40 @@ export class Run {
       this.gunKeyB = this.rng.play.pick(others);
     }
     if (id === 'comborun') this.comboSaves = 1;
+    // The stacking four. Hearts and the magazine land immediately; the payout
+    // and the water are read where they are used, so they need nothing here.
+    if (id === 'overheart' && p.heartsMax < T.HEARTS_MAX) {
+      p.heartsMax++;
+      p.hearts++;
+    }
+    if (id === 'bigmag') {
+      const step = upgradeOf('bigmag').step ?? 2;
+      p.ammoBonus += step;
+      p.ammoMax += step;
+      p.ammo = p.ammoMax;
+    }
+  }
+
+  /**
+   * Would buying this change anything?
+   *
+   * A heart bought at full hearts used to take the crystals and do nothing
+   * visible: `gainHeart` banks toward an extra maximum, and once the maximum is
+   * at its ceiling it banks nothing at all. The button was live, the purchase
+   * went through, and the owner reported the shop as broken — correctly, from
+   * where he was sitting. A stall that cannot do anything now says so instead
+   * of taking the money.
+   */
+  wouldDo(id: StockId): boolean {
+    const p = this.player;
+    if (id !== 'heart') return true;
+    return p.hearts < p.heartsMax || p.heartsMax < T.HEARTS_MAX;
   }
 
   /** Spend crystals in the rest room. */
   buy(id: StockId): boolean {
     if (this.phase !== 'resting') return false;
+    if (!this.wouldDo(id)) return false;
     const price = this.priceFor(id);
     if (this.gems < price) return false;
     this.gems -= price;
@@ -1228,6 +1528,23 @@ export class Run {
     p.inv = Math.max(p.inv, T.INV_TIME);
     this.waterY = Math.min(this.waterY, p.y - T.H * ZONE.reviveHeadStart);
     this.lifted = 0;
+    /*
+     * And the fight is reset too, not just the water.
+     *
+     * A continue used to hand the player two hearts and drop them back exactly
+     * where a boss had killed them, with that boss still on top of them and its
+     * fireballs still in the air — which spends a continue on about a second of
+     * play. The water already gets pushed back for this reason; a boss is the
+     * other thing in the game that is actively trying to end the run.
+     *
+     * The boss keeps its health. It is a breather, not a rescue.
+     */
+    this.shots.length = 0;
+    if (this.boss?.alive) {
+      this.boss.y = p.y + BOSS.offsetY + this.boss.h;
+      this.boss.acting = 0;
+      this.boss.actT = BOSS.deep.windUp;
+    }
     this.state = 'playing';
     this.emit({ t: 'revive', x: this.px, y: this.py });
   }
@@ -1281,7 +1598,7 @@ export class Run {
     }
 
     // Ice: the ground stops holding, so a change of direction costs distance.
-    const grip = this.biome.special === 'slippery' ? RULES.slipperyGrip : 18;
+    const grip = this.ruleOn('slippery') ? RULES.slipperyGrip : 18;
     steer(p, input.dirX, dt, grip);
 
     // --- gunboots ---
@@ -1292,7 +1609,7 @@ export class Run {
      * reads a fall — the hover cap, the wings, the mud, terminal velocity —
      * keeps working without knowing this depth exists.
      */
-    const gravity = T.G * (this.biome.special === 'weightless' ? RULES.weightlessG : 1);
+    const gravity = T.G * (this.ruleOn('weightless') ? RULES.weightlessG : 1);
     p.shooting = input.hold && !p.ground && p.ammo > 0;
     if (p.shooting) {
       p.vy += gravity * dt;
@@ -1315,7 +1632,7 @@ export class Run {
            * exactly what is happening. A gun that bounces already keeps its own,
            * bigger number.
            */
-          if (this.biome.special === 'ringing') {
+          if (this.ruleOn('ringing')) {
             b.bounce = Math.max(b.bounce ?? 0, RULES.ringBounces);
           }
           this.bullets.push(b);
@@ -1340,7 +1657,7 @@ export class Run {
      * The side is a function of the row band, so it is the same wind on every
      * machine for a seed, and a player can learn to read the change coming.
      */
-    if (this.biome.special === 'gusty' && !p.ground) {
+    if (this.ruleOn('gusty') && !p.ground) {
       const band = Math.floor(p.y / (T.TILE * RULES.gustBand));
       const dir = (((band * 73856093) >>> 0) & 1) === 0 ? 1 : -1;
       p.vx += dir * RULES.gustPush * dt;
@@ -1437,6 +1754,7 @@ export class Run {
     this.stepFuses(dt);
     this.stepChunks(dt);
     this.stepBombs(dt);
+    this.stepShots(dt);
     this.stepBoss(dt);
 
     // --- bullets ---
@@ -1516,11 +1834,23 @@ export class Run {
     this.camY = approach(this.camY, p.y - T.H * PROTO.camAnchor, PROTO.camEase, dt);
     this.depth = Math.max(this.depth, depthOf(p));
     this.announceBiome();
+    this.announceLap();
 
     // The rest room is the one place the water stops. That is what makes it a
     // rest rather than a shop counter you are being chased past.
     if (this.phase === 'diving') {
-      const slow = this.has('slowwater') ? 1 - ZONE.slowWater : 1;
+      /*
+       * The one-shot card, then the stacking one.
+       *
+       * `deepdive` multiplies rather than subtracts, and is floored, so a run
+       * that takes it eight times still has water coming — a chase you can
+       * switch off is not a chase, and the water is the only clock this game
+       * has.
+       */
+      const dives = this.stackOf('deepdive') * (upgradeOf('deepdive').step ?? 0);
+      const slow =
+        (this.has('slowwater') ? 1 - ZONE.slowWater : 1) *
+        Math.max(ZONE.deepDiveFloor, 1 - dives);
       // An otter swims with it rather than away from it; a raft rides it; a
       // time crystal holds it with everything else. The strongest one wins
       // rather than all three multiplying, so the player can read what is

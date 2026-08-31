@@ -1036,6 +1036,19 @@ body {
   opacity: 0.45;
 }
 
+/* Different from is-poor on purpose. "You cannot afford it" is a reason to come
+   back with more crystals; "it has nothing left to give you" is a reason to
+   stop looking at it, and a player who cannot tell them apart keeps tapping. */
+.stall.is-full {
+  opacity: 0.4;
+  filter: saturate(0.25);
+}
+
+.stall.is-full .stall__price {
+  color: var(--ink-dim);
+  font-weight: 700;
+}
+
 /* The gun rack: the same slab as a shop row, with the pod's own letter in the
    pod's own colour on the left, so the rack and the shaft agree about what a
    green "B" is. That mark is the whole reason a pod is a decision rather than

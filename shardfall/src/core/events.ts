@@ -68,6 +68,18 @@ export type RunEvent =
   | { t: 'biome'; key: string; rule: string; index: number }
   /** A boss arrived. */
   | { t: 'bossIn'; key: string; name: string }
+  /**
+   * The world went round again, and the whole shaft is under a new condition.
+   *
+   * Separate from `biome` because it is a different piece of news: `biome` says
+   * which room you are in, this says what is true of ALL the rooms from here
+   * down. A player who is not told has no way to find out except by dying to it.
+   */
+  | { t: 'lap'; loop: number; rule: string }
+  /** A deep boss let you into the rest room, and is waiting outside it. */
+  | { t: 'bossWaits'; key: string }
+  /** A boss threw something at the player. Fire burns; a round rings. */
+  | { t: 'bossShot'; x: number; y: number; fire: boolean }
   /** A boss took damage, or a shot rang off its armour. */
   | { t: 'bossHit'; x: number; y: number }
   /** The player reached the rest room with the boss still up. It breaks off. */

@@ -47,6 +47,18 @@ export interface Boss {
   bombT: number;
   /** Naga: time to the next summon. */
   summonT: number;
+  /**
+   * The deep four's one timer each: a charge, a slam, a breath, a burst.
+   *
+   * One field rather than four because no boss is ever two of these at once,
+   * and four nullable timers on a struct that is created hundreds of times a
+   * run is four ways to read the wrong one.
+   */
+  actT: number;
+  /** Seconds left of whatever it is doing. Zero means it is winding up. */
+  acting: number;
+  /** Which way a charge is going, or which side a burst is aimed from. */
+  dir: number;
   /** Which side of the player it is on. */
   above: boolean;
   /** Set for one frame when it takes a hit, so the renderer can flash it. */
@@ -55,7 +67,11 @@ export interface Boss {
 
 export type BossAction =
   | { t: 'bomb'; x: number; y: number; vx: number }
-  | { t: 'summon'; x: number; y: number };
+  | { t: 'summon'; x: number; y: number }
+  /** The golem's fist landing: break the floor here. */
+  | { t: 'slam'; x: number; y: number }
+  /** A fireball or a bullet, thrown at the player. Same event, different feel. */
+  | { t: 'shot'; x: number; y: number; vx: number; vy: number; fire: boolean };
 
 export interface BossWorld {
   px: number;
@@ -71,8 +87,8 @@ export function makeBoss(def: BossDef, x: number, y: number): Boss {
     key: def.key,
     x,
     y,
-    w: 54,
-    h: 34,
+    w: def.w ?? 54,
+    h: def.h ?? 34,
     hp: def.hp,
     maxHp: def.hp,
     alive: true,
@@ -83,6 +99,9 @@ export function makeBoss(def: BossDef, x: number, y: number): Boss {
     diveT: BOSS.diveEvery,
     bombT: BOSS.bombEvery,
     summonT: BOSS.summonEvery,
+    actT: BOSS.deep.windUp,
+    acting: 0,
+    dir: 1,
     above: def.key === 'digger',
     flash: 0,
   };
@@ -135,8 +154,20 @@ export function updateBoss(boss: Boss, w: BossWorld, dt: number): BossAction[] {
     case 'digger':
       digger(boss, w, dt, speed, out);
       break;
-    default:
+    case 'naga':
       naga(boss, w, dt, speed, out);
+      break;
+    case 'qilin':
+      qilin(boss, w, dt, speed);
+      break;
+    case 'golem':
+      golem(boss, w, dt, speed, out);
+      break;
+    case 'dragon':
+      dragon(boss, w, dt, speed, out);
+      break;
+    default:
+      sentinel(boss, w, dt, speed, out);
   }
 
   /*
@@ -255,6 +286,174 @@ function naga(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossActi
   if (boss.summonT <= 0) {
     boss.summonT = BOSS.summonEvery / phase;
     out.push({ t: 'summon', x: boss.x, y: boss.y - T.TILE * 2 });
+  }
+}
+
+/*
+ * The deep four.
+ *
+ * All of them share one shape, and it is the shape that makes them fair at
+ * terminal velocity with one thumb: WIND UP, then COMMIT. `actT` counts down
+ * the wind-up while the boss holds station somewhere readable; `acting` counts
+ * down the committed part, during which it does not change its mind. A player
+ * who sees the wind-up has `BOSS.deep.windUp` seconds to be somewhere else, and
+ * one who does not is not being cheated — they were shown.
+ *
+ * Every one of them also fights from BELOW, and that is not a stylistic choice.
+ * The gun in this game points at the floor — CLAUDE.md pillar 2, no aiming, no
+ * side shots — so a boss that holds station over the player's head cannot be
+ * shot by the player at all. The first cut of the golem and the dragon did
+ * exactly that, and the gate said so in the only way that is unambiguous: zero
+ * kills in sixty seeds each, with the deaths coming from a fight the player was
+ * never able to join. The same note is already in `digger` for the same reason.
+ * It is the one thing that has to be true of every boss ever added to this game.
+ */
+
+/**
+ * How far a deep boss holds off, measured from its own edge.
+ *
+ * `BOSS.offsetY` was tuned against a 34 px body and is applied to the origin,
+ * which is fine until the bodies get bigger. The owner asked for bigger — "บอส
+ * ขอตัวใหญ่นิดนึง" — and at 48 and 56 px tall the same offset put them ON the
+ * player: the dragon measured 57 hurts across twenty seeds with only five
+ * fireballs ever in the air, so nearly all of it was body contact. Standing off
+ * by the boss's own size keeps the fight at the distance it was designed for
+ * whatever shape arrives.
+ */
+function standoff(boss: Boss): number {
+  return BOSS.offsetY + boss.h * 0.6;
+}
+
+/** Winds up, then runs flat across the shaft. The one you learn to read. */
+function qilin(boss: Boss, w: BossWorld, dt: number, speed: number): void {
+  if (boss.acting > 0) {
+    boss.acting -= dt;
+    // Committed. It keeps going in the direction it picked even if the player
+    // sidesteps, which is exactly what makes sidestepping work — and it RISES
+    // into their lane as it crosses, which is what makes it worth sidestepping.
+    boss.x += boss.dir * speed * BOSS.deep.chargeSpeed * dt;
+    boss.x = Math.max(T.TILE, Math.min(T.W - T.TILE - boss.w, boss.x));
+    boss.y += (w.py - boss.y) * Math.min(1, dt / BOSS.deep.chargeSeconds);
+    return;
+  }
+  boss.actT -= dt;
+  const park = boss.x < T.W / 2 ? T.TILE : T.W - T.TILE - boss.w;
+  /*
+   * It winds up BELOW, at the same standoff as the others, and rises only for
+   * the charge itself.
+   *
+   * Waiting level with the player looked right and was the one place a
+   * downward-firing gun cannot reach: a boss beside you is a boss no shot will
+   * ever touch. The bot found it as eleven runs in a thousand that never
+   * ended, every one a qilin, every one at 1,315.2 m — standing on the
+   * unbreakable rest floor with the thing parked alongside, unkillable.
+   *
+   * So the wind-up is the window and the charge is the threat, which is the
+   * shape the other three already have.
+   */
+  approachXY(boss, park, w.py + standoff(boss), speed, dt);
+  boss.above = false;
+  if (boss.actT <= 0) {
+    boss.actT = BOSS.deep.windUp;
+    boss.acting = BOSS.deep.chargeSeconds;
+    boss.dir = w.px > boss.x + boss.w / 2 ? 1 : -1;
+  }
+}
+
+/**
+ * Hammers the floor you are about to land on.
+ *
+ * It stays down on the ground where the boots can reach it, and every so often
+ * it leaps at you and comes back down hard enough to take the floor with it.
+ * The threat is not the fist, it is the hole: the ground is the only thing
+ * between the player and the next hundred metres.
+ */
+function golem(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAction[]): void {
+  if (boss.acting > 0) {
+    const was = boss.acting;
+    boss.acting -= dt;
+    // Up at the player for the first half, then down onto the floor.
+    const rising = boss.acting > BOSS.deep.slamSeconds / 2;
+    boss.y += (rising ? -1 : 1) * speed * BOSS.deep.slamSpeed * dt;
+    if (was > 0 && boss.acting <= 0) {
+      out.push({ t: 'slam', x: boss.x + boss.w / 2, y: boss.y + boss.h });
+    }
+    return;
+  }
+  boss.actT -= dt;
+  approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
+  boss.above = false;
+  if (boss.actT <= 0) {
+    boss.actT = BOSS.deep.windUp;
+    boss.acting = BOSS.deep.slamSeconds;
+  }
+}
+
+/** Circles below and breathes straight up the shaft, in a fan you can fall past. */
+function dragon(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAction[]): void {
+  boss.actT -= dt;
+  // Weaves rather than sitting under the player: the fire goes up the shaft, so
+  // a dragon directly below would be a wall rather than a fight.
+  const tx = T.W / 2 + Math.sin(boss.t * 0.8) * (T.W / 2 - T.TILE * 2) - boss.w / 2;
+  approachXY(boss, tx, w.py + standoff(boss), speed, dt);
+  boss.above = false;
+  if (boss.actT > 0) return;
+  boss.actT = BOSS.deep.windUp;
+  const { breathCount, breathSpread, fireSpeed } = BOSS.deep;
+  for (let i = 0; i < breathCount; i++) {
+    // Fanned, not aimed: a spread you can move out of, rather than three shots
+    // that all follow you.
+    const at = (i - (breathCount - 1) / 2) / Math.max(1, breathCount - 1);
+    out.push({
+      t: 'shot',
+      x: boss.x + boss.w / 2,
+      y: boss.y,
+      vx: at * breathSpread,
+      vy: -fireSpeed,
+      fire: true,
+    });
+  }
+}
+
+/**
+ * Shoots back.
+ *
+ * Last of the four because it is the only fight about where you are GOING to
+ * be. It fires a short burst along the line to the player and then reloads in
+ * the open, which is the window.
+ */
+function sentinel(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAction[]): void {
+  if (boss.acting > 0) {
+    const was = boss.acting;
+    boss.acting -= dt;
+    const { burst, burstGap, shotSpeed } = BOSS.deep;
+    // One shot per gap crossed, worked out from the clock rather than counted,
+    // so a long frame fires the shots it owes instead of swallowing them.
+    const fired = Math.floor((burst * burstGap - boss.acting) / burstGap);
+    const before = Math.floor((burst * burstGap - was) / burstGap);
+    if (fired > before) {
+      const cx = boss.x + boss.w / 2;
+      const cy = boss.y + boss.h / 2;
+      const dx = w.px - cx;
+      const dy = w.py - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      out.push({
+        t: 'shot',
+        x: cx,
+        y: cy,
+        vx: (dx / len) * shotSpeed,
+        vy: (dy / len) * shotSpeed,
+        fire: false,
+      });
+    }
+    return;
+  }
+  boss.actT -= dt;
+  approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
+  boss.above = boss.y < w.py;
+  if (boss.actT <= 0) {
+    boss.actT = BOSS.deep.windUp;
+    boss.acting = BOSS.deep.burst * BOSS.deep.burstGap;
   }
 }
 

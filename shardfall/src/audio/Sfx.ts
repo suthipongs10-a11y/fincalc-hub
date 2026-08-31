@@ -230,6 +230,23 @@ export class Sfx {
           this.tone(1175, 0.06, 'sine', 0.07);
           this.tone(1760, 0.12, 'sine', 0.06);
           break;
+        case 'bossShot':
+          // Fire breathes; a round cracks. Two very different sounds on
+          // purpose: they arrive from opposite sides of the screen and the
+          // player has to know which is coming without looking away.
+          if (e.fire) {
+            this.tone(180, 0.22, 'sawtooth', 0.07);
+            this.scatter(2400, 0.3, 0.06);
+          } else {
+            this.tone(940, 0.05, 'square', 0.06);
+            this.tone(620, 0.09, 'square', 0.04);
+          }
+          break;
+        case 'bossWaits':
+          // Two notes down, held. It is not dead and the game is saying so.
+          this.tone(180, 0.3, 'sawtooth', 0.08);
+          this.tone(120, 0.5, 'sawtooth', 0.06);
+          break;
         case 'hurt':
           this.tone(120, 0.25, 'sawtooth', 0.12);
           break;

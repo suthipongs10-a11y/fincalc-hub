@@ -356,5 +356,20 @@
   "rule.weightless": "Barely any gravity. You drift rather than fall",
   "rule.gusty": "A crosswind across the shaft, changing sides as you fall",
   "rule.rich": "Every block pays, and every block is a grade harder",
-  "rule.glassy": "Some of the floor is not there until something touches it"
+  "rule.glassy": "Some of the floor is not there until something touches it",
+  "up.overheart.name": "SPARE HEART",
+  "up.overheart.desc": "+1 maximum heart · take it again",
+  "up.bigmag.name": "DRUM MAG",
+  "up.bigmag.desc": "+2 maximum rounds · take it again",
+  "up.richvein.name": "THICK SEAM",
+  "up.richvein.desc": "Crystals pay 30% more · take it again",
+  "up.deepdive.name": "DEEP DIVE",
+  "up.deepdive.desc": "The water climbs 10% slower · take it again",
+  "shop.full": "FULL",
+  "boss.qilin": "STORM QILIN",
+  "boss.golem": "STONE GOLEM",
+  "boss.dragon": "FLAME DRAGON",
+  "boss.sentinel": "WAR SENTINEL",
+  "boss.waits": "It is waiting outside",
+  "lap.rule": "SHAFT CONDITION"
 }

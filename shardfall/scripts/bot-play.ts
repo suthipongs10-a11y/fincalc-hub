@@ -392,8 +392,35 @@ function playOne(seed: number): Report {
     // around to fight rather than digging on — so the stall detector has to
     // know the difference between a fight and a wall. A fight that never ends
     // is still a failure, just a different one.
+    /*
+     * The counter is about ONE fight, not the sum of them.
+     *
+     * It used to keep whatever it had reached between fights, so with seven
+     * bosses in a run instead of three the total crossed the limit on runs
+     * where every individual fight had ended perfectly normally — and the
+     * report then named whichever boss happened to be on screen when the sum
+     * tripped, which is how four different seeds all reported "qilin at
+     * 1,315.2 m".
+     */
+    if (!run.boss?.alive) bossSteps = 0;
+
     if (run.boss?.alive) {
+      /*
+       * A fight that never ends means the boss has the player PINNED, not
+       * merely that it has been alive a while.
+       *
+       * The counter used to run for as long as any boss existed, which was the
+       * same thing back when reaching the rest room always broke a fight off.
+       * The deep four follow the player through the room instead, so one of
+       * them is legitimately alive across several zones — and this flagged a run
+       * that was descending perfectly well, at 1,315 m with two bosses already
+       * beaten. Ground gained is the difference between a long fight and a wall.
+       */
       bossSteps++;
+      if (run.depth > bestDepth + 0.5) {
+        bestDepth = run.depth;
+        bossSteps = 0;
+      }
       lastGain = i;
       if (bossSteps > maxBossSteps) {
         endlessFights.push({ seed, key: run.boss.key, depth: run.depth });

@@ -495,6 +495,15 @@ export const ZONE = {
   spikeArmorCooldown: 5,
   /** Slow water takes this much off the rise rate. */
   slowWater: 0.15,
+  /**
+   * The slowest the water may ever be made, as a fraction of its own speed.
+   *
+   * `deepdive` can be taken every rest room from zone 17 on, so without a floor
+   * a long enough run switches the water off entirely — and the water is the
+   * only clock the game has. Forty per cent is still a real reprieve and still
+   * arrives.
+   */
+  deepDiveFloor: 0.4,
   /** A collector doubles crystals and costs a heart of headroom. */
   collectorMult: 2,
 } as const;
@@ -620,6 +629,65 @@ export const BOSS = {
    * this game works; the fight belongs there.
    */
   bandM: 70,
+
+  /**
+   * The deep four's numbers, all in one place.
+   *
+   * Every one of them is a wind-up followed by a committed action, because a
+   * boss that acts without warning is a boss that hits an unlucky player rather
+   * than a careless one — and this game is played at terminal velocity with one
+   * thumb. `windUp` is how long you have to read it.
+   */
+  /**
+   * How many rest rooms a chaser will follow you through before giving up.
+   *
+   * The owner asked for a boss that keeps coming — "มันจะตามเราลงมาเรื่อยๆ" —
+   * and taken literally that removes the only guarantee this game had that a
+   * fight ever ends. The bot found it immediately: one seed in two hundred met
+   * a qilin it could not close, and because the rest room no longer broke the
+   * fight off, that run simply never finished.
+   *
+   * Three rooms is 360 m of being hunted, which is a long pursuit from the
+   * player's seat and still a pursuit that terminates. Giving up costs it the
+   * reward, exactly as outrunning one of the early three does.
+   */
+  chaseZones: 3,
+  /**
+   * And a wall-clock bound on the chase, because rooms are not guaranteed.
+   *
+   * `chaseZones` counts rest rooms, which assumes the player reaches one. The
+   * bot found the case where they do not: a qilin at the end of zone ten that
+   * it could neither kill nor get past, on a run that then never finished —
+   * eleven seeds in a thousand, every one at 1,315.2 m.
+   *
+   * Ninety seconds is far longer than any fight measured by `npm run bosses`
+   * (the slowest of the seven resolves inside forty), so this never cuts a real
+   * fight short. It exists so that "it follows you down" cannot mean "the run
+   * never ends", which is the one thing a chase must not be allowed to mean.
+   */
+  chaseSeconds: 90,
+
+  /** How long a boss's fireball or bullet lives before it burns out. */
+  shotLife: 3.5,
+
+  deep: {
+    /** Seconds between one attack finishing and the next being telegraphed. */
+    windUp: 1.6,
+    /** Qilin: seconds of the charge itself, and how much faster it moves. */
+    chargeSeconds: 0.55,
+    chargeSpeed: 4.2,
+    /** Golem: seconds of the drop, and how far below the player it slams. */
+    slamSeconds: 0.4,
+    slamSpeed: 3.4,
+    /** Dragon: fireballs per breath, and the spread across the shaft. */
+    breathCount: 3,
+    breathSpread: 120,
+    fireSpeed: 210,
+    /** Sentinel: shots per burst, the gap between them, and how fast they fly. */
+    burst: 3,
+    burstGap: 0.16,
+    shotSpeed: 260,
+  },
   /** How hard a boss holds its distance from the player, in px/s. */
   follow: 200,
   /**

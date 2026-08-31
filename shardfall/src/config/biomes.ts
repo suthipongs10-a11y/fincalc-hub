@@ -356,6 +356,35 @@ export function loopSpeed(loop: number): number {
   return 1 + loop * 0.2;
 }
 
+/**
+ * One condition laid over the WHOLE shaft, changing every lap of the world.
+ *
+ * Twenty per cent more enemy speed was the entire difference between lap one
+ * and lap four, which is what the owner was describing: "ลึกๆลงไปมันค่อนข้าง
+ * จะเหมือนเดิม ไม่มีอะไรแปลกใหม่ เราต้องเพิ่มให้มันแตกต่าง ตามโซนด้วย". Faster
+ * is not different. A rule that applies everywhere is.
+ *
+ * Every one of these is already in the game and already tested — they are the
+ * deep biomes' own rules, borrowed and applied to all twelve. Lap two makes
+ * every block pay and every block harder; lap three takes most of the gravity
+ * away; lap four gives every gun a ricochet; lap five makes the floor brittle.
+ * So the amber vents on lap three are not the amber vents on lap one, and
+ * nothing new had to be invented to make that true.
+ *
+ * Two are deliberately NOT here. `regrowing` everywhere would put soil back
+ * into the free way down that every layer is required to have, and `gusty`
+ * everywhere is the rule that already walled the game once at 1,081 m. A
+ * condition that can close the shaft is not a condition, it is a bug with a
+ * name.
+ */
+const LAP_RULES: SpecialRule[] = ['rich', 'weightless', 'ringing', 'glassy'];
+
+/** The rule laid over the whole shaft this lap, if any. Lap 0 is the plain world. */
+export function lapRule(loop: number): SpecialRule | null {
+  if (loop <= 0) return null;
+  return LAP_RULES[(loop - 1) % LAP_RULES.length];
+}
+
 /** The biome for a grid row, which is what the generator and renderer want. */
 export function biomeAtRow(row: number): Biome {
   return biomeAtM(Math.max(0, (row * T.TILE) / T.PX_PER_M));

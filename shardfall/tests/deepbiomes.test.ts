@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, T } from '@/config/tuning';
-import { BIOMES } from '@/config/biomes';
+import { BIOMES, lapRule } from '@/config/biomes';
 import { DIRT, EMPTY, GEM } from '@/config/materials';
 import { Run, type StepInput } from '@/core/Run';
 
@@ -132,13 +132,79 @@ describe('rose: shots ring off the crystal', () => {
  * has landed and every biome reports the same 12 px — which is what the first
  * version of these two tests measured, and it made a working rule look broken.
  */
+/**
+ * How much one step of gravity adds, with nothing else in the way.
+ *
+ * The shaft is cleared first, and that is not tidiness. Without it this asked
+ * "is amber's vertical pull the same as farmland's" and answered with whatever
+ * the generator happened to put under the player: a change to an unrelated
+ * placement rule shifted the seeded stream, parked the fixture on a harmful
+ * tile, and the test reported -300 — which is `PROTO.hurtLift`, not gravity at
+ * all. It would have read as a physics regression in a change that never
+ * touched physics.
+ *
+ * This is the second time in this file. `driftInCleanShaft` already clears the
+ * rock for the same reason, and for the same reason it had to: a measurement
+ * taken in a room full of other things measures the room.
+ */
 function pullAfterOneStep(key: string): number {
   const run = inBiome(key);
+  const top = Math.floor(run.player.y / T.TILE) - 2;
+  for (let r = top; r < top + 20; r++) {
+    for (let c = 1; c < T.COLS - 1; c++) run.grid.set(c, r, EMPTY);
+  }
   run.player.ground = false;
   run.player.vy = 0;
   run.step(idle);
   return run.player.vy;
 }
+
+describe('every lap changes the whole shaft', () => {
+  /*
+   * The owner, at 2,400 m: "ลึกๆลงไปมันค่อนข้างจะเหมือนเดิม ไม่มีอะไรแปลกใหม่".
+   * He was right and the code said so — the only thing a lap of the world used
+   * to change was `loopSpeed`, twenty per cent on enemy movement. Faster is not
+   * different.
+   */
+  it('lays a condition over the world from the second lap on', () => {
+    expect(lapRule(0), 'the first pass is the plain world').toBeNull();
+    const laps = [1, 2, 3, 4].map((l) => lapRule(l));
+    expect(laps.every(Boolean), 'a lap with nothing on it').toBe(true);
+    expect(new Set(laps).size, 'two laps running under the same rule').toBe(4);
+  });
+
+  it('never lays down a rule that could seal the shaft', () => {
+    /*
+     * `regrowing` puts soil back, and every layer is required to keep a free
+     * way down. `gusty` is the rule that already walled the game at 1,081 m
+     * once — a thousand bot runs, not one past it — and the fix was to stop it
+     * touching vertical speed, not to trust it everywhere at once.
+     *
+     * Neither belongs in a condition that applies to all twelve biomes at the
+     * same time, and this is the test that stops one being added there later.
+     */
+    for (let lap = 1; lap <= 12; lap++) {
+      expect(['regrowing', 'gusty'], `lap ${lap}`).not.toContain(lapRule(lap));
+    }
+  });
+
+  it('actually applies it, rather than only writing it down', () => {
+    // The failure this guards against is the one that makes a rule invisible:
+    // a table with the right value in it and nothing anywhere reading it.
+    const plain = new Run(4, 'pistol', 'endless');
+    plain.depth = T.ZONE_M * 2;
+    expect(plain.ruleOn('rich')).toBe(false);
+
+    const deep = new Run(4, 'pistol', 'endless');
+    // Far enough down to be on a lap, and in a biome that does not own the
+    // rule itself — so a true answer can only have come from the lap.
+    deep.depth = T.ZONE_M * (BIOMES.length + 1) + 10;
+    const rule = lapRule(deep.loop);
+    expect(rule, 'no condition this deep').toBeTruthy();
+    expect(deep.biome.special, 'picked a biome that already owns it').not.toBe(rule);
+    expect(deep.ruleOn(rule!), 'the lap condition is written down and not read').toBe(true);
+  });
+});
 
 describe('amethyst: barely any gravity', () => {
   it('picks up speed far more slowly than anywhere else', () => {

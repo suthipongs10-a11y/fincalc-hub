@@ -67,12 +67,24 @@ describe('every biome separates its own three layers', () => {
 
 describe('the things that are the same in every biome', () => {
   it('gives every boss a colour that works in the biome it appears in', () => {
+    /*
+     * The early three are fought once, at a fixed zone, so one biome is the
+     * whole question. The deep four are on a five-zone cycle that never ends —
+     * a golem is met at 15, at 35, at 55 — so "the biome it appears in" is all
+     * of them, and the honest bar is the worst soil in the game.
+     *
+     * That is not pedantry: the golem shipped at #b9a17e, which passes against
+     * its first biome and reads 1.43 against the ice it is also fought in.
+     */
     for (const b of BOSSES) {
-      const p = BIOMES[b.zone % BIOMES.length].palette;
-      const onDirt = contrast(b.colour, p.dirt);
-      expect(onDirt, `${b.key} ${hex(b.colour)} = ${onDirt.toFixed(2)}`).toBeGreaterThanOrEqual(
-        CONTRAST.enemyOnDirt
-      );
+      const palettes = b.chases
+        ? BIOMES.map((x) => x.palette)
+        : [BIOMES[b.zone % BIOMES.length].palette];
+      for (const p of palettes) {
+        const onDirt = contrast(b.colour, p.dirt);
+        expect(onDirt, `${b.key} ${hex(b.colour)} on ${hex(p.dirt)} = ${onDirt.toFixed(2)}`)
+          .toBeGreaterThanOrEqual(CONTRAST.enemyOnDirt);
+      }
     }
   });
 

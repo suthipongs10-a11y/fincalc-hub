@@ -16,7 +16,9 @@ export type UpgradeId =
   | 'blastdirt' | 'stompblast' | 'casings' | 'crystalammo'
   | 'drone' | 'jumpblast' | 'rockproof' | 'collector'
   | 'regular' | 'bloodmoney' | 'spikearmor' | 'oreeye'
-  | 'crystalshot' | 'slowwater' | 'twinguns' | 'comborun';
+  | 'crystalshot' | 'slowwater' | 'twinguns' | 'comborun'
+  // The four that stack. See STACKING below.
+  | 'overheart' | 'bigmag' | 'richvein' | 'deepdive';
 
 export interface Upgrade {
   id: UpgradeId;
@@ -29,6 +31,22 @@ export interface Upgrade {
    * away — GDD's own examples do the same.
    */
   tradeoff?: string;
+  /**
+   * Can be taken again, every time it is offered.
+   *
+   * The other sixteen are switches: taking `blastdirt` twice does nothing, so
+   * `drawOffer` removes them from the pool once taken. Sixteen switches and one
+   * card per zone means the pool is empty at zone 17 — which is exactly where
+   * the owner found it: four screenshots, zones 17 to 20, every rest room
+   * showing "เลือกแล้ว" with nothing under it. The one progression system in
+   * the game quietly stopped at 1,920 m and he was at 2,400.
+   *
+   * More switches would only move the wall. These four are numbers instead, so
+   * they can be offered forever and the deep game has something to build.
+   */
+  repeat?: boolean;
+  /** How much of it one card gives. Read by `Run.applyUpgrade`. */
+  step?: number;
 }
 
 export const UPGRADES: Upgrade[] = [
@@ -88,9 +106,61 @@ export const STOCK: StockItem[] = [
   { id: 'shield', name: 'shop.shield.name', desc: 'shop.shield.desc', base: 40, perZone: 1.4 },
 ];
 
+/*
+ * The four that stack, and why these four.
+ *
+ * A repeatable upgrade has to be a number the run can absorb without breaking:
+ * hearts stop at `T.HEARTS_MAX`, the magazine and the payout have no ceiling
+ * but scale gently, and the water slows toward a floor it never crosses. A
+ * repeatable switch would be a dead card; a repeatable rule would be a
+ * different game every time you took it.
+ *
+ * They are also, deliberately, the four things a LONG run runs out of. That is
+ * what makes them the right answer to "ห้องพักไม่มีบัฟให้เลือก" rather than just
+ * a way to keep the list non-empty: at zone 20 the interesting question is
+ * whether to take another heart or another 30% on every crystal, and that is a
+ * question the game did not previously ask at all.
+ */
+const STACKING: Upgrade[] = [
+  { id: 'overheart', name: 'up.overheart.name', desc: 'up.overheart.desc', repeat: true, step: 1 },
+  { id: 'bigmag', name: 'up.bigmag.name', desc: 'up.bigmag.desc', repeat: true, step: 2 },
+  { id: 'richvein', name: 'up.richvein.name', desc: 'up.richvein.desc', repeat: true, step: 0.3 },
+  { id: 'deepdive', name: 'up.deepdive.name', desc: 'up.deepdive.desc', repeat: true, step: 0.1 },
+];
+
+UPGRADES.push(...STACKING);
+
+/** The ones that can come round again, for `Run.drawOffer`. */
+export const REPEATABLE: UpgradeId[] = STACKING.map((u) => u.id);
+
+/**
+ * Where a price stops compounding.
+ *
+ * `base * perZone^zone` is fine for eight zones and absurd for twenty: geometric
+ * growth against an income that rises roughly with depth means the shop is
+ * affordable early, tight in the middle, and impossible for good. Measured at
+ * zone 20 a shield cost 33,467 crystals and the owner's screenshot showed him
+ * holding 2,639 — he reported it as "ร้านค้าก็ซื้อของไม่ได้", which it was.
+ *
+ * So the curve compounds for eight zones, which is the stretch where getting
+ * dearer means something, and then rises in a straight line. At zone 20 a heart
+ * is 649 rather than 12,128; at zone 30 it is 913. Still climbing, still worth
+ * spending crystals on, and never again out of reach of a run that earned them.
+ */
+const PRICE_CAP_ZONE = 8;
+/** How much each zone past the cap adds, as a fraction of the capped price. */
+const PRICE_CREEP = 0.08;
+
+/** The zone multiplier both the stalls and the gun rack are priced by. */
+function zoneMultiplier(perZone: number, zone: number): number {
+  const z = Math.max(0, zone);
+  const capped = Math.pow(perZone, Math.min(z, PRICE_CAP_ZONE));
+  return z <= PRICE_CAP_ZONE ? capped : capped * (1 + (z - PRICE_CAP_ZONE) * PRICE_CREEP);
+}
+
 /** What one costs in a given zone, after any discount the run has earned. */
 export function priceOf(item: StockItem, zone: number, discount = 0): number {
-  const raw = item.base * Math.pow(item.perZone, Math.max(0, zone));
+  const raw = item.base * zoneMultiplier(item.perZone, zone);
   return Math.max(1, Math.round(raw * (1 - discount)));
 }
 
@@ -110,7 +180,7 @@ export function priceOf(item: StockItem, zone: number, discount = 0): number {
 export const GUN_RACK = { base: 45, perZone: 1.3 };
 
 export function gunPriceOf(zone: number, discount = 0): number {
-  const raw = GUN_RACK.base * Math.pow(GUN_RACK.perZone, Math.max(0, zone));
+  const raw = GUN_RACK.base * zoneMultiplier(GUN_RACK.perZone, zone);
   return Math.max(1, Math.round(raw * (1 - discount)));
 }
 

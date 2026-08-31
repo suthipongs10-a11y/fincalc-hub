@@ -23,6 +23,11 @@
 - คอมโบ 8/15/25 = คริสตัล / +1 กระสุนสูงสุด / +1 หัวใจ
 - หัวใจเริ่ม 3 สูงสุด 10 (เดิม 6 — ขยายเพราะ bot จบ 918/1000 รอบด้วยหัวใจหมด ดู STATUS) · น้ำไล่จากบน rubber-band
 - Endless แบ่งโซนละ ~120 m คั่นด้วยห้องพัก (ร้าน + เลือกอัปเกรด 1/3)
+- **บอส**: 3 ตัวแรกที่โซน 1/3/5 (หนีเข้าห้องพักได้) แล้ว**ทุก 5 โซนตั้งแต่โซน 10** วน 4 ตัว
+  (กิเลน → โกเลม → มังกร → หุ่นยนต์) · 4 ตัวนี้**ไม่หายตอนเข้าห้องพัก มันรอแล้วตามลงมาพร้อมเลือดเดิม**
+- **บอสทุกตัวต้องอยู่ใต้ผู้เล่น** — ปืนยิงลงอย่างเดียว บอสที่ลอยเหนือหัวคือบอสที่ยิงไม่ได้ (วัดแล้ว: ฆ่าได้ 0/60)
+- **สภาพปล่องเปลี่ยนทุกรอบโลก** (`lapRule`) — ทั้งปล่องอยู่ใต้กฎเดียวกันทั้งรอบ สลับ 4 แบบ
+  ห้ามใส่ `regrowing`/`gusty` เข้าลิสต์นี้ (ปิดช่องลง / เคยทำเกมตัน)
 - 6 biome ใน v1.0 ตามลำดับ: ไร่นา → หินปูน → เหมืองร้าง → น้ำแข็ง → ใต้น้ำ → ลาวา (biome 7–8 = v1.1)
 - คริสตัลซื้อด้วยเงินจริงได้ แต่ใช้ได้เฉพาะสกิน/ชุด/continue — **ห้ามซื้ออัปเกรดถาวรด้วยเงิน**
 - ปืน cash shop แรงเท่าปืนฟรี ต่างที่สไตล์/เอฟเฟกต์ — ไม่ pay-to-win
@@ -132,7 +137,7 @@ export const T = {
 | M0 | Scaffold | Vite+TS+three+vitest+Capacitor init, i18n th/en, `tuning.ts`, `?debug=1` overlay, CI lint/test | `npm run dev` ขึ้น Title 2 ภาษาสลับได้, `npm test` ผ่าน |
 | M1 | Core port | `src/core/` ครบตาม prototype v3 (grid, gen, physics, player, enemy 3 ตัว, bullet, water, combo) + render 3D แบบกล่องสี InstancedMesh | เล่นบนมือถือจริง **ฟีลเหมือน v3**, bot-play 1,000 รอบไม่มีชั้นที่ลงไม่ได้, 60fps, draw calls ≤ 60 |
 | M2 | Juice & materials | materials.ts ครบ biome 1–3, DebrisRenderer, Juice.ts (hit-stop/shake/flash/slow-mo), เสียง 2 ชั้น, บล็อก ?/ซ่อน/ร้าว/หินโต/TNT/vein, ดรอปเด้งออกจากบล็อก | ยิงดิน/หิน/คริสตัล/TNT แล้ว "สะใจ" ตามเช็กลิสต์ GDD §3.2 ทุกข้อ, debris pool ไม่เกิน 500, fps ไม่ตก |
-| M3 | Biomes & enemies | biome 1–6 พร้อมกติกาพิเศษ, ศัตรู 30 ตัว (5 role × 6), บอส 3, ห้องพัก + ร้าน + เลือกอัปเกรด 16 | ผู้เล่นทั่วไปถึง 120 m ใน 10 รอบ, ทุก role มี test, บอสทุกตัวตายได้ด้วยปืนพก |
+| M3 | Biomes & enemies | biome 1–6 พร้อมกติกาพิเศษ, ศัตรู 30 ตัว (5 role × 6), บอส 3 (ตอนนี้ 7), ห้องพัก + ร้าน + เลือกอัปเกรด 16 (ตอนนี้ 20) | ผู้เล่นทั่วไปถึง 120 m ใน 10 รอบ, ทุก role มี test, บอสทุกตัวตายได้ด้วยปืนพก |
 | M4 | Items & crystals | power-up 10, ปืน 12, คริสตัล 24+6, codex, ตารางดรอปตาม GDD §4.4, ชิ้นส่วนชุด | ดรอป rate จาก bot-play ตรง GDD ±10%, ทุกปืนมีเอฟเฟกต์เศษ/เสียงเฉพาะ |
 | M5 | Art & audio | แทน primitive ด้วย glTF low-poly ทีละตัว, ชุด 8, BGM 6 biome, อนิเมชัน squash/stretch | ไม่มี placeholder, triangles ≤ 50k, แอป ≤ 40 MB |
 | M6 | Meta & online | Save, สไตล์ 5, ภารกิจรายวัน, Daily Dive (seed), Leaderboard Supabase 3 บอร์ด, Settings (เสียง/สั่น/ภาษา/ลบข้อมูล), Tutorial 20 วิ | ปิดแอปเปิดใหม่ข้อมูลครบ, leaderboard ≤ 2 วิ, seed เดียวกัน = ด่านเดียวกันทุกเครื่อง |
@@ -183,6 +188,8 @@ Milestone ปัจจุบัน: M1
 npm run dev            # เว็บ dev server (เปิดบนมือถือผ่าน LAN ได้)
 npm test               # vitest (core + i18n keys)
 npm run bot            # scripts/bot-play.ts — N รอบ: reachability, ความลึกเฉลี่ย, ดรอป rate
+npm run bosses         # บอสทุกตัว 60 seed ปืนพกล้วน — ต้องผ่าน 70% ทุกตัว (M3 gate)
+npm run pay            # โลกจ่ายคริสตัลเท่าไหร่ แยกตามช่วงความลึก
 npm run build          # Vite → dist/
 npx cap sync           # dist → android/ios
 npx cap run android    # รันเครื่องจริง
