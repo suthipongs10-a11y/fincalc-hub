@@ -2177,6 +2177,23 @@ export class Run {
       if (p.vy > hold) p.vy = hold;
       p.vx = Math.max(-hold, Math.min(hold, p.vx));
     }
+    /*
+     * A column that has let you land has lost, and does not get a fresh burst.
+     *
+     * `liftHold` bounds how long a vent can push and `liftRest` stops a body
+     * settled on its lip from refilling it every step — and seed 1205 reached
+     * the same trap through a third door. It LANDS inside the column, bounces,
+     * and the bounce arc keeps it clear for longer than `liftRest`, so every
+     * bounce came off a full 2.2 s burst: the bot rode that loop from 974.5 m
+     * to the end of its run.
+     *
+     * Spending the burst on contact closes the class rather than the case. It
+     * cannot touch a player who never lands in a vent, and for one who does it
+     * says the obvious thing: you are standing on the floor the column was
+     * supposed to keep you off.
+     */
+    if (lift > 0 && p.ground) this.lifted = HAZARD.liftHold;
+
     if (lift > 0) {
       // It carries, then it gives out. Whatever is left of the burst is what
       // it can still push with, so the last of a column feels like the last

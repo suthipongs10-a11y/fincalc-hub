@@ -175,6 +175,52 @@ describe('what they do, seen from outside', () => {
     expect(best).toBeLessThan(-100);
   });
 
+  it('jet: a column you have landed in does not throw you back up', () => {
+    /*
+     * The third door into one trap, and the one that closes it.
+     *
+     * `liftHold` bounds how long a vent pushes and `liftRest` stops a body
+     * settled on its lip refilling it every step — seed 1097 found that one.
+     * Seed 1205 found this: it lands inside the column and bounces, and the
+     * bounce arc keeps it clear for longer than `liftRest`, so every bounce
+     * came off a fresh burst. The run rode that loop from 974.5 m to its
+     * timeout with ammo in hand the whole way, which is a soft-lock rather
+     * than a hazard.
+     *
+     * Written as the deadlock itself — land, leave the floor, and see whether
+     * the column throws you — because every indirect version of it measured
+     * something else. One that waited on the floor passed with the rule
+     * deleted (standing in a column drains it anyway, `lifted` climbs whenever
+     * `lift > 0`). One that forced `player.ground` measured nothing at all,
+     * because `step` recomputes ground after the physics pass and the flag was
+     * gone by the time the hazard ran. The landing has to be a real one.
+     */
+    const run = standing();
+    const p = run.player;
+    const c = Math.floor((p.x + p.w / 2) / T.TILE);
+    const r = Math.floor((p.y + p.h) / T.TILE);
+    // A column with a floor at the bottom of it, which is the case that bites.
+    for (let d = -4; d < 0; d++) run.grid.set(c, r + d, JET);
+    for (const dc of [-1, 0, 1]) run.grid.set(c + dc, r, DIRT);
+
+    let landed = false;
+    for (let i = 0; i < 240 && !landed; i++) {
+      run.step(idle);
+      landed = p.ground;
+    }
+    expect(landed, 'the player never reached the floor of the column').toBe(true);
+
+    // Off the floor again, falling — the bounce. It must not be carried.
+    for (const dc of [-1, 0, 1]) run.grid.set(c + dc, r, EMPTY);
+    p.vy = 300;
+    let best = p.vy;
+    for (let i = 0; i < 40; i++) {
+      run.step(idle);
+      best = Math.min(best, p.vy);
+    }
+    expect(best, 'a vent you landed in threw you straight back up').toBeGreaterThan(-100);
+  });
+
   it('mirage: it is drawn like stone and holds nothing up', () => {
     // Painted from the biome's own stone — that is what makes it a lie — and
     // not solid, which is the lie itself.
