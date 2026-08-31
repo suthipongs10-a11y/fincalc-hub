@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ART, ART_CHARS, ART_KEYS, MAX_ART } from '@/render/pixel/art';
 import { buildAtlas, coloursFor, setPlayerSkin, uvRect } from '@/render/pixel/atlas';
+import { AURA, AURA_BY_KEY } from '@/render/ActorRenderer';
 import { SKINS } from '@/config/skins';
 import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
@@ -105,6 +106,38 @@ describe('the sprites', () => {
     expect(coloursFor('worm').base).toBe(ENEMIES.worm.colour);
     expect(coloursFor('stonegolem').base).toBe(ENEMIES.stonegolem.colour);
     expect(coloursFor('boss.naga').base).toBe(BOSSES.find((b) => b.key === 'naga')?.colour);
+  });
+});
+
+describe('the ring a boss turns inside', () => {
+  /*
+   * "บอสทำไมตัวบอสมันเหมือนกัน" — why do the bosses look the same.
+   *
+   * They looked the same because at 72 to 84 px on a 360 px screen four
+   * rounded silhouettes ARE the same, whatever colour they are painted. The
+   * ring is what tells them apart now, so the thing worth holding is that the
+   * four rings are four rings and not one ring in four colours.
+   */
+  it('gives every chaser a ring, and no two of them the same one', () => {
+    const deep = BOSSES.filter((b) => b.chases);
+    expect(deep.length).toBeGreaterThan(1);
+    const seen = new Set<string>();
+    for (const b of deep) {
+      const spec = AURA_BY_KEY[b.key];
+      expect(spec, `${b.key} has no aura`).toBeDefined();
+      // Read as the player reads it: how fast it turns, how wide it sits, and
+      // whether it turns at all.
+      const shape = `${spec.spin}|${spec.wide}|${spec.rise ?? false}`;
+      expect(seen.has(shape), `${b.key} turns exactly like another boss`).toBe(false);
+      seen.add(shape);
+    }
+  });
+
+  it('thickens the ring when it is hurt and again when it opens', () => {
+    // The flare is half of the tell that a boss can be shot right now; the
+    // other half is the body swelling. Both live in `ActorRenderer`.
+    expect(AURA.openMotes).toBeGreaterThan(0);
+    expect(AURA.hurtMotes).toBeGreaterThan(0);
   });
 });
 

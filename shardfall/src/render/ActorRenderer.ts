@@ -102,7 +102,7 @@ export const OPEN_SWELL = 1.09;
  * swallows the boss inside it. Twelve turns, and the gaps between them are
  * what makes it turn visibly.
  */
-const AURA = {
+export const AURA = {
   motes: 12,
   /** Extra motes as its health falls — the band thickens as the fight goes. */
   hurtMotes: 6,
@@ -114,7 +114,7 @@ const AURA = {
 };
 
 /** One reading of the ring per boss, taken from what each of them does. */
-const AURA_BY_KEY: Record<string, { spin: number; wide: number; rise?: boolean }> = {
+export const AURA_BY_KEY: Record<string, { spin: number; wide: number; rise?: boolean }> = {
   // Tight and fast: everything about this fight is the wind-up before a charge.
   qilin: { spin: 3.4, wide: 1.15 },
   // Wide and slow, like rock caught in its own orbit.
