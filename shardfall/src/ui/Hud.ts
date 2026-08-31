@@ -29,6 +29,7 @@ export class Hud {
   private readonly depth: HTMLElement;
   private readonly sub: HTMLElement;
   private readonly rest: HTMLElement;
+  private readonly warn: HTMLElement;
   private readonly mount: HTMLElement;
   private readonly powers: HTMLElement;
   private readonly hearts: HTMLElement;
@@ -60,7 +61,8 @@ export class Hud {
     this.root.innerHTML =
       '<div class="hud__bar">' +
       '<div class="hud__left"><div class="hud__depth"></div><div class="hud__sub"></div>' +
-      '<div class="hud__rest" hidden></div><div class="hud__mount" hidden></div></div>' +
+      '<div class="hud__rest" hidden></div><div class="hud__warn" hidden></div>' +
+      '<div class="hud__mount" hidden></div></div>' +
       '<div class="hud__right"><div class="hud__hearts"></div><div class="hud__shield"></div>' +
       '<div class="hud__ammo"></div><div class="hud__gun"></div></div>' +
       '</div>' +
@@ -82,6 +84,7 @@ export class Hud {
     this.mount = this.root.querySelector('.hud__mount') as HTMLElement;
     this.powers = this.root.querySelector('.hud__powers') as HTMLElement;
     this.rest = this.root.querySelector('.hud__rest') as HTMLElement;
+    this.warn = this.root.querySelector('.hud__warn') as HTMLElement;
     this.hearts = this.root.querySelector('.hud__hearts') as HTMLElement;
     this.shield = this.root.querySelector('.hud__shield') as HTMLElement;
     this.ammo = this.root.querySelector('.hud__ammo') as HTMLElement;
@@ -117,6 +120,19 @@ export class Hud {
       el.append(clock);
     }
     return el;
+  }
+
+  /**
+   * A boss is `metres` away, counting down. `-1` clears it.
+   *
+   * On the same line as the rest-room countdown and in the same units, because
+   * they are the same question — what is at the bottom of this fall — and the
+   * owner missed the boss entirely at 2,428 m: "ดูไม่ชัดว่าออกมาตอนไหน".
+   */
+  bossWarning(name: string, metres: number): void {
+    const on = metres >= 0;
+    this.warn.hidden = !on;
+    if (on) this.warn.textContent = `⚠ ${t(name)} · ${Math.max(0, Math.ceil(metres))} ม.`;
   }
 
   show(): void {
@@ -172,6 +188,11 @@ export class Hud {
      * appears, the dive stops, and nothing has said why. Counting it down for
      * the last stretch makes it a destination instead of an obstruction.
      */
+    // The boss countdown wins the line when both are due: a rest room is a
+    // destination, a boss is a problem, and only one of them can be prepared for.
+    const coming = run.bossComing();
+    this.bossWarning(coming ?? '', coming ? run.toBossM() : -1);
+
     const toRest = run.phase === 'diving' ? Math.ceil(toNextRestM(Math.max(0, run.depth))) : -1;
     const showRest = toRest >= 0 && toRest <= REST_WARN_M;
     if (showRest !== !this.rest.hidden || (showRest && toRest !== this.lastRest)) {

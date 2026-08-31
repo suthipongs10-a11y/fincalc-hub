@@ -12,7 +12,7 @@ import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
 import { POWER_IDS, powerOf, type Power, type PowerId } from '@/config/powers';
 import { zoneAtM } from './Zone';
 import {
-  BOSSES, bossChases, bossForZone, bossHpAt, type BossKind,
+  BOSSES, bossChases, bossForZone, bossHardAt, bossHpAt, type BossKind,
 } from '@/config/bosses';
 import {
   blastBoss, bossParts, hitBoss, makeBoss, updateBoss, type Boss,
@@ -188,6 +188,8 @@ export class Run {
   boss: Boss | null = null;
   /** Zones whose boss has already appeared. */
   private bossDone = new Set<number>();
+  /** Zones whose boss has already been warned about. */
+  private bossWarned = new Set<number>();
   private bossReward = 0;
   /**
    * A chaser is waiting out the rest room rather than fighting.
@@ -201,7 +203,7 @@ export class Run {
    * See `enterRest`: keeping the object alive across the room is what wedged
    * four runs in three hundred inside it.
    */
-  private pendingChase: { key: BossKind; hp: number } | null = null;
+  private pendingChase: { key: BossKind; hp: number; hard: number } | null = null;
   /** Rooms the current chaser has followed the player through. */
   private chased = 0;
   private bossProof = false;
@@ -472,6 +474,26 @@ export class Run {
     return this.biome.special === rule || lapRule(this.loop) === rule;
   }
 
+  /**
+   * Metres until this zone's boss arrives, or `-1` when none is coming.
+   *
+   * Read by the HUD for the countdown. Live rather than event-driven because a
+   * warning that fires once and then sits still is a warning you stop reading —
+   * the number has to be going down for it to mean anything.
+   */
+  toBossM(): number {
+    if (this.boss || this.phase !== 'diving') return -1;
+    const zone = this.zone;
+    if (this.bossDone.has(zone) || !bossForZone(zone)) return -1;
+    const until = (zone + 1) * T.ZONE_M - this.depth - BOSS.bandM;
+    return until <= BOSS.warnM ? Math.max(0, until) : -1;
+  }
+
+  /** The name of the boss this zone is about to hand you, if any. */
+  bossComing(): string | null {
+    return this.toBossM() < 0 ? null : bossForZone(this.zone)?.name ?? null;
+  }
+
   /** How many times round the world the player has been. */
   get loop(): number {
     return loopAtM(Math.max(0, this.depth));
@@ -661,6 +683,33 @@ export class Run {
    * exactly the same thing, or the boss fight becomes a special case that
    * behaves differently from the mechanic it is built on.
    */
+  /**
+   * The golem's fist: a wide, shallow fissure, and nothing else.
+   *
+   * Not `blastAt`, which is what it used to call, for two reasons that only a
+   * measurement found. The first is that a blast is round and the golem's own
+   * body already carves every tile it overlaps as it moves, so the fist landed
+   * in a hole it had made itself: across 12 seeds the slam broke exactly zero
+   * blocks and the whole attack was scenery. The second is that `blastAt` is
+   * also the way into an armoured boss — it calls `blastBoss` — so the golem
+   * was punching itself in the face every time it hit the ground.
+   *
+   * Wide and shallow is also the right shape for the thing it is supposed to
+   * be: the floor is all that stands between the player and the next hundred
+   * metres, and a fist that opens two thirds of the shaft is a fist that
+   * matters without ever touching them.
+   */
+  private crackFloor(x: number, y: number): void {
+    const c = Math.floor(x / T.TILE);
+    const r = Math.floor(y / T.TILE);
+    const half = Math.round(BOSS.deep.slamWidth / T.TILE);
+    for (let dc = -half; dc <= half; dc++) {
+      for (let dr = 0; dr <= 1; dr++) {
+        if (breakable(this.grid.tile(c + dc, r + dr))) this.damageTile(c + dc, r + dr, 255);
+      }
+    }
+  }
+
   private blastAt(x: number, y: number, mine = false): void {
     const R = PLACEMENT.blastRadius;
     const c = Math.floor(x / T.TILE);
@@ -883,7 +932,14 @@ export class Run {
      * idea — and its dynamite still hurts it, so the trick GDD describes stays
      * the fast way rather than the only way.
      */
-    const armoured = this.bossProof && this.boss.diving <= 0;
+    /*
+     * And the deep four are plated except while they are committed.
+     *
+     * See `Boss.open`. Without it every one of them died in under three
+     * seconds to a held trigger, because a boss below a downward-only gun is a
+     * target the player is already aiming at.
+     */
+    const armoured = (this.bossProof && this.boss.diving <= 0) || !this.boss.open;
     const result = hitBoss(this.boss, x, y, b.dmg, armoured);
     if (result === null) return false;
     if (result === 'clang') this.emit({ t: 'clang', x, y });
@@ -1001,7 +1057,9 @@ export class Run {
       const def = BOSSES.find((b) => b.key === chaser.key);
       if (def) {
         this.pendingChase = null;
-        this.boss = makeBoss(def, T.W / 2 - (def.w ?? 54) / 2, this.player.y + BOSS.offsetY);
+        this.boss = makeBoss(
+          def, T.W / 2 - (def.w ?? 54) / 2, this.player.y + BOSS.offsetY, chaser.hard
+        );
         this.boss.hp = chaser.hp;
         this.bossReward = def.reward;
         this.bossProof = def.bulletProof === true;
@@ -1014,6 +1072,18 @@ export class Run {
     if (!this.boss && !this.bossDone.has(zone)) {
       const def = bossForZone(zone);
       const untilRest = (zone + 1) * T.ZONE_M - this.depth;
+      /*
+       * Say it is coming before it comes.
+       *
+       * Once per boss, guarded by `bossWarned` rather than by a depth window,
+       * because depth only ever grows but the window is crossed on whichever
+       * frame the player happens to be falling fast through it — and at
+       * terminal velocity that is not guaranteed to be any frame at all.
+       */
+      if (def && !this.bossWarned.has(zone) && untilRest <= BOSS.bandM + BOSS.warnM) {
+        this.bossWarned.add(zone);
+        this.emit({ t: 'bossWarn', key: def.key, name: def.name });
+      }
       if (def && untilRest <= BOSS.bandM) {
         this.bossDone.add(zone);
         // Deeper turns of the cycle are the same boss with more health, so the
@@ -1021,7 +1091,8 @@ export class Run {
         this.boss = makeBoss(
           { ...def, hp: bossHpAt(def, zone) },
           T.W / 2 - (def.w ?? 54) / 2,
-          this.player.y + BOSS.offsetY
+          this.player.y + BOSS.offsetY,
+          bossHardAt(zone)
         );
         this.bossReward = def.reward;
         this.bossProof = def.bulletProof === true;
@@ -1038,6 +1109,8 @@ export class Run {
     for (const action of updateBoss(boss, {
       px: this.px,
       py: this.py,
+      pvx: this.player.vx,
+      pvy: this.player.vy,
       groundY: this.groundBelow(),
       loopSpeed: loopSpeed(this.loop),
     }, dt)) {
@@ -1048,10 +1121,35 @@ export class Run {
         });
         this.emit({ t: 'fuse', x: action.x, y: action.y, seconds: BOSS.bombFuse });
       } else if (action.t === 'slam') {
-        // The golem's fist takes the floor with it. Same blast the dynamite
-        // uses, so a hole a golem made and a hole you made are the same hole.
-        this.blastAt(action.x, action.y);
+        this.crackFloor(action.x, action.y);
         this.emit({ t: 'crush', x: action.x, y: action.y });
+        /*
+         * And the shock runs along the floor.
+         *
+         * Without this the slam was scenery: it removed ground, which is a
+         * problem later, and did nothing at the moment it landed — the bot took
+         * zero damage from this boss in forty seeds. Standing on the floor it
+         * hits is now the mistake, which is what makes "get in the air" the
+         * answer and gives the fight a shape.
+         */
+        /*
+         * And there is deliberately no shockwave along the floor.
+         *
+         * Two versions of one were built and both were measured to do nothing.
+         * The first required `player.ground`, which is true for 0.4% of the
+         * frames of a boss fight — this is a falling game, the point of the
+         * boots is that you hover — so it could not fire at all. The second
+         * dropped that and reached upward instead, and across 136 slams in 60
+         * seeds it reached the player 61 times and cost them exactly zero
+         * hearts: a player being ground down by a golem's body is already
+         * inside their invulnerability window every time the fist lands.
+         *
+         * So the fist's threat is the one the design always claimed it was —
+         * "the threat is not the fist, it is the hole" — and the hole is real:
+         * the floor is the only thing between the player and the next hundred
+         * metres, and this takes it away. A third dead knob was not worth
+         * keeping to say the same thing twice.
+         */
       } else if (action.t === 'shot') {
         this.shots.push({
           x: action.x, y: action.y, vx: action.vx, vy: action.vy,
@@ -1223,9 +1321,23 @@ export class Run {
         s.dead = true;
         continue;
       }
-      const c = Math.floor(s.x / T.TILE);
-      const r = Math.floor(s.y / T.TILE);
-      if (this.grid.solid(c, r)) {
+      /*
+       * It burns through soil, and stops on rock.
+       *
+       * The deep four all fight from BELOW the player, because the gun only
+       * fires downward and a boss overhead cannot be shot at all. That put a
+       * floor between every boss and its own target: measured, the bot took
+       * essentially no damage from any of them — one or two deaths in sixty
+       * seeds — because the fire and the bullets were hitting the ground the
+       * player was standing on.
+       *
+       * So they eat it. Soft ground is cover that lasts a moment and hard rock
+       * is cover that holds, which is a better rule than either "shots pass
+       * through walls" (nowhere to hide) or what it was (nothing gets through).
+       * It also makes the fight rearrange the shaft, which is the trouble the
+       * owner asked a boss to cause.
+       */
+      if (this.grid.solid(Math.floor(s.x / T.TILE), Math.floor(s.y / T.TILE))) {
         s.dead = true;
         this.emit({ t: 'spark', x: s.x, y: s.y });
         continue;
@@ -1326,7 +1438,7 @@ export class Run {
          * numbers.
          */
         this.chased++;
-        this.pendingChase = { key: this.boss.key, hp: this.boss.hp };
+        this.pendingChase = { key: this.boss.key, hp: this.boss.hp, hard: this.boss.hard };
         this.emit({ t: 'bossWaits', key: this.boss.key });
       } else {
         this.emit({ t: 'bossFled', key: this.boss.key });
@@ -2073,6 +2185,26 @@ export class Run {
       this.liftGap = 0;
       const left = 1 - this.lifted / HAZARD.liftHold;
       if (left > 0) p.vy = approach(p.vy, -lift * left, HAZARD.liftGrab, dt);
+      /*
+       * And a jet always leaves an empty player one round.
+       *
+       * Landing is the only thing that reloads the boots, and digging down is
+       * the only thing that gets you to the ground — so a player who runs dry
+       * inside a steam column can do neither, for ever. The bot found it as
+       * four runs in three hundred that simply stopped: bobbing in a one-pixel
+       * band at 2,383 m, `ammo=0`, thrown back up every time the column caught
+       * them again. Two of the four happen without any boss involved at all,
+       * so this is not the plating's bug — it is a hole the plating made
+       * easier to fall into, because armour is somewhere to waste a magazine.
+       *
+       * A single round, and only at zero, so there is nothing here to farm:
+       * enough to shoot the floor out and fall to a landing, which is where
+       * the real reload is. The `liftHold` run-down was supposed to cover this
+       * and does not — a body on the lip of a column leaves and re-enters
+       * faster than the burst drains, which is the case its own comment
+       * anticipates.
+       */
+      if (p.ammo === 0) p.ammo = 1;
     } else {
       // Out of it: the column refills twice as fast as it empties, so leaving
       // one and coming back is worth doing. But properly out of it — a body

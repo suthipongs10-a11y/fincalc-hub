@@ -68,19 +68,36 @@ export function difficultyAt(row: number): number {
 }
 
 /**
+ * How far past the old ceiling this row is, 0 to 1 over `DEEP_OVER_M`.
+ *
+ * `difficultyAt` saturates at 200 m and everything reading it has been at its
+ * maximum ever since. This is the part of the curve that keeps going, and it
+ * only ever ADDS: at depth 0 it is zero and every rule below is exactly what it
+ * was, so the stretch a new player learns in is untouched.
+ */
+export function deepAt(row: number): number {
+  const metres = (row * T.TILE) / T.PX_PER_M;
+  return clamp((metres - PROTO.DIFF_OVER_M) / PROTO.DEEP_OVER_M, 0, 1);
+}
+
+/**
  * Pick one of the biome's five by role.
  *
  * Weighted rather than uniform: the stompable one is what a combo is built
  * from so it has to be common, the spiked one is the lesson so it appears
  * often enough to be learned, and the tank is an event.
  */
-function pickGround(biome: Biome, rng: Rng, diff: number): string {
+function pickGround(biome: Biome, rng: Rng, diff: number, deep = 0): string {
   const ground = biome.enemies.filter((k) => GROUND_ROLES.includes(enemyDef(k).role));
   const spiky = ground.filter((k) => enemyDef(k).role === 'spike');
   const tank = ground.filter((k) => enemyDef(k).role === 'tank');
   const stomp = ground.filter((k) => enemyDef(k).role === 'stomp');
-  if (tank.length && rng.chance(0.12 + diff * 0.1)) return rng.pick(tank);
-  if (spiky.length && rng.chance(ramp(PROTO.spikyChance, diff))) return rng.pick(spiky);
+  // `deep` shifts the MIX, not just the count: a bigger crowd of the one you
+  // can stomp is a bigger combo, which is the opposite of harder.
+  if (tank.length && rng.chance(0.12 + diff * 0.1 + deep * PROTO.deepTank)) return rng.pick(tank);
+  if (spiky.length && rng.chance(ramp(PROTO.spikyChance, diff) + deep * PROTO.deepSpiky)) {
+    return rng.pick(spiky);
+  }
   return rng.pick(stomp.length ? stomp : ground);
 }
 
@@ -325,6 +342,18 @@ export class LevelGen {
 
     if (L % T.GEN.qEvery === 0) this.placeOn(row, BOX);
     if (rng.chance(ramp(PLACEMENT.crackedChance, diff))) this.placeOn(row, CRACKED);
+
+    /*
+     * Dynamite, everywhere, and more of it the deeper you are.
+     *
+     * It used to exist in exactly one biome — the mine, which owns the
+     * `blasting` rule — so the measured TNT count past 400 m was 0.00 a layer.
+     * The owner asked for more bombs down there and there were none to have
+     * more of. The mine keeps its own denser roll on top of this one; what is
+     * new is that a barrel can turn up at 3,000 m at all.
+     */
+    const deep = deepAt(L * PER_LAYER + FLOOR);
+    if (deep > 0 && rng.chance(ramp(PROTO.deepTnt, deep))) this.placeOn(row, TNT);
   }
 
   /**
@@ -521,13 +550,32 @@ export class LevelGen {
   private floorEnemy(
     row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[], biome: Biome
   ): void {
+    /*
+     * The original roll, then extra ones the deeper it gets.
+     *
+     * Extra WHOLE rolls rather than a bigger chance, because the old chance is
+     * already capped at `enemyChanceMax` — raising it could at best take a
+     * layer from 0.8 enemies to 1.0, and the measurement that started this was
+     * 0.9 a layer holding flat across three kilometres. A second and third roll
+     * is what actually puts more in the room.
+     */
+    const deep = deepAt(floorRow);
+    const rolls = 1 + Math.floor(deep * PROTO.deepEnemies);
+    const spare = deep * PROTO.deepEnemies - Math.floor(deep * PROTO.deepEnemies);
+    const total = rolls + (this.rng.chance(spare) ? 1 : 0);
+    for (let n = 0; n < total; n++) this.oneFloorEnemy(row, floorRow, diff, spawns, biome);
+  }
+
+  private oneFloorEnemy(
+    row: Uint8Array, floorRow: number, diff: number, spawns: Enemy[], biome: Biome
+  ): void {
     const rng = this.rng;
     const chance = Math.min(ramp(PROTO.enemyChance, diff), PROTO.enemyChanceMax);
     if (!rng.chance(chance)) return;
     const c = rng.int(1, T.COLS - 1);
     if (row[c] === EMPTY) return;
 
-    const key = pickGround(biome, rng, diff);
+    const key = pickGround(biome, rng, diff, deepAt(floorRow));
     const def = enemyDef(key);
     // An ambusher hangs from the ceiling instead of standing on the floor —
     // it is only a surprise if it is above you.

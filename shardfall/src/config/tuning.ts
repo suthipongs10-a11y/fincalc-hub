@@ -111,6 +111,17 @@ export const T = {
     veinLen: [2, 5],
     qEvery: 2,
     hiddenEvery: 6,
+    /*
+     * Read by nothing, and kept only because CLAUDE.md section 5 reproduces
+     * this table verbatim and `tests/tuning.test.ts` compares the two.
+     *
+     * Dynamite was placed by `RULES.blastingTntChance` in one biome, which is
+     * why the deep shaft measured 0.00 TNT a layer — the owner asked for more
+     * bombs and there were none to have more of. It is now placed by
+     * `PROTO.deepTnt` at every depth. Third dead knob found this week; the
+     * other two were deleted, and this one cannot be without editing the
+     * owner's own spec.
+     */
     tntEvery: 3,
   },
 
@@ -141,6 +152,40 @@ export type Tuning = typeof T;
 export const PROTO = {
   /** Difficulty ramps from 0 to 1 over this many metres. */
   DIFF_OVER_M: 200,
+  /**
+   * And a second ramp that starts where the first one stops.
+   *
+   * `difficultyAt` is `clamp(metres / DIFF_OVER_M, 0, 1)`, so every roll in the
+   * generator that scales with difficulty has been at maximum since 200 m. The
+   * owner's screenshot is 2,428 m of nearly empty shaft, with five hearts, a
+   * mount, a bouncer and a stack of buffs: "ยิ่งลึกยิ่งเล่นง่าย … เพราะมีบัฟเยอะขึ้น
+   * ครับ มันเลยง่ายเกินไป". Measured, enemies sat at 0.9 a layer from 800 m to
+   * 3,600 m and never moved.
+   *
+   * He is describing a curve problem, not a number problem: the player keeps
+   * getting stronger and the world stopped at 200 m. So this one rises over
+   * three kilometres instead of two hundred metres, and everything it feeds is
+   * an ADDITION to the old ramp rather than a replacement — the first 200 m are
+   * exactly as they were, which is the stretch a new player learns in.
+   */
+  DEEP_OVER_M: 3000,
+  /** Extra ground enemies per layer at full depth, on top of the old roll. */
+  deepEnemies: 2.2,
+  /** Chance a floor row gets dynamite, at depth 0 and at full depth. */
+  deepTnt: [0, 0.45],
+  /** How much likelier a big rock is at full depth, as a multiplier. */
+  deepBigRock: 1.8,
+  /**
+   * Extra chance of the spiked and armoured kinds at full depth.
+   *
+   * More enemies alone is a bigger crowd of the same easy thing. The stompable
+   * one is what a combo is built from and the deep game already hands the
+   * player a stack of buffs to build them with; what gets scarce is the enemy
+   * you have to actually deal with. Added to the existing rolls, which are
+   * themselves capped by difficulty and so have not moved since 200 m.
+   */
+  deepSpiky: 0.25,
+  deepTank: 0.18,
 
   /** Floor rows: chance a cell is unbreakable stone, at difficulty 0 and 1. */
   stoneChance: [0.1, 0.28],
@@ -629,6 +674,19 @@ export const BOSS = {
    * this game works; the fight belongs there.
    */
   bandM: 70,
+  /**
+   * Metres of warning before the fight starts.
+   *
+   * The owner, on a screenshot at 2,428 m: "ไม่เห็นบอสชัดเจนครับ เวลาบอสจะออกมา
+   * ให้มีคำเตือน … ดูไม่ชัดว่าออกมาตอนไหน". A boss that simply appears while you
+   * are falling at terminal velocity is a boss you meet by being hit by it.
+   *
+   * Forty metres is about four seconds of fall — long enough to stop digging,
+   * put your back to a wall and reload, which is exactly the decision a warning
+   * is for. The rest-room countdown already uses the same distance, so the two
+   * numbers on that line mean the same thing.
+   */
+  warnM: 40,
 
   /**
    * The deep four's numbers, all in one place.
@@ -670,23 +728,100 @@ export const BOSS = {
   /** How long a boss's fireball or bullet lives before it burns out. */
   shotLife: 3.5,
 
+  /*
+   * These are attack-RATE numbers, and that is the whole lesson of tuning them.
+   *
+   * The owner: "บอสมันง่ายไป … ต้องสร้างปัญหาให้เราได้ด้วย". The obvious lever is
+   * health, so that was measured first: doubling it moved the kill rate from
+   * 98% to 98%. The bot was not dying to these fights at all — not once in
+   * forty seeds — so more health bought a longer fight and not a harder one.
+   *
+   * What makes a boss a problem is how often it makes you move. Every number
+   * below went up on that basis, and `windUp` is the important one: it is the
+   * gap between attacks, so cutting it is more attacks per fall rather than a
+   * bigger number on the same one.
+   */
   deep: {
-    /** Seconds between one attack finishing and the next being telegraphed. */
-    windUp: 1.6,
+    /**
+     * Seconds between one attack finishing and the next being telegraphed.
+     *
+     * Was 1.6, which at terminal velocity is most of a fall between attacks.
+     * One second is still long enough to read the wind-up and be somewhere
+     * else, which is the contract these fights are built on.
+     */
+    windUp: 0.75,
+    /**
+     * And the floor under it, however deep the run goes.
+     *
+     * `bossHardAt` divides `windUp` by a factor that grows every full turn of
+     * the cycle, and without a floor the twentieth cycle is a boss that attacks
+     * faster than anyone can read. Half a second is about the length of the
+     * charge itself: below that the telegraph and the attack are the same
+     * event, and the deal these fights make with the player — you are shown,
+     * then you are hit — stops being kept.
+     */
+    windUpMin: 0.5,
+    /**
+     * Seconds a deep boss stays open after its attack finishes.
+     *
+     * This is the punish window, and it is the whole economy of these fights.
+     * The plates shut while it winds up, so the player holds fire — the boots
+     * fire the same ammunition they hover on, and a magazine emptied into
+     * armour is a fight lost to running dry rather than to the boss. Then it
+     * commits, and everything it does costs it this long standing open.
+     *
+     * Sized against both instruments at once: see STATUS. Too short and the
+     * boss simply leaves — at zero the dragon was killed in 0 seeds of 60 with
+     * 57 of them ending in it giving up. Too long and it is the old fight, a
+     * stationary target under a gun that only fires down.
+     */
+    recover: 0.8,
     /** Qilin: seconds of the charge itself, and how much faster it moves. */
     chargeSeconds: 0.55,
-    chargeSpeed: 4.2,
-    /** Golem: seconds of the drop, and how far below the player it slams. */
+    chargeSpeed: 5.2,
+    /** Golem: seconds of the drop, and how fast it comes down. */
     slamSeconds: 0.4,
-    slamSpeed: 3.4,
+    slamSpeed: 4.2,
+    /**
+     * How far to either side the fist splits the floor, in px.
+     *
+     * Wider than the golem, which is the entire point: it is 76 px across and
+     * carves everything it touches as it moves, so a fissure the width of its
+     * own body is a hole it had already made. At 120 each side the fissure is
+     * about two thirds of the shaft and the floor the player was going to land
+     * on is simply not there any more.
+     */
+    slamWidth: 120,
     /** Dragon: fireballs per breath, and the spread across the shaft. */
-    breathCount: 3,
-    breathSpread: 120,
-    fireSpeed: 210,
+    breathCount: 5,
+    /**
+     * Wide, because the hole in the middle is only as real as the angle is.
+     *
+     * At 170 the innermost pair diverged too slowly to matter: the player is
+     * falling INTO the breath, so the fireballs meet them after travelling
+     * fifty pixels rather than a hundred, and half the gap never opens. Measured
+     * at hp 14, widening the fan from 170 to 260 moved the fight from 62% to
+     * 77% and moved the damage from mostly fire to an even split between fire
+     * and the dragon's own body — which is the fight it is supposed to be.
+     */
+    breathSpread: 260,
+    /**
+     * And how wide the hole in the middle of the fan is, as a fraction of it.
+     *
+     * The one place a player can fight a dragon from is directly above it,
+     * because the gun only fires downward — so the breath has to go around
+     * that place rather than through it. At 0.45 the innermost pair leaves
+     * about sixty pixels of clear air overhead by the time it reaches the
+     * player, which is three player widths. At 0 there is no hole and the
+     * fight is unwinnable at any health: 37 deaths in 60 seeds, identical at
+     * hp 6 and hp 14.
+     */
+    breathGap: 0.45,
+    fireSpeed: 240,
     /** Sentinel: shots per burst, the gap between them, and how fast they fly. */
-    burst: 3,
-    burstGap: 0.16,
-    shotSpeed: 260,
+    burst: 4,
+    burstGap: 0.14,
+    shotSpeed: 320,
   },
   /** How hard a boss holds its distance from the player, in px/s. */
   follow: 200,

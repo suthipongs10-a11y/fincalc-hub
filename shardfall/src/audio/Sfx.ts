@@ -242,6 +242,13 @@ export class Sfx {
             this.tone(620, 0.09, 'square', 0.04);
           }
           break;
+        case 'bossWarn':
+          // A klaxon: two low notes alternating, the one sound in the game that
+          // means "stop what you are doing". Nothing else uses this shape.
+          this.tone(220, 0.18, 'square', 0.09);
+          this.tone(165, 0.18, 'square', 0.09);
+          this.scatter(400, 0.4, 0.04);
+          break;
         case 'bossWaits':
           // Two notes down, held. It is not dead and the game is saying so.
           this.tone(180, 0.3, 'sawtooth', 0.08);

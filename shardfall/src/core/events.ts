@@ -78,6 +78,13 @@ export type RunEvent =
   | { t: 'lap'; loop: number; rule: string }
   /** A deep boss let you into the rest room, and is waiting outside it. */
   | { t: 'bossWaits'; key: string }
+  /**
+   * A boss is close. Fired once, `BOSS.warnM` metres before the fight.
+   *
+   * Separate from `bossIn` because it is the half the owner was missing: by the
+   * time a boss has arrived, the useful moment to react to it has gone.
+   */
+  | { t: 'bossWarn'; key: string; name: string }
   /** A boss threw something at the player. Fire burns; a round rings. */
   | { t: 'bossShot'; x: number; y: number; fire: boolean }
   /** A boss took damage, or a shot rang off its armour. */

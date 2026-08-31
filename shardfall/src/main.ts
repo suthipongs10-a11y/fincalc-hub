@@ -276,7 +276,18 @@ function mount(): void {
         // A boss arriving is the loudest thing that happens in a zone, and the
         // deep ones arrive twice: once when they turn up, and again when one
         // you outran comes back down after the rest room.
-        if (e.t === 'bossIn') announce.show(e.name, '', bossTone(e.key), 'zone');
+        // The warning, then the arrival. Two separate moments on purpose: the
+        // useful one is the first, and it is the one that was missing.
+        if (e.t === 'bossWarn') {
+          announce.show(e.name, 'boss.warn', bossTone(e.key), 'zone');
+          renderer.juice.burst(0xff2d55);
+          renderer.juice.shake(1);
+        }
+        if (e.t === 'bossIn') {
+          announce.show(e.name, '', bossTone(e.key), 'zone');
+          renderer.juice.burst(0xff2d55);
+          renderer.juice.shake(2);
+        }
         if (e.t === 'bossWaits') announce.show(bossNameOf(e.key as BossKind), 'boss.waits', bossTone(e.key), 'buff');
         if (e.t === 'gameover') {
           combo.clear();

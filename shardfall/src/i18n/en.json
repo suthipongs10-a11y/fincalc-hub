@@ -371,5 +371,6 @@
   "boss.dragon": "FLAME DRAGON",
   "boss.sentinel": "WAR SENTINEL",
   "boss.waits": "It is waiting outside",
-  "lap.rule": "SHAFT CONDITION"
+  "lap.rule": "SHAFT CONDITION",
+  "boss.warn": "Something is coming. Get ready"
 }

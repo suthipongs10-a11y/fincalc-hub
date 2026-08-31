@@ -135,10 +135,14 @@ describe('each biome builds its own block', () => {
     expect(tilesInZone(3)).not.toContain(STALACTITE);
   });
 
-  it('puts dynamite only in the mine', () => {
+  it('puts dynamite in the mine, and keeps it out of the first zone', () => {
+    // The mine is where a barrel is the biome's whole idea, so it is dense
+    // there. It is no longer the ONLY place: the deep shaft measured 0.00 TNT a
+    // layer, which is why the owner asked for more bombs down there and there
+    // were none. What must stay true is that the tutorial zone has none — a
+    // beginner meeting dynamite before they have met a rock is not a lesson.
     expect(tilesInZone(2)).toContain(TNT);
     expect(tilesInZone(0)).not.toContain(TNT);
-    expect(tilesInZone(4)).not.toContain(TNT);
   });
 
   it('puts air only under the water', () => {

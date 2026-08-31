@@ -59,8 +59,57 @@ export interface Boss {
   acting: number;
   /** Which way a charge is going, or which side a burst is aimed from. */
   dir: number;
+  /**
+   * The angle a burst locked on when it committed, in radians.
+   *
+   * Locked, not tracked. Re-aiming every shot along the live line to the player
+   * is what made the sentinel unbeatable: four shots at 320 px/s from a hundred
+   * pixels away arrive in a third of a second each, so there was no sidestep
+   * that worked and the bot died in 4.9 seconds regardless of the boss's
+   * health. Committing to a line is the same bargain the qilin's charge makes —
+   * "it keeps going in the direction it picked even if the player sidesteps,
+   * which is exactly what makes sidestepping work".
+   */
+  aim: number;
   /** Which side of the player it is on. */
   above: boolean;
+  /**
+   * Can it be shot right now?
+   *
+   * The deep four are plated except while they are committed to an attack, and
+   * that one boolean is what turns these fights from a held trigger into a
+   * fight. Measured before it existed: every one of them died in 1.6 to 3.0
+   * seconds, because a boss holding station below a gun that only fires
+   * downward is a stationary target in the one place the player is already
+   * aiming. More health did nothing — 98% killed at hp 9, 98% at hp 18 — since
+   * the fall is what bounds the fight, not the boss.
+   *
+   * So the wind-up is armour and the attack is the opening. It is the same
+   * bargain the centipede already makes with its plates and joints, and it
+   * gives the telegraph the owner asked to see a reason to exist beyond
+   * politeness: "บอสต้องชัดเจน สร้างปัญหาให้เราได้ด้วย".
+   */
+  open: boolean;
+  /**
+   * Seconds of that window left.
+   *
+   * Set when it commits to an attack and counted down from there, so the
+   * window is one number rather than a condition assembled from three timers.
+   * The dragon is why: its breath is instantaneous — it never sets `acting` at
+   * all — so a rule phrased as "open while acting" left it plated for the whole
+   * fight and it was killed in 0 seeds of 60, every one of them ending with the
+   * boss giving up and leaving. A countdown set at the moment of commitment
+   * cannot have that hole, whatever shape the attack is.
+   */
+  openT: number;
+  /**
+   * How much deeper than its first appearance this one was met, as a factor.
+   *
+   * 1 at the zone it debuts, more every full turn of the cycle. It shortens
+   * the wind-up, which is the only lever measured to matter: attacks per fall,
+   * not health per boss.
+   */
+  hard: number;
   /** Set for one frame when it takes a hit, so the renderer can flash it. */
   flash: number;
 }
@@ -76,13 +125,16 @@ export type BossAction =
 export interface BossWorld {
   px: number;
   py: number;
+  /** How fast the player is moving, for the one boss that leads its shots. */
+  pvx: number;
+  pvy: number;
   /** Top of the nearest floor below the player. The digger dives to it. */
   groundY: number;
   /** How fast the world is running this lap. */
   loopSpeed: number;
 }
 
-export function makeBoss(def: BossDef, x: number, y: number): Boss {
+export function makeBoss(def: BossDef, x: number, y: number, hard = 1): Boss {
   const boss: Boss = {
     key: def.key,
     x,
@@ -102,9 +154,17 @@ export function makeBoss(def: BossDef, x: number, y: number): Boss {
     actT: BOSS.deep.windUp,
     acting: 0,
     dir: 1,
+    aim: -Math.PI / 2,
+    openT: 0,
     above: def.key === 'digger',
+    // The early three have no wind-up to hide behind, and their fights already
+    // measure where they should. Only the deep four close up.
+    open: true,
+    hard,
     flash: 0,
   };
+  // The first telegraph is scaled like every one after it.
+  boss.actT = windUp(boss);
 
   if (def.segments) {
     // Alternating plate and joint. An odd count means it starts and ends on a
@@ -168,6 +228,19 @@ export function updateBoss(boss: Boss, w: BossWorld, dt: number): BossAction[] {
       break;
     default:
       sentinel(boss, w, dt, speed, out);
+  }
+
+  /*
+   * Plated while winding up, open from the moment it commits until it recovers.
+   *
+   * Decided here rather than in each of the four, because it is one rule and
+   * four copies of a rule is four places for it to drift. The early three are
+   * left alone: only the deep four ever set `openT`, so this reads as "always
+   * open" for them, which is what their measured fights assume.
+   */
+  if (DEEP_KEYS.has(boss.key)) {
+    if (boss.openT > 0) boss.openT -= dt;
+    boss.open = boss.openT > 0;
   }
 
   /*
@@ -309,6 +382,26 @@ function naga(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossActi
  * It is the one thing that has to be true of every boss ever added to this game.
  */
 
+/** The four that plate up between attacks. */
+const DEEP_KEYS = new Set<BossKind>(['qilin', 'golem', 'dragon', 'sentinel']);
+
+/**
+ * Seconds of telegraph before the next attack.
+ *
+ * Shorter the deeper it is met, which is the deep game's difficulty knob: the
+ * owner's complaint was that the shaft gets EASIER with depth because the buffs
+ * pile up — "ยิ่งลึกยิ่งเล่นง่าย … เพราะมีบัฟเยอะขึ้นครับ". More attacks per fall
+ * is the answer that costs nothing in readability; a bigger health bar is the
+ * answer that was measured to change nothing at all.
+ *
+ * Floored, because the telegraph is the contract. Below about half a second
+ * nobody reads a wind-up at terminal velocity, and a boss that cannot be read
+ * is a boss that is unfair rather than hard.
+ */
+function windUp(boss: Boss): number {
+  return Math.max(BOSS.deep.windUpMin, BOSS.deep.windUp / boss.hard);
+}
+
 /**
  * How far a deep boss holds off, measured from its own edge.
  *
@@ -354,8 +447,9 @@ function qilin(boss: Boss, w: BossWorld, dt: number, speed: number): void {
   approachXY(boss, park, w.py + standoff(boss), speed, dt);
   boss.above = false;
   if (boss.actT <= 0) {
-    boss.actT = BOSS.deep.windUp;
+    boss.actT = windUp(boss);
     boss.acting = BOSS.deep.chargeSeconds;
+    boss.openT = boss.acting + BOSS.deep.recover;
     boss.dir = w.px > boss.x + boss.w / 2 ? 1 : -1;
   }
 }
@@ -372,9 +466,21 @@ function golem(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAct
   if (boss.acting > 0) {
     const was = boss.acting;
     boss.acting -= dt;
-    // Up at the player for the first half, then down onto the floor.
+    /*
+     * Up at the player for the first half, then down, and it stops at the floor.
+     *
+     * A golem holds station on the PLAYER rather than on the ground, so "down"
+     * on its own is a lunge through open air — the same reason the digger dives
+     * to `groundY` rather than to an offset. The clamp is not what makes the
+     * fist bite (mutation-tested: without it the fist overshoots past the floor
+     * and the fissure still opens, see `Run.crackFloor`); it is what keeps a
+     * seventy-six-pixel boss from burying itself under the ground it just broke.
+     */
     const rising = boss.acting > BOSS.deep.slamSeconds / 2;
-    boss.y += (rising ? -1 : 1) * speed * BOSS.deep.slamSpeed * dt;
+    const step = speed * BOSS.deep.slamSpeed * dt;
+    boss.y = rising
+      ? boss.y - step
+      : Math.min(boss.y + step, w.groundY - boss.h);
     if (was > 0 && boss.acting <= 0) {
       out.push({ t: 'slam', x: boss.x + boss.w / 2, y: boss.y + boss.h });
     }
@@ -384,34 +490,73 @@ function golem(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAct
   approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
   boss.above = false;
   if (boss.actT <= 0) {
-    boss.actT = BOSS.deep.windUp;
+    boss.actT = windUp(boss);
     boss.acting = BOSS.deep.slamSeconds;
+    boss.openT = boss.acting + BOSS.deep.recover;
   }
 }
 
 /** Circles below and breathes straight up the shaft, in a fan you can fall past. */
 function dragon(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAction[]): void {
   boss.actT -= dt;
-  // Weaves rather than sitting under the player: the fire goes up the shaft, so
-  // a dragon directly below would be a wall rather than a fight.
-  const tx = T.W / 2 + Math.sin(boss.t * 0.8) * (T.W / 2 - T.TILE * 2) - boss.w / 2;
-  approachXY(boss, tx, w.py + standoff(boss), speed, dt);
   boss.above = false;
+  /*
+   * It hangs still while its throat is open, and only weaves between breaths.
+   *
+   * Weaving through the punish window made the dragon the one fight nobody
+   * could finish: it crosses most of the shaft, the gun only fires down, so
+   * lining up under it and holding the line is the entire cost of a hit — and
+   * the window is a fraction of a second. Measured, it was killed in 45% of
+   * seeds with 30 of the other 33 ending in it giving up and leaving, which is
+   * a boss that beats you by wandering off.
+   *
+   * Standing still to breathe is also what the fight looks like from outside:
+   * it rears, it stops, fire comes up the shaft, and that is the moment to be
+   * directly above it — which is exactly where the hole in the fan is.
+   */
+  if (boss.openT <= 0) {
+    // Weaves rather than sitting under the player: the fire goes up the shaft,
+    // so a dragon parked directly below would be a wall rather than a fight.
+    const tx = T.W / 2 + Math.sin(boss.t * 0.8) * (T.W / 2 - T.TILE * 2) - boss.w / 2;
+    approachXY(boss, tx, w.py + standoff(boss), speed, dt);
+  } else {
+    // Holding station vertically only, so the player can still fall past it.
+    approachXY(boss, boss.x, w.py + standoff(boss), speed, dt);
+  }
   if (boss.actT > 0) return;
-  boss.actT = BOSS.deep.windUp;
-  const { breathCount, breathSpread, fireSpeed } = BOSS.deep;
-  for (let i = 0; i < breathCount; i++) {
-    // Fanned, not aimed: a spread you can move out of, rather than three shots
-    // that all follow you.
-    const at = (i - (breathCount - 1) / 2) / Math.max(1, breathCount - 1);
-    out.push({
-      t: 'shot',
-      x: boss.x + boss.w / 2,
-      y: boss.y,
-      vx: at * breathSpread,
-      vy: -fireSpeed,
-      fire: true,
-    });
+  boss.actT = windUp(boss);
+  // The breath is instantaneous, so the whole window is the recovery: it hangs
+  // there with its throat open for as long as it takes to breathe out.
+  boss.openT = BOSS.deep.recover;
+  const { breathCount, breathSpread, breathGap, fireSpeed } = BOSS.deep;
+  /*
+   * The fan has a hole in the middle, and the hole is directly overhead.
+   *
+   * "A fan you can fall past" was the intent from the first line of this
+   * function and it was not true: the rays were spread evenly from -1 to +1, so
+   * one of them went straight up and the two beside it were within a player's
+   * width of it by the time they arrived. Measured, the bot died in 37 seeds of
+   * 60 at every health from 6 to 14 and at every fan size from 3 to 6 — a fight
+   * health cannot change is a fight with no way through it.
+   *
+   * The hole has to be overhead specifically, because the gun only fires down:
+   * the one place the player must stand to fight a dragon at all is the one
+   * place its breath must not go. So the fan opens at `breathGap` and spreads
+   * outward from there, in pairs, never through the middle.
+   */
+  const pairs = Math.max(1, Math.round(breathCount / 2));
+  for (let i = 0; i < pairs; i++) {
+    const at = breathGap + (1 - breathGap) * (pairs === 1 ? 1 : i / (pairs - 1));
+    for (const side of [-1, 1]) {
+      out.push({
+        t: 'shot',
+        x: boss.x + boss.w / 2,
+        y: boss.y,
+        vx: side * at * breathSpread,
+        vy: -fireSpeed,
+        fire: true,
+      });
+    }
   }
 }
 
@@ -432,17 +577,13 @@ function sentinel(boss: Boss, w: BossWorld, dt: number, speed: number, out: Boss
     const fired = Math.floor((burst * burstGap - boss.acting) / burstGap);
     const before = Math.floor((burst * burstGap - was) / burstGap);
     if (fired > before) {
-      const cx = boss.x + boss.w / 2;
-      const cy = boss.y + boss.h / 2;
-      const dx = w.px - cx;
-      const dy = w.py - cy;
-      const len = Math.hypot(dx, dy) || 1;
+      // Down the line it locked when it committed. See `Boss.aim`.
       out.push({
         t: 'shot',
-        x: cx,
-        y: cy,
-        vx: (dx / len) * shotSpeed,
-        vy: (dy / len) * shotSpeed,
+        x: boss.x + boss.w / 2,
+        y: boss.y + boss.h / 2,
+        vx: Math.cos(boss.aim) * shotSpeed,
+        vy: Math.sin(boss.aim) * shotSpeed,
         fire: false,
       });
     }
@@ -452,8 +593,34 @@ function sentinel(boss: Boss, w: BossWorld, dt: number, speed: number, out: Boss
   approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
   boss.above = boss.y < w.py;
   if (boss.actT <= 0) {
-    boss.actT = BOSS.deep.windUp;
+    boss.actT = windUp(boss);
     boss.acting = BOSS.deep.burst * BOSS.deep.burstGap;
+    boss.openT = boss.acting + BOSS.deep.recover;
+    /*
+     * It aims where the player is GOING, not where they are.
+     *
+     * Both simpler versions are wrong in opposite directions and both were
+     * measured. Re-aiming every shot along the live line made it unbeatable:
+     * four rounds at 320 px/s from a hundred pixels away arrive in a third of a
+     * second each, so no sidestep worked and the bot died in 4.9 seconds
+     * whatever health it had. Freezing the aim at the player's position made it
+     * harmless: it killed nobody in sixty seeds at every health from 4 to 8,
+     * because a shot fired at where someone was three quarters of a second ago
+     * misses anyone who is moving at all.
+     *
+     * Leading is the version its own brief asks for — "every other fight is
+     * about where you are, and this one is about where you are going to be".
+     * The counter is to change what you are doing after it commits, which is a
+     * decision rather than a reflex.
+     */
+    const cx = boss.x + boss.w / 2;
+    const cy = boss.y + boss.h / 2;
+    // A full intercept: where they will be when the round gets there. A
+    // fraction of that was tried as a tuning knob and measured identical at 0,
+    // 0.5, 0.9 and 1.0 — the bot reverses direction constantly, which defeats
+    // leading at any strength — so the knob went and the honest formula stayed.
+    const flight = Math.hypot(w.px - cx, w.py - cy) / BOSS.deep.shotSpeed;
+    boss.aim = Math.atan2(w.py + w.pvy * flight - cy, w.px + w.pvx * flight - cx);
   }
 }
 

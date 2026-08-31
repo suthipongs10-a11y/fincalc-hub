@@ -421,6 +421,35 @@ body {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
 }
 
+/*
+ * Something is coming, counted down.
+ *
+ * Deliberately the loudest thing in the bar: it pulses, it is the warning red
+ * used nowhere else, and it sits directly under the depth the player is already
+ * watching. The owner fell past a boss at 2,428 m without noticing one was due.
+ */
+.hud__warn {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--warn);
+  text-shadow: 0 0 8px var(--warn), 0 1px 0 rgba(0, 0, 0, 0.9);
+  animation: boss-warn 0.7s steps(2, end) infinite;
+}
+
+.hud__warn[hidden] {
+  display: none;
+}
+
+@keyframes boss-warn {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__warn { animation: none; }
+}
+
 /* A destination, counted down. Same ore colour as the depth it counts in. */
 .hud__rest {
   margin-top: 3px;

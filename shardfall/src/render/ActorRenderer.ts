@@ -64,6 +64,33 @@ const RIM_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 /** Enraged enemies are repainted, because they are a different threat now. */
 const ANGRY = 0xff2d55;
 const FLASH = 0xffffff;
+/**
+ * A deep boss with its plates open — the moment it can be shot.
+ *
+ * The plating is the mechanic the whole boss rebalance rests on (the deep four
+ * are only shootable while committed to an attack), and a mechanic the player
+ * cannot see is a mechanic that reads as a gun that randomly stops working.
+ *
+ * The tint marks the OPEN state rather than the shut one, which was the first
+ * attempt and was wrong for a measured reason: cold steel over the body darkens
+ * it, and a plated qilin came out at 1.26 against amber dirt — a boss that
+ * vanishes into the wall for a second at a time is worse than one that never
+ * closed up. Lighting up the vulnerable moment says the same thing and can only
+ * make it easier to see.
+ */
+export const OPENED = 0xffd27f;
+/** How far the tint goes. */
+export const OPEN_MIX = 0.4;
+/**
+ * And it swells, because a tint alone cannot carry this.
+ *
+ * A fixed warm tint moves a pale cyan qilin a long way and a sand-coloured
+ * golem barely at all — measured, 0.052 of the available colour distance, which
+ * is a state change nobody would notice. Size is the one marker that reads the
+ * same whatever the boss is painted, so the body swells while the plates are
+ * open and the tint is what makes it feel hot rather than just bigger.
+ */
+export const OPEN_SWELL = 1.09;
 /** A sentinel's round: cold, so it is never mistaken for a dragon's fire. */
 const SHOT_COLD = 0x9fd8ff;
 
@@ -295,7 +322,13 @@ export class ActorRenderer {
   private syncBoss(run: Run): void {
     const boss = run.boss;
     if (boss?.alive) {
-      const flash = boss.flash > 0 ? { tint: FLASH, mix: 0.75 } : {};
+      // A hit always wins the tint: it is the feedback that says the shot
+      // counted, and it lasts a frame or two against a state that lasts a
+      // second. Otherwise the body shows whether the plates are shut.
+      const lit = boss.open && boss.segments.length === 0;
+      const flash = boss.flash > 0
+        ? { tint: FLASH, mix: 0.75 }
+        : lit ? { tint: OPENED, mix: OPEN_MIX } : {};
       if (boss.segments.length > 0) {
         for (const s of boss.segments) {
           if (!s.alive) continue;
@@ -312,7 +345,7 @@ export class ActorRenderer {
           `boss.${boss.key}`,
           boss.x + boss.w / 2,
           boss.y + boss.h / 2,
-          Math.max(boss.w, boss.h),
+          Math.max(boss.w, boss.h) * (lit ? OPEN_SWELL : 1),
           { ...flash, flip: run.player.x < boss.x }
         );
       }

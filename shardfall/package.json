@@ -16,7 +16,8 @@
     "check:3d": "node scripts/check-3d.mjs",
     "art:sheet": "vite-node scripts/art-sheet.ts",
     "bosses": "vite-node scripts/boss-sweep.ts",
-    "pay": "vite-node scripts/pay-curve.ts"
+    "pay": "vite-node scripts/pay-curve.ts",
+    "density": "vite-node scripts/density.ts"
   },
   "dependencies": {
     "three": "^0.185.1"

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { T, PLACEMENT } from '@/config/tuning';
-import { biomeAtRow } from '@/config/biomes';
 import { ENEMY_KEYS } from '@/config/enemies';
 import { BEDROCK, BIGROCK, BOX, EMPTY, GEM, HIDDEN, REST, TNT } from '@/config/materials';
 import { Grid } from '@/core/Grid';
@@ -118,10 +117,27 @@ describe('LevelGen', () => {
   });
 
   it('puts a ? block on roughly every other layer', () => {
+    /*
+     * Averaged over ten seeds, and that is the fix rather than a detail.
+     *
+     * One seed against a 0.6 threshold was a coin flip: measured across ten,
+     * the rate is 60.1% and the spread is 112 to 125 of 200 attempts — seed 11
+     * happens to be the worst of them. Every unrelated change that shifted the
+     * seeded stream flipped this test, twice in one session, and each time it
+     * looked like a regression in whatever had just changed.
+     *
+     * The claim is about `qEvery`, not about seed 11. It cannot reach 200
+     * because boss layers, rest layers and cluster layers return before the
+     * floor is decorated at all.
+     */
     const n = 400;
-    const boxes = count(layers(11, n).rows, BOX);
-    expect(boxes).toBeGreaterThan((n / T.GEN.qEvery) * 0.6);
-    expect(boxes).toBeLessThanOrEqual(n / T.GEN.qEvery + 1);
+    const seeds = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+    const rate =
+      seeds.reduce((sum, seed) => sum + count(layers(seed, n).rows, BOX), 0) /
+      seeds.length /
+      (n / T.GEN.qEvery);
+    expect(rate, `? blocks on ${(rate * 100).toFixed(1)}% of attempts`).toBeGreaterThan(0.55);
+    expect(rate).toBeLessThanOrEqual(1);
   });
 
   it('hides blocks in open air, never in the floor', () => {
@@ -141,16 +157,25 @@ describe('LevelGen', () => {
     expect(found).toBeGreaterThan(50);
   });
 
-  it('keeps dynamite to the mine, which is the biome whose rule it is', () => {
-    const { rows } = layers(17, 900);
-    rows.forEach((layer, L) => {
-      const biome = biomeAtRow(L * PER + FLOOR);
-      if (biome.special === 'blasting') return;
-      for (const row of layer) {
-        expect(row.includes(TNT), `TNT in ${biome.key} at layer ${L}`).toBe(false);
-      }
-    });
-    expect(count(rows, TNT)).toBeGreaterThan(20);
+  it('puts more dynamite in the shaft the deeper it goes', () => {
+    /*
+     * This used to assert the opposite — that dynamite exists ONLY in the mine,
+     * the biome whose special rule it is. That was true and it was the problem:
+     * measured, the shaft held 0.00 TNT a layer from 400 m down, so when the
+     * owner asked for more bombs in the deep game there were none to have more
+     * of. `PROTO.deepTnt` now places it at every depth, and the mine keeps its
+     * own denser roll on top.
+     *
+     * Compared shallow against deep rather than counted, because the count is a
+     * number to re-tune and the RULE is that it climbs.
+     */
+    const { rows: shallow } = layers(17, 60);
+    const { rows: deep } = layers(17, 900);
+    const perLayer = (r: Uint8Array[][]) => count(r, TNT) / r.length;
+    const near = perLayer(shallow.slice(20));
+    const far = perLayer(deep.slice(600));
+    expect(far, `shallow ${near.toFixed(3)} vs deep ${far.toFixed(3)}`).toBeGreaterThan(near * 1.5);
+    expect(far, 'no dynamite deep at all').toBeGreaterThan(0.05);
   });
 
   it('builds big rocks two wide and two tall', () => {

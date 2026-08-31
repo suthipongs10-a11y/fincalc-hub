@@ -4,6 +4,7 @@ import { ENEMIES, ENEMY_KEYS } from '@/config/enemies';
 import { BOSSES } from '@/config/bosses';
 import { CONTRAST, contrast, luminance } from '@/config/colour';
 import { coloursFor } from '@/render/pixel/atlas';
+import { OPENED, OPEN_MIX } from '@/render/ActorRenderer';
 
 /**
  * Nothing may hide in its own biome.
@@ -84,6 +85,41 @@ describe('the things that are the same in every biome', () => {
         const onDirt = contrast(b.colour, p.dirt);
         expect(onDirt, `${b.key} ${hex(b.colour)} on ${hex(p.dirt)} = ${onDirt.toFixed(2)}`)
           .toBeGreaterThanOrEqual(CONTRAST.enemyOnDirt);
+      }
+    }
+  });
+
+  it('keeps a boss visible in both states, open and shut', () => {
+    /*
+     * The deep four are only shootable while committed to an attack, and that
+     * is the mechanic the whole boss rebalance rests on. A player who cannot
+     * SEE which state it is in has a gun that randomly stops working, so an
+     * open boss swells and takes a warm tint.
+     *
+     * The swell is what actually carries the state, because nothing painted
+     * can: a fixed tint swings a pale cyan qilin a long way toward orange and
+     * moves a sand-coloured golem by 0.052 of the available colour distance,
+     * which nobody would notice. What this test holds is the part that CAN go
+     * silently wrong — that neither state hides in the wall.
+     *
+     * Marking the shut state instead was the first design and failed exactly
+     * there: cold steel darkens the body, and a plated qilin measured 1.26
+     * against amber soil. A boss that vanishes for a second at a time is worse
+     * than one that never closed up at all.
+     */
+    const at = (n: number, sh: number): number => (n >> sh) & 255;
+    const lit = (colour: number): number => {
+      const ch = [16, 8, 0].map((sh) =>
+        Math.round(at(colour, sh) + (at(OPENED, sh) - at(colour, sh)) * OPEN_MIX));
+      return (ch[0] << 16) | (ch[1] << 8) | ch[2];
+    };
+    for (const b of BOSSES.filter((x) => x.chases)) {
+      for (const p of BIOMES.map((x) => x.palette)) {
+        for (const [state, colour] of [['shut', b.colour], ['open', lit(b.colour)]] as const) {
+          const onDirt = contrast(colour, p.dirt);
+          expect(onDirt, `${state} ${b.key} ${hex(colour)} on ${hex(p.dirt)} = ${onDirt.toFixed(2)}`)
+            .toBeGreaterThanOrEqual(CONTRAST.enemyOnDirt);
+        }
       }
     }
   });

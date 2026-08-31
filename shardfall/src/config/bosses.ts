@@ -136,9 +136,16 @@ const DEEP: BossDef[] = [
     name: 'boss.qilin',
     zone: 10,
     // Every one of these four is a measured number, not a guess: 60 seeds,
-    // pistol only, the same policy `tests/boss.test.ts` uses. At 6 it was won
-    // in 60 of 60, which is not a fight.
-    hp: 9,
+    // pistol only, the same policy `tests/boss.test.ts` uses.
+    //
+    // Nine was measured against a fight that no longer exists. These four used
+    // to be shootable the entire time, which made them stationary targets under
+    // a downward-only gun: they died in under three seconds and health was
+    // priced to stretch that out. Now they are plated except while committed
+    // to an attack, so health buys hits in a narrow window instead of seconds
+    // of held trigger, and the same nine came out at 67%. Five is 80% — a
+    // fight a competent player wins four times in five and loses the fifth.
+    hp: 5,
     reward: 150,
     colour: 0x8fe3ff,
     w: 72,
@@ -157,9 +164,13 @@ const DEEP: BossDef[] = [
     // that happens to sit at their first zone — #b9a17e read 1.43 against the
     // ice, which is a golem you find out about by being hit by it.
     zone: 15,
-    // 9 wins 95%, 10 drops to 80% — the cliff is the fall being long enough for
-    // one more magazine, not the health itself.
-    hp: 9,
+    // Seven, and the drop from nine is a bug being paid for rather than a
+    // change of heart: the slam used to call the same blast the dynamite uses,
+    // and that blast is also the one way into an armoured boss — so the golem
+    // was punching itself in the face every time it hit the ground. With the
+    // fist doing what it says instead (see `Run.crackFloor`) the same nine came
+    // out at 48%. Seven is 77%; six is 98%.
+    hp: 7,
     reward: 200,
     colour: 0xd8c9a8,
     w: 76,
@@ -174,8 +185,14 @@ const DEEP: BossDef[] = [
     // Lifted from #ff7a4d for the same reason: saturated orange measured 1.38
     // against amber soil, and a dragon in the amber vents is a dragon you meet.
     zone: 20,
-    // 12 wins 98%, 14 wins 93%. Harder than the golem on purpose.
-    hp: 14,
+    // Six, down from fourteen, and the drop is the plating rather than a
+    // change of heart: the deep four are only shootable while committed, so
+    // roughly forty per cent of the fight is spent with the gun useful and
+    // health has to be priced against that. The cliff here is one attack window
+    // wide — 6 is killed in 98% of seeds, 7 in 60% — because a window admits a
+    // fixed number of shots and needing one more window than the fall allows is
+    // the whole difference.
+    hp: 6,
     reward: 260,
     colour: 0xffb089,
     w: 84,
@@ -200,7 +217,17 @@ const DEEP: BossDef[] = [
     // it is a cliff, not a slope, because low gravity changes how long the
     // player hangs where they can shoot. A number tuned in a vacuum would have
     // been tuned for a fight nobody has.
-    hp: 8,
+    //
+    // Seven, and the cliff here is one point wide: 7 is killed in 60 seeds of
+    // 60 and 8 in 41 of them. That is the plating quantising the fight — a
+    // window admits a fixed number of shots, so one more point of health can
+    // mean one more window than the fall allows.
+    //
+    // It is also the one of the four the bot never dies to, at any health. That
+    // is a limit of the harness rather than a finding about the fight: the
+    // policy oscillates around whatever it is shooting at, which is exactly the
+    // movement a leading shot cannot hit. Worth feeling in the hand. See STATUS.
+    hp: 7,
     reward: 320,
     colour: 0xc0d0ff,
     w: 72,
@@ -242,6 +269,24 @@ export function bossHpAt(def: BossDef, zone: number): number {
   if (zone < DEEP_FROM) return def.hp;
   const laps = Math.floor((zone - DEEP_FROM) / (DEEP_EVERY * DEEP.length));
   return def.hp + laps;
+}
+
+/**
+ * How much faster a deeper turn of the cycle attacks.
+ *
+ * Same argument as `bossHpAt` and a better lever than it. Health was measured
+ * not to matter — doubling it moved the kill rate from 98% to 98%, because the
+ * length of the fall bounds the fight, not the boss — so the cycle repeating
+ * forever was four fights on a loop however much health they carried. What
+ * makes a deeper boss a harder boss is how often it makes the player move.
+ *
+ * A quarter more per full turn: the twelfth cycle is not a boss with an
+ * unreadable telegraph, because `windUp` is floored in `Boss.ts`.
+ */
+export function bossHardAt(zone: number): number {
+  if (zone < DEEP_FROM) return 1;
+  const laps = Math.floor((zone - DEEP_FROM) / (DEEP_EVERY * DEEP.length));
+  return 1 + laps * 0.25;
 }
 
 export const BOSS_KEYS = BOSSES.map((b) => b.key);

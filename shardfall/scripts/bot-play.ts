@@ -162,8 +162,22 @@ function fightBoss(run: Run, boss: NonNullable<Run['boss']>): StepInput {
   } else if (run.bombs.length > 0) targetX = run.bombs[0].x;
   else targetX = boss.x + boss.w / 2;
 
+  /*
+   * And it holds fire while the plates are shut.
+   *
+   * The deep four are only shootable while committed to an attack. Firing
+   * anyway is not a model of a competent player, it is a model of one who is
+   * not looking — and the difference showed up here as a stall rather than as
+   * a low kill rate: the bot pinned itself under a boss it could not hurt,
+   * gained no ground, and the endless-fight detector called it a wall.
+   *
+   * That is the third copy of this policy to drift, after the gate and the
+   * sweep — which is why those two now share `scripts/boss-policy.ts`. This one
+   * cannot join them (it plays whole runs, not single fights) so it carries the
+   * clause explicitly.
+   */
   return {
-    hold: !p.ground && p.ammo > 0,
+    hold: !p.ground && p.ammo > 0 && boss.open,
     dirX: Math.abs(targetX - centre) > 3 ? Math.sign(targetX - centre) : 0,
     press: p.ground,
   };
