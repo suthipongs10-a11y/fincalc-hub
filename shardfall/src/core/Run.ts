@@ -10,7 +10,7 @@ import {
 } from '@/config/items';
 import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
 import { POWER_IDS, powerOf, type Power, type PowerId } from '@/config/powers';
-import { zoneAtM } from './Zone';
+import { zoneAtM, zoneOfLayer } from './Zone';
 import {
   BOSSES, bossChases, bossForZone, bossHardAt, bossHpAt, type BossKind,
 } from '@/config/bosses';
@@ -160,6 +160,18 @@ const STILL: StepInput = { hold: false, dirX: 0, press: false };
 export type RunState = 'playing' | 'over';
 /** Diving, or standing in a rest room with the water held off. */
 export type Phase = 'diving' | 'resting';
+
+/**
+ * Which zone's room a rest floor at this row opens.
+ *
+ * Taken from the tile rather than from the player, because the floor is the
+ * seam: a player standing on top of it is in the zone above, and the same
+ * player one pixel below it is in the zone under. Keyed on depth, one slab of
+ * stone was two rooms and the second one handed out a free set of cards.
+ */
+function restZoneAt(row: number): number {
+  return zoneOfLayer(Math.floor(row / T.GEN.rowsPerLayer));
+}
 
 export class Run {
   /** The fixed simulation step. 120 Hz: fine enough that a fast bullet still
@@ -1295,7 +1307,7 @@ export class Run {
     if (p.ground) {
       const rr = Math.floor((p.y + p.h) / T.TILE);
       const cc = Math.floor(this.px / T.TILE);
-      if (materialOf(this.grid.tile(cc, rr))?.name === 'rest') this.enterRest();
+      if (materialOf(this.grid.tile(cc, rr))?.name === 'rest') this.enterRest(restZoneAt(rr));
     }
   }
 
@@ -1386,8 +1398,7 @@ export class Run {
    * up has no shape, and the moment of standing still is what makes the next
    * 120 m feel like a decision rather than a continuation.
    */
-  private enterRest(): void {
-    const zone = this.zone;
+  private enterRest(zone: number): void {
     if (this.phase === 'resting' || this.restDone.has(zone)) return;
     /*
      * The water is pushed back to a fixed head start.
@@ -1845,8 +1856,26 @@ export class Run {
        * so it is the only one where being stuck is fatal rather than costly.
        */
       if (onRest) {
-        if (this.restDone.has(this.zone)) this.openRestFloor();
-        else this.enterRest();
+        /*
+         * Which room this is comes from the FLOOR, not from how deep the
+         * player happens to be.
+         *
+         * The floor sits exactly on the seam between two zones, and
+         * `openRestFloor` cuts a hole three columns wide out of fifteen. Land
+         * on it from above and the depth still reads the zone above the seam;
+         * drop through the hole and it reads the zone below. So the same slab
+         * of stone was two different rooms depending on which side you touched
+         * it from — and the twelve columns still standing were a second free
+         * pick of cards, every time a shot bounced the player back onto them.
+         * The owner had it happen twice: "กดยิงแล้วตัวเด้งกลับขึ้นไป เกมมันให้
+         * เลือกบัฟซ้ำอีกครั้ง".
+         *
+         * The tile knows which zone it opens. Ask it.
+         */
+        const row = Math.floor((p.y + p.h) / T.TILE);
+        const zone = restZoneAt(row);
+        if (this.restDone.has(zone)) this.openRestFloor();
+        else this.enterRest(zone);
       }
     }
     // Big: the body itself breaks what it moves through. Run AFTER the move,

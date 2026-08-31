@@ -302,6 +302,71 @@ describe('the rest room', () => {
     advance(run, 2);
     expect(run.phase).toBe('diving');
   });
+
+  it('does not offer again when a bounce puts you back on the same floor', () => {
+    /*
+     * The owner, twice: "ได้บัฟจากห้องพักแล้ว กดเล่นต่อ แต่บางทีกดยิงแล้วตัวเด้ง
+     * กลับขึ้นไป เกมมันให้เลือกบัฟซ้ำอีกครั้ง".
+     *
+     * The room was keyed to the player's depth, and the floor is the seam
+     * between two zones. Landing on it from above reads the zone above;
+     * dropping through the three-column hole reads the zone below. The other
+     * twelve columns of that same slab were therefore a room nobody had used,
+     * and every bounce back onto them dealt a fresh hand.
+     *
+     * The approach has to be the real one — falling and digging from above,
+     * with depth arriving at the seam rather than set past it. The test above
+     * lifts a player who is already below the seam, which is why it held for a
+     * year while this shipped.
+     */
+    const run = new Run(3);
+    const seamM = T.ZONE_M;
+    const row = Math.round((seamM * T.PX_PER_M) / T.TILE);
+    run.gen.to(run.grid, row + 30, run.enemies);
+    run.enemies.length = 0;
+    run.player.x = T.W / 2 - run.player.w / 2;
+    run.player.y = row * T.TILE - run.player.h - 200;
+    run.depth = seamM - 20;
+    run.camY = run.player.y - T.H * 0.42;
+    run.waterY = run.player.y - T.H * 0.9;
+    run.drain();
+
+    /** Dig down the way a run does: hover-and-shoot in the air, jump off ground. */
+    const dig = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds / Run.DT); i++) {
+        const p = run.player;
+        run.step({ hold: !p.ground && p.ammo > 0, dirX: 0, press: p.ground });
+      }
+    };
+
+    dig(12);
+    expect(run.phase, 'never reached the room').toBe('resting');
+    const above = run.zone;
+    const restRow = Math.floor((run.player.y + run.player.h) / T.TILE);
+    run.chooseUpgrade(run.offer[0]);
+    run.leaveRest();
+    run.drain();
+
+    dig(2.5);
+    expect(run.zone, 'the drop never crossed the seam, so this proves nothing')
+      .toBeGreaterThan(above);
+
+    // Back onto a column of the same floor that the hole did not take.
+    let stood = false;
+    for (let c = 1; c < T.COLS - 1 && !stood; c++) {
+      if (run.grid.tile(c, restRow) !== REST) continue;
+      run.player.x = c * T.TILE;
+      run.player.y = restRow * T.TILE - run.player.h;
+      run.player.vy = 0;
+      stood = true;
+    }
+    expect(stood, 'no floor was left standing to bounce back onto').toBe(true);
+    run.drain();
+    advance(run, 1.5);
+
+    expect(run.phase, 'the same floor dealt a second hand of cards').toBe('diving');
+    expect(run.offer).toEqual([]);
+  });
 });
 
 describe('the shop', () => {
