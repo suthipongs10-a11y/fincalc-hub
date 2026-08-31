@@ -132,7 +132,13 @@ export class Hud {
   bossWarning(name: string, metres: number): void {
     const on = metres >= 0;
     this.warn.hidden = !on;
-    if (on) this.warn.textContent = `⚠ ${t(name)} · ${Math.max(0, Math.ceil(metres))} ม.`;
+    // The unit comes from the table, like the depth readout two lines down.
+    // Hardcoded here it read "40 ม." to an English player, which is the exact
+    // thing CLAUDE.md forbids and the exact place nobody looks for it.
+    if (on) {
+      this.warn.textContent =
+        `⚠ ${t(name)} · ${Math.max(0, Math.ceil(metres))} ${t('hud.depth')}`;
+    }
   }
 
   show(): void {
