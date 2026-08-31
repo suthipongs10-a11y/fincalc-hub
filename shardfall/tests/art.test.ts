@@ -20,7 +20,17 @@ const ITEM_KINDS = ['gem', 'heart', 'gun', 'ammo'];
 const MOUNT_KEYS = MOUNT_IDS.map((id) => `mount.${id}`);
 /** A power-up is drawn lying on the floor, and again on the HUD while it runs. */
 const POWER_KEYS = POWER_IDS.map((id) => `power.${id}`);
-const OTHER = ['player', 'flame', 'bomb', 'boss.plate', 'boss.joint'];
+const OTHER = ['player', 'flame', 'bomb', 'boss.plate', 'boss.joint', 'boss.mote'];
+
+/**
+ * Sprites that are light rather than matter.
+ *
+ * Everything else in the sheet is a body and gets a dark outline, which is what
+ * keeps a creature legible against dirt of any colour. A mote of a boss's aura
+ * is the opposite thing: outline one and it stops being a glow and becomes a
+ * bead, and twelve beads in a ring read as a necklace rather than a field.
+ */
+const LIGHTS = new Set(['boss.mote']);
 
 describe('the sprites', () => {
   it('covers every enemy in the game', () => {
@@ -77,6 +87,7 @@ describe('the sprites', () => {
       const area = ART[key].rows.length * ART[key].rows[0].length;
       // A quarter of the cell, at least. Anything sparser reads as a mark.
       expect(filled / area, `${key} fills only ${filled}/${area}`).toBeGreaterThan(0.25);
+      if (LIGHTS.has(key)) continue;
       expect(ART[key].rows.join('').includes('#'), `${key} has no outline`).toBe(true);
     }
   });

@@ -12,6 +12,7 @@ import { BlockRenderer } from './BlockRenderer';
 import { DebrisRenderer } from './DebrisRenderer';
 import { FxRenderer } from './FxRenderer';
 import { Juice } from './Juice';
+
 import { Scene } from './Scene';
 import { WaterRenderer } from './WaterRenderer';
 import { paletteAtM, paletteAtRow } from './palette';

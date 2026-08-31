@@ -3,6 +3,8 @@ import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
 import { SpriteBatch } from './pixel/SpriteBatch';
 import { shade } from '@/config/colour';
+import { BOSSES } from '@/config/bosses';
+import { bossHealth } from '@/core/Boss';
 import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
 
 /**
@@ -91,6 +93,37 @@ export const OPEN_MIX = 0.4;
  * open and the tint is what makes it feel hot rather than just bigger.
  */
 export const OPEN_SWELL = 1.09;
+
+/**
+ * The aura's shape, in numbers.
+ *
+ * Sized on screen rather than picked: at eight motes the ring reads as a
+ * handful of beads, and past about twenty it closes into a solid disc that
+ * swallows the boss inside it. Twelve turns, and the gaps between them are
+ * what makes it turn visibly.
+ */
+const AURA = {
+  motes: 12,
+  /** Extra motes as its health falls — the band thickens as the fight goes. */
+  hurtMotes: 6,
+  /** And more the moment it is shootable. */
+  openMotes: 4,
+  size: 7,
+  /** The play plane is seen slightly from above, so a true circle reads as a ball. */
+  flat: 0.55,
+};
+
+/** One reading of the ring per boss, taken from what each of them does. */
+const AURA_BY_KEY: Record<string, { spin: number; wide: number; rise?: boolean }> = {
+  // Tight and fast: everything about this fight is the wind-up before a charge.
+  qilin: { spin: 3.4, wide: 1.15 },
+  // Wide and slow, like rock caught in its own orbit.
+  golem: { spin: 0.9, wide: 1.45 },
+  // Does not orbit at all — heat comes off it and rises.
+  dragon: { spin: 1.6, wide: 1.2, rise: true },
+  // A machine's field: even, tight, and it never varies.
+  sentinel: { spin: 2.1, wide: 1.05 },
+};
 /** A sentinel's round: cold, so it is never mistaken for a dragon's fire. */
 const SHOT_COLD = 0x9fd8ff;
 
@@ -319,6 +352,67 @@ export class ActorRenderer {
     });
   }
 
+  /**
+   * The ring of power a deep boss turns inside.
+   *
+   * Two complaints, one answer. "ทำไมตัวบอสมันเหมือนกัน" — at 72 to 84 px on a
+   * 360 px screen the four sprites read as coloured blobs, so whatever tells
+   * them apart has to be bigger than the sprite. And "ทำให้บอสเด่น ดูน่ากลัว
+   * ขึ้นด้วยพวกออร่าหรือมีพลังหมุนรอบตัวมัน" — a boss that arrives looking like a
+   * large enemy is a boss nobody braces for.
+   *
+   * Drawn here rather than thrown from the particle pool, and that is the whole
+   * reason it works: pool motes live in world space, so a boss that moves —
+   * and all four of them move constantly — leaves its own aura behind. Measured
+   * on screen, that version read as a scatter of dots trailing off to one side.
+   * These are placed from the boss's centre every frame, so the ring travels
+   * with it and actually turns.
+   *
+   * Same instanced batch as every other sprite, so it costs no draw call.
+   *
+   * Each of the four reads its own way, taken from what it does rather than
+   * from its colour: the charger's ring is tight and fast, the stone one grinds
+   * a wide slow band, the dragon's rises off it like heat instead of orbiting,
+   * and the machine holds an even ring that never varies. One rule each, the
+   * same discipline the mounts and the biomes follow.
+   */
+  private auraFor(boss: NonNullable<Run['boss']>, colour: number, t: number): void {
+    const cx = boss.x + boss.w / 2;
+    const cy = boss.y + boss.h / 2;
+    const reach = Math.max(boss.w, boss.h) * 0.5;
+    // Thicker as its health goes, and it flares while the plates are open —
+    // the same moment `syncBoss` marks with a swell and a warm tint. Two quiet
+    // voices carry further than one loud one.
+    const hurt = 1 - bossHealth(boss);
+    const n = Math.round(AURA.motes + hurt * AURA.hurtMotes) + (boss.open ? AURA.openMotes : 0);
+    const size = AURA.size * (boss.open ? 1.35 : 1);
+
+    const spec = AURA_BY_KEY[boss.key] ?? AURA_BY_KEY.sentinel;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + t * spec.spin;
+      if (spec.rise) {
+        // The dragon does not orbit: its heat comes off it and goes up, so the
+        // "ring" is a column that wraps at the top.
+        const up = ((t * 0.55 + i / n) % 1);
+        this.sprites.add(
+          'boss.mote',
+          cx + Math.sin(a * 2) * reach * 0.7,
+          cy + boss.h * 0.3 - up * boss.h * 1.5,
+          size * (1 - up * 0.5),
+          { tint: colour, mix: 1 }
+        );
+        continue;
+      }
+      this.sprites.add(
+        'boss.mote',
+        cx + Math.cos(a) * reach * spec.wide,
+        cy + Math.sin(a) * reach * spec.wide * AURA.flat,
+        size,
+        { tint: colour, mix: 1 }
+      );
+    }
+  }
+
   private syncBoss(run: Run): void {
     const boss = run.boss;
     if (boss?.alive) {
@@ -341,6 +435,10 @@ export class ActorRenderer {
           );
         }
       } else {
+        // The ring goes down first, so the boss is drawn on top of its own
+        // aura rather than behind it.
+        const def = BOSSES.find((b) => b.key === boss.key);
+        if (def?.chases) this.auraFor(boss, def.colour, run.time);
         this.sprites.add(
           `boss.${boss.key}`,
           boss.x + boss.w / 2,

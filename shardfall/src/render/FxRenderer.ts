@@ -202,6 +202,51 @@ export class FxRenderer {
     }
   }
 
+  /**
+   * Power turning around a boss.
+   *
+   * The owner, on the four deep bosses: "ทำให้บอสเด่น ดูน่ากลัวขึ้นด้วยพวกออร่า
+   * หรือมีพลังหมุนรอบตัวมัน". At the size they are drawn — 72 to 84 px on a
+   * 360 px screen — the sprites read as coloured blobs, and four coloured blobs
+   * read as one boss in four colours. A ring of its own energy is what says
+   * "this is the thing the zone was building up to" without redrawing anything.
+   *
+   * Launched along the tangent rather than outward, which is the whole
+   * difference between a swirl and an explosion: the dust pool's heavy drag
+   * then bleeds the motion off in about a third of a second, so what the eye
+   * sees is a turning band rather than motes leaving.
+   *
+   * `spin` is how fast it turns and `flat` squashes the ring, because the play
+   * plane is seen slightly from above and a true circle reads as a ball.
+   */
+  aura(
+    x: number, y: number, radius: number, n: number, hex: number,
+    spin = 90, size = 4, flat = 0.62
+  ): void {
+    colour.setHex(hex);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = radius * (0.86 + Math.random() * 0.22);
+      const max = 0.3 + Math.random() * 0.25;
+      this.dust.add({
+        x: x + Math.cos(a) * r,
+        y: y + Math.sin(a) * r * flat,
+        vx: -Math.sin(a) * spin,
+        vy: Math.cos(a) * spin * flat,
+        size: size * (0.7 + Math.random() * 0.6),
+        // Shrinks rather than blooms: a boss's aura that grows as it fades
+        // turns into smoke and hides the boss inside it.
+        grow: -0.5,
+        life: max,
+        max,
+        streak: false,
+        r: colour.r,
+        g: colour.g,
+        b: colour.b,
+      });
+    }
+  }
+
   /** Struck metal or stone: fast, bright, gone. */
   spark(x: number, y: number, n: number, hex: number, speed = 260): void {
     colour.setHex(hex);

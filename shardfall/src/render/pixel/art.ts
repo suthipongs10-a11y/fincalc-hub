@@ -1062,6 +1062,24 @@ const powBomb: Art = {
   accent: 0xffd23f,
 };
 
+/**
+ * One mote of a boss's aura.
+ *
+ * Deliberately tiny and round, with no outline: a ring of these is read as a
+ * band of light, and an outline at this size turns each one into a bead. `o`
+ * takes the boss's own colour, so the four rings tell the four bosses apart at
+ * a glance — which is the thing the sprites themselves stopped doing once they
+ * were all 72 to 84 px of rounded silhouette.
+ */
+const bossMote: Art = {
+  rows: [
+    '.OO.',
+    'Oooo',
+    'Oooo',
+    '.OO.',
+  ],
+};
+
 const powStar: Art = {
   rows: [
     '...##...',
@@ -1599,6 +1617,7 @@ export const ART: Record<string, Art> = {
   player,
   flame,
 
+  'boss.mote': bossMote,
   'boss.plate': bossPlate,
   'boss.joint': bossJoint,
   'boss.digger': bossDigger,
