@@ -194,9 +194,25 @@ export class RestRoom {
     el.disabled = !useful;
     el.innerHTML =
       '<b class="stall__name"></b><span class="stall__desc"></span>' +
-      '<span class="stall__price"></span>';
+      '<span class="stall__have"></span><span class="stall__price"></span>';
     (el.querySelector('.stall__name') as HTMLElement).textContent = t(item.name);
     (el.querySelector('.stall__desc') as HTMLElement).textContent = t(item.desc);
+    /*
+     * What the row owns right now.
+     *
+     * Without it the shop is a set of buttons that do nothing you can see: the
+     * magazine and the shield are HUD numbers behind this panel, a heart at
+     * full hearts moves neither counter, and under the playtest switch even
+     * the crystal total stays put because everything costs 0. The owner
+     * pressed the rows, nothing moved, and he reported the shop as broken.
+     * `stockHave` returns the number the press is about to change, so pressing
+     * a row now visibly changes the row.
+     */
+    const have = run.stockHave(id);
+    (el.querySelector('.stall__have') as HTMLElement).textContent = t(
+      have.banking ? 'shop.have.bank' : `shop.have.${id}`,
+      { n: have.now, of: have.of }
+    );
     (el.querySelector('.stall__price') as HTMLElement).textContent = useful
       ? `◆ ${price}`
       : t('shop.full');

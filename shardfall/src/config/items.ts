@@ -87,8 +87,15 @@ export function upgradeOf(id: UpgradeId): Upgrade {
  * Four things, all consumable, all about surviving the next zone rather than
  * about power. Prices climb per zone so crystals never stop being worth
  * picking up — GDD section 4.3.
+ *
+ * Every row must move a number the player can see it move. That is not a
+ * presentation note: the shop had three rows whose effects were all invisible
+ * from inside the rest room — the magazine, the shield count, and a heart
+ * bought at full hearts that banks toward a bigger bar — and the owner pressed
+ * them, saw nothing change, and reported the shop as unclickable. It was
+ * selling; it just never said so. `Run.stockHave` is what each row reads.
  */
-export type StockId = 'heart' | 'battery' | 'shield';
+export type StockId = 'heart' | 'battery' | 'shield' | 'bomb';
 
 export interface StockItem {
   id: StockId;
@@ -104,6 +111,17 @@ export const STOCK: StockItem[] = [
   { id: 'heart', name: 'shop.heart.name', desc: 'shop.heart.desc', base: 30, perZone: 1.35 },
   { id: 'battery', name: 'shop.battery.name', desc: 'shop.battery.desc', base: 25, perZone: 1.3 },
   { id: 'shield', name: 'shop.shield.name', desc: 'shop.shield.desc', base: 40, perZone: 1.4 },
+  /*
+   * The fourth thing, which this comment claimed existed for a long time
+   * before it did.
+   *
+   * It sells a charge of the `pocketbomb` power rather than a new mechanic:
+   * the bomb, the rule that spends it on landing and the blast are all
+   * already in the game, so the stall is a way to BUY one instead of hoping
+   * a pod drops one. Cheapest on the shelf because it is the only row that
+   * buys a single moment rather than something the whole zone is played with.
+   */
+  { id: 'bomb', name: 'shop.bomb.name', desc: 'shop.bomb.desc', base: 20, perZone: 1.28 },
 ];
 
 /*

@@ -1537,8 +1537,41 @@ export class Run {
    */
   wouldDo(id: StockId): boolean {
     const p = this.player;
+    // Only one bomb is held at a time — the landing that spends it is the
+    // whole mechanic, so a stack of them would be a stack of one.
+    if (id === 'bomb') return !this.on('pocketbomb');
     if (id !== 'heart') return true;
     return p.hearts < p.heartsMax || p.heartsMax < T.HEARTS_MAX;
+  }
+
+  /**
+   * The number a stall moves, as it stands right now.
+   *
+   * Every row in the shop changed something the rest room did not show. The
+   * magazine and the shield count are HUD numbers hidden behind the panel; a
+   * heart bought at full hearts moves neither counter at all, because
+   * `gainHeart` banks it and only the fourth one raises the maximum. So the
+   * owner pressed a row, watched the screen not change, and reported the shop
+   * as unclickable — and from where he was sitting that is exactly what it
+   * looked like. It had taken the press and done the thing, silently.
+   *
+   * One rule fixes all four rows rather than four special cases: a stall shows
+   * the number it is about to move, and `refresh` re-reads it after every
+   * purchase. `now` always goes up when the row is pressed, which is the
+   * property that makes a press legible; `of` is the ceiling it climbs toward,
+   * or 0 for the counters that have none.
+   */
+  stockHave(id: StockId): { now: number; of: number; banking: boolean } {
+    const p = this.player;
+    if (id === 'battery') return { now: p.ammoMax, of: 0, banking: false };
+    if (id === 'shield') return { now: this.shield, of: 0, banking: false };
+    if (id === 'bomb') return { now: this.on('pocketbomb') ? 1 : 0, of: 1, banking: false };
+    // A heart moves one of two numbers depending on whether the bar has room,
+    // and the row has to name the one that is actually about to move.
+    if (p.hearts < p.heartsMax || p.heartsMax >= T.HEARTS_MAX) {
+      return { now: p.hearts, of: p.heartsMax, banking: false };
+    }
+    return { now: p.heartsBanked, of: T.BONUS_HEART_STACK, banking: true };
   }
 
   /** Spend crystals in the rest room. */
@@ -1556,6 +1589,9 @@ export class Run {
       p.ammo = p.ammoMax;
     }
     if (id === 'shield') this.shield += 1;
+    // Straight through the pickup path, so a bought bomb announces itself,
+    // sounds and shows in the status row exactly as a found one does.
+    if (id === 'bomb') this.takePower('pocketbomb');
     this.emit({ t: 'bought', id, price });
     return true;
   }

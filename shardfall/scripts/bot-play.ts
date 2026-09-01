@@ -13,6 +13,7 @@
  *   npm run bot            # 1,000 runs
  *   npm run bot -- 50      # fewer, while iterating
  */
+import { STOCK } from '@/config/items';
 import { T, setFreePlaytest } from '@/config/tuning';
 import { EMPTY, BEDROCK, breakable, hazardOf, passableOf } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
@@ -189,7 +190,9 @@ function decide(run: Run): StepInput {
   // In a rest room: take a card, spend what it can afford, and carry on.
   if (run.phase === 'resting') {
     if (run.offer.length > 0) run.chooseUpgrade(run.offer[0]);
-    for (const id of ['heart', 'battery', 'shield'] as const) run.buy(id);
+    // Off STOCK rather than a list written out here: a hard-coded three is
+    // how the gate stops testing the shop the moment a fourth row is added.
+    for (const item of STOCK) run.buy(item.id);
     run.leaveRest();
     return { hold: false, dirX: 0, press: false };
   }

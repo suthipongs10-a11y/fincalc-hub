@@ -432,6 +432,78 @@ describe('the shop', () => {
     run.gems = 9999;
     expect(run.buy('heart')).toBe(false);
   });
+
+  /*
+   * Every row must move a number the player can watch move.
+   *
+   * The shop was working and looked broken. All three rows changed something
+   * the rest room does not show — the magazine and the shield sit in the HUD
+   * behind the panel, and a heart bought at full hearts moves NEITHER heart
+   * counter, because `gainHeart` banks it and only the fourth raises the
+   * maximum. Under the playtest switch the price is 0 too, so the crystal
+   * total does not move either: press, and not one pixel changes. The owner
+   * pressed all three and reported the shop as unclickable, which is a fair
+   * reading of a screen that never answers.
+   *
+   * So the rule is not "the heart stall works" — it is that whatever a row
+   * sells, `stockHave` names the number the press is about to change, and the
+   * press changes it. Written over STOCK so a fifth row cannot be added
+   * without earning its own readout.
+   */
+  it('moves a number the player can see, on every row it sells', () => {
+    for (const item of STOCK) {
+      const run = atRest(1);
+      advance(run, 1.5);
+      run.gems = 99999;
+      expect(run.wouldDo(item.id), `${item.id} has nothing to give a fresh run`).toBe(true);
+      const before = run.stockHave(item.id);
+      expect(run.buy(item.id), item.id).toBe(true);
+      const after = run.stockHave(item.id);
+      // Goes UP, not up by one: the battery gives two rounds. What has to hold
+      // is that the press is visible, not the size of the step.
+      expect(after.now, `${item.id} took the press and showed nothing`)
+        .toBeGreaterThan(before.now);
+    }
+  });
+
+  /*
+   * The heart is the row that used to lie, so it gets its own test: full
+   * hearts, and the readout switches to the bank the purchase actually fills.
+   */
+  it('shows the heart bank filling when the bar is already full', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    const p = run.player;
+    p.hearts = p.heartsMax;
+    expect(p.heartsMax, 'the test needs room left under the ceiling')
+      .toBeLessThan(T.HEARTS_MAX);
+    const shown = run.stockHave('heart');
+    expect(shown.banking, 'a full bar must read as banking, not as hearts').toBe(true);
+    expect(shown.of).toBe(T.BONUS_HEART_STACK);
+    run.buy('heart');
+    expect(run.stockHave('heart').now).toBe(shown.now + 1);
+
+    // And the bank pays out: the last one in the stack raises the bar itself.
+    const max = p.heartsMax;
+    for (let i = 0; i < T.BONUS_HEART_STACK; i++) run.buy('heart');
+    expect(p.heartsMax).toBe(max + 1);
+  });
+
+  /*
+   * The bomb sells a `pocketbomb`, which already existed as a pod power — the
+   * shop is a way to BUY one, not a second bomb mechanic. Which is also why it
+   * sells only one: the landing that spends it is the whole idea.
+   */
+  it('sells one pocket bomb at a time and says so when you hold it', () => {
+    const run = atRest(1);
+    advance(run, 1.5);
+    run.gems = 99999;
+    expect(run.on('pocketbomb')).toBe(false);
+    expect(run.buy('bomb')).toBe(true);
+    expect(run.on('pocketbomb'), 'a bought bomb is the same power a pod drops').toBe(true);
+    expect(run.wouldDo('bomb'), 'a second bomb would stack a thing that cannot stack').toBe(false);
+    expect(run.buy('bomb')).toBe(false);
+  });
 });
 
 describe('the sixteen upgrades', () => {
