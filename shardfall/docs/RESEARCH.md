@@ -94,6 +94,63 @@ Downwell จงใจมีของน้อย นั่นคือจุด�
 
 ---
 
+## 6. ช่วงลึก — ของใหม่หมดที่โซนไหน แล้วเกมดังทำอะไรต่อ *(เจ้าของถาม 2026-09-01)*
+
+> *"ลองเช็คจากเกมดังให้ทีว่าควรจะต้องมีอะไรทำเพิ่มอีกไหม เพื่อให้ผู้เล่นสนุก ไม่เบื่อ โดยเฉพาะในช่วงที่ลึกลงไป"*
+
+### 6.1 วัดก่อน: ผู้เล่นเห็น "ของใหม่ชิ้นสุดท้าย" ที่ไหน
+
+นับจาก config จริง (12 biome × 120 ม. = 1 รอบโลก 1,440 ม.) เทียบกับที่บอทไปถึง
+(1,000 รอบ: median **672 ม.** · p90 **2,734 ม.** · สุดที่เคยไป **3,312 ม.**):
+
+| ประเภท | ของใหม่ชิ้นสุดท้ายโผล่ที่ | ใครได้เห็น |
+|---|---|---|
+| biome + กติกาพิเศษ | โซน 11 (1,440 ม.) | ครึ่งบนของผู้เล่น |
+| อัปเกรดแบบสวิตช์ 16 ใบ | หมดพูลราวโซน 17 (~2,040 ม.) — เหลือแค่ 4 ใบตัวเลข | p80 ขึ้นไป |
+| บอสลึกตัวที่ 4 | โซน 25 (~3,000 ม.) | **p90 ขึ้นไป — และนี่คือของใหม่ชิ้นสุดท้ายของเกม** |
+| กติกาปล่องรอบโลก (`lapRule`) ครบ 4 แบบ | รอบที่ 5 (5,760 ม.) | **ไม่มีรอบไหนของบอทเคยไปถึง** |
+| ศัตรู | **ไม่มีตัวใหม่เลย** หลังโซน 11 — แค่เร็วขึ้นต่อรอบ (`loopSpeed`) | — |
+| ปืน 12 กระบอก | ครบตั้งแต่ชั้นวางห้องพักโซน 1 | ทุกคน |
+
+สรุปตรงๆ: **ระหว่างโซน 12–25 ของใหม่มีแค่บอส 3 ตัวกับกติกาปล่อง 1 แบบ · หลังโซน 25 ไม่มีอะไรใหม่อีกเลย**
+และอัปเกรดในห้องพัก 20 ใบ**ไม่มีคู่ไหนทำงานร่วมกัน** (`grep "has(a) && has(b)"` ใน Run.ts = 0 ที่)
+รอบที่ลึกจึงเป็น "เปิดสวิตช์ครบทุกอัน" แล้วนิ่ง
+
+### 6.2 เกมดังแก้เรื่องนี้ยังไง — ทีละเกม เทียบของเรา
+
+| เกม | กลไกที่ทำให้ช่วงลึกไม่เบื่อ | เรามี? |
+|---|---|---|
+| **Vampire Survivors** | *Evolution* — ถือของ 2 อย่างที่ตรงกัน → กลายเป็นอย่างที่ 3 ที่แรงกว่าและ**ดูต่าง** เป้าหมายกลางรอบที่ไม่ใช่ตัวเลข | ไม่มี — 20 ใบ 0 คู่ |
+| **Risk of Rain 2** | *Elite* — ศัตรูตัวเดิม + คำนำหน้า 1 อย่าง (เกราะ / ไฟ / แยกตัว) ยิ่งลึกยิ่งเจอบ่อย · ตัวใหม่โดยไม่ต้องวาดใหม่ | ไม่มี — แค่เร็วขึ้น |
+| **Spelunky** | *ทางลัด* — ไปถึงด่าน X ครบ 3 ครั้ง ปลดล็อกเริ่มที่ X (แลกกับเริ่มมือเปล่า) · และ*ทางออกลับ*ที่ต้องรู้เงื่อนไข | ไม่มี — เริ่ม 0 ม. ทุกรอบ · ความลับมีแค่บล็อกซ่อน |
+| **Downwell** | *Styles* 5 แบบ — เปลี่ยน**กฎของรอบ** (เริ่ม HP 6 แต่เลือกอัปเกรดได้ 2 / ไม่มีร้าน มีแต่ปืน / ตกช้า) ปลดล็อกด้วยคะแนนสะสม · *Gem High* — ความเสี่ยงที่ผู้เล่น**เลือกเอง** | GDD §8.1 เขียนไว้ 5 สไตล์ **ยังไม่ได้สร้าง** |
+| **มือถือ endless (retention)** | *Daily seed* ทั้งประเทศเล่นด่านเดียวกัน · *milestone ความลึก* | `Rng` ออกแบบมารองรับ seed แล้ว **แต่ไม่มีโหมด** · `bestDepth` เซฟแต่ไม่ปลดล็อกอะไร |
+
+### 6.3 ข้อเสนอ เรียงตาม (ผลต่อช่วงลึก ÷ จำนวนระบบใหม่) — ตามกฎ CLAUDE.md §7 "ระบบน้อยกว่า"
+
+1. **Evolution ของอัปเกรด** — ไม่มีระบบใหม่เลย: ตารางคู่ + เช็กตอน `applyUpgrade` · อุดรูตรงที่ห้องพักหมดของใหม่ที่โซน 17 พอดี
+   คู่ที่มีเหตุผลจากการ์ดที่มีอยู่จริง:
+   `blastdirt`+`crystalshot` → ระเบิดดินกว้างขึ้นตามคริสตัลที่ถือ ·
+   `drone`+`twinguns` → โดรนถือปืนกระบอกที่สอง ·
+   `spikearmor`+`stompblast` → เหยียบระเบิดฆ่าตัวใหญ่ได้ ·
+   `jumpblast`+`comborun` → กระโดดไม่ตัดคอมโบ ·
+   `casings`+`bigmag` → ปลอกเยอะขึ้นตามซอง ·
+   `bloodmoney`+`collector` → ศพจ่ายคริสตัลด้วย
+2. **Elite ตอนลึก** — ระบบเล็ก 1 อัน: หลังรอบแรก X% ของศัตรูติดคำนำหน้า 1 อย่าง (เกราะ = เหยียบ 2 ที / ร้อน = ทิ้งช่องไฟ / แยก = ตายแล้วแตกสอง)
+   30 ตัว × 3 คำนำหน้า = 90 แบบ โดยไม่วาดอะไรเพิ่ม
+3. **Styles 5 แบบ** — อยู่ใน GDD §8.1 แล้ว ตัวขับ replay ที่แรงสุดของ Downwell · ปลดล็อกด้วยความลึกสะสม (`totalDepth` เซฟอยู่แล้ว)
+4. **Daily Dive** — `Rng` พร้อมแล้ว เหลือโหมด + บอร์ด (งาน M6)
+5. **ทางลัดแบบ Spelunky** — แรงที่สุดต่อความเบื่อ "ต้องเล่น 11 biome ที่ชำนาญแล้วซ้ำอีก 20 นาที"
+   **แต่เปลี่ยนความหมายของ 'รอบ'** — Downwell จงใจไม่มี · ต้องให้เจ้าของตัดสิน (STATUS #28)
+
+**ที่ไม่ควรเพิ่ม**: biome เพิ่ม (12 อันบอทยังไม่เคยเล่นจบรอบ 2) · ปืนเพิ่ม (12 กระบอกมีครบที่โซน 1) ·
+อัปเกรดสวิตช์เพิ่ม (แค่ย้ายกำแพงจากโซน 17 ไปโซน 20 — บทเรียนเดียวกับตอนเพิ่ม 4 ใบตัวเลข)
+
+**ข้อสังเกตที่ต้องพูดตรงๆ**: median ของบอทคือ 672 ม. — รอบส่วนใหญ่ตายใน biome 5–6
+"ช่วงลึกเบื่อ" จึงเป็นปัญหาของ p90 *วันนี้* · แต่คนที่จะอยู่กับเกมนานคือ p90 พอดี
+
+---
+
 ## แหล่งอ้างอิง
 
 - [Downwell — GameSpot review](https://www.gamespot.com/reviews/downwell-review-polished-boots/1900-6416304/) · [Design analysis (Game Developer)](https://www.gamedeveloper.com/design/downwell-design-analysis) · [The tricky brilliance of Downwell's gunboots (Kill Screen)](https://killscreen.com/previously/articles/the-tricky-brilliance-of-downwells-gunboots/) · [Let's Make a Game — design review](https://letsmakeagame.net/downwell-design-review/)
@@ -101,3 +158,4 @@ Downwell จงใจมีของน้อย นั่นคือจุด�
 - [Game Design Deep Dive: the digging mechanic in SteamWorld Dig](https://www.gamedeveloper.com/design/game-design-deep-dive-the-digging-mechanic-in-i-steamworld-dig-i-) · [Dome Keeper review](https://www.tech-gaming.com/dome-keeper/)
 - [How to design a roguelike item and synergy system](https://bugnet.io/blog/how-to-design-a-roguelike-item-and-synergy-system) · [Designing for mastery in roguelikes (Grid Sage)](https://www.gridsagegames.com/blog/2025/08/designing-for-mastery-in-roguelike-w-roguelike-radio/)
 - Pacing: [Examining Game Pace (Game Developer)](https://www.gamedeveloper.com/design/examining-game-pace-how-single-player-levels-tick)
+- §6 ช่วงลึก: [Downwell styles — Arm Spin](https://downwell.fandom.com/wiki/Arm_Spin_Style) · [Downwell unlockable guide (GameFAQs)](https://gamefaqs.gamespot.com/pc/130037-downwell/faqs/76630) · [Vampire Survivors — Evolution](https://vampire.survivors.wiki/w/Evolution) · [Risk of Rain 2 — Difficulty & looping](https://riskofrain2.wiki.gg/wiki/Difficulty) · [Design Lessons From Spelunky (Game Developer)](https://www.gamedeveloper.com/design/design-lessons-from-spelunky) · [5 tips to make your roguelite work (Entalto)](https://entaltostudios.com/5-essential-tips-to-make-your-roguelite-game-work/) · [Mobile game retention benchmarks 2026 (Segwise)](https://segwise.ai/blog/mobile-gaming-app-user-retention-strategies)
