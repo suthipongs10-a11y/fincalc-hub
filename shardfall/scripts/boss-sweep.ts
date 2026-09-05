@@ -19,7 +19,7 @@ import { atBoss, fight, type Fate } from './boss-policy';
 
 setFreePlaytest(false);
 
-const SEEDS = 60;
+const SEEDS = 200;
 const BAR = 0.7;
 
 function gate(kind: BossKind, seconds: number): Record<Fate, number> {

@@ -36,6 +36,16 @@ export interface KitConfig {
   rankPageSize: number;
   /** Hours ahead of UTC that the daily rollover sits at. */
   dayZoneOffsetHours: number;
+  /**
+   * Does this game's score table carry `race` and `style` columns?
+   *
+   * Off by default: a game whose table does not have them must not send them
+   * (PostgREST rejects unknown columns and the score would queue forever) nor
+   * filter by them (the query would fail and every board would read empty).
+   * A game turns it on once its table has been migrated — see the Shardfall
+   * supabase notes.
+   */
+  rankRaces: boolean;
 }
 
 const defaults: KitConfig = {
@@ -49,6 +59,7 @@ const defaults: KitConfig = {
   streakGraceHours: 6,
   rankPageSize: 100,
   dayZoneOffsetHours: 7,
+  rankRaces: false,
 };
 
 export const KIT: KitConfig = { ...defaults };

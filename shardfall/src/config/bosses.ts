@@ -145,6 +145,11 @@ const DEEP: BossDef[] = [
     // to an attack, so health buys hits in a narrow window instead of seconds
     // of held trigger, and the same nine came out at 67%. Five is 80% — a
     // fight a competent player wins four times in five and loses the fifth.
+    //
+    // Re-measured at 200 seeds once the plates actually cycled (they had been
+    // open 100% of the time after the first charge — see updateBoss): five is
+    // 83%, with the bot now holding fire through the wind-up and spending a
+    // full magazine on the recovery, which it does directly under the gun.
     hp: 5,
     reward: 150,
     colour: 0x8fe3ff,
@@ -170,7 +175,19 @@ const DEEP: BossDef[] = [
     // was punching itself in the face every time it hit the ground. With the
     // fist doing what it says instead (see `Run.crackFloor`) the same nine came
     // out at 48%. Seven is 77%; six is 98%.
-    hp: 7,
+    /*
+     * Six, from seven, and the reason is the band, not the boss.
+     *
+     * Once the plates cycled properly (see updateBoss), seven measured 59% at
+     * 200 seeds with 82 fights ending neither in a kill nor a death: the bot
+     * had landed six hits and then dug into the rest room before the seventh
+     * window came round. A slam cycle is two seconds and the band is only so
+     * deep. Six is 98% — a cliff, not a slope, because the limit is how many
+     * windows fit in the descent — and the golem still follows a player who
+     * did not finish it, so a run that reaches the room at one hit point meets
+     * it again below.
+     */
+    hp: 6,
     reward: 200,
     colour: 0xd8c9a8,
     w: 76,
@@ -185,14 +202,20 @@ const DEEP: BossDef[] = [
     // Lifted from #ff7a4d for the same reason: saturated orange measured 1.38
     // against amber soil, and a dragon in the amber vents is a dragon you meet.
     zone: 20,
-    // Six, down from fourteen, and the drop is the plating rather than a
-    // change of heart: the deep four are only shootable while committed, so
+    // Eight. Six, down from fourteen, was priced while the plates never
+    // actually closed (see updateBoss); with the wind-up plated again the bot
+    // holds fire, falls fast past the fan and killed it 200 times in 200 at
+    // six. Eight measured 82% at 200 seeds, ten 66% — eight is the number that
+    // keeps the fight the four-in-five its brief asked for.
+    //
+    // The original reasoning, still true: the drop from fourteen is the
+    // plating rather than a change of heart: the deep four are only shootable while committed, so
     // roughly forty per cent of the fight is spent with the gun useful and
     // health has to be priced against that. The cliff here is one attack window
     // wide — 6 is killed in 98% of seeds, 7 in 60% — because a window admits a
     // fixed number of shots and needing one more window than the fall allows is
     // the whole difference.
-    hp: 6,
+    hp: 8,
     reward: 260,
     colour: 0xffb089,
     w: 84,

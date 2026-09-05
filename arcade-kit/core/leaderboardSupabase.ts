@@ -1,7 +1,7 @@
 import { KIT } from '@kit/core/config';
 import { dayKey, weekKey } from '@kit/core/time';
 import { getStorage } from '@kit/core/storage';
-import { sanitiseRows, type Board, type LeaderboardProvider, type RankEntry } from '@kit/core/leaderboard';
+import { raceOf, sanitiseRows, type Board, type LeaderboardProvider, type Race, type RankEntry } from '@kit/core/leaderboard';
 
 /**
  * Supabase-backed ranking.
@@ -43,6 +43,9 @@ interface Row {
   score: number;
   day: string;
   week: string;
+  /** Only when `KIT.rankRaces`: which race, and under which rules. */
+  race?: Race;
+  style?: string;
 }
 
 const toEntry = (r: Row): RankEntry => ({
@@ -52,6 +55,8 @@ const toEntry = (r: Row): RankEntry => ({
   skin: r.skin,
   score: r.score,
   day: r.day,
+  ...(r.race ? { race: r.race } : {}),
+  ...(r.style ? { style: r.style } : {}),
 });
 
 export class SupabaseLeaderboard implements LeaderboardProvider {
@@ -94,11 +99,14 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
       score: Math.floor(entry.score),
       day: entry.day,
       week: weekKey(entry.day),
+      // Sent only to a table that has the columns; the unique key there is
+      // (player_id, day, race) so a day's dive and the day's best run coexist.
+      ...(KIT.rankRaces ? { race: raceOf(entry), style: entry.style ?? 'standard' } : {}),
     };
     try {
       const res = await fetch(`${this.cfg.url}/rest/v1/${TABLE}`, {
         method: 'POST',
-        // One row per player per day; a better run replaces the old one.
+        // One row per player per day (per race); a better run replaces the old one.
         headers: this.headers({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
         body: JSON.stringify(row),
       });
@@ -110,12 +118,19 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
 
   async top(board: Board, limit: number = KIT.rankPageSize, country?: string): Promise<RankEntry[]> {
     const params = new URLSearchParams({
-      select: 'player_id,name,country,skin,score,day,week',
+      select: KIT.rankRaces
+        ? 'player_id,name,country,skin,score,day,week,race,style'
+        : 'player_id,name,country,skin,score,day,week',
       order: 'score.desc',
       limit: String(limit),
     });
     const today = dayKey();
-    if (board === 'daily') params.set('day', `eq.${today}`);
+    // The dive is its own race and nothing else's — but only a table that
+    // knows about races can be asked; without the column the dive board is
+    // empty rather than an error.
+    if (KIT.rankRaces) params.set('race', `eq.${board === 'dive' ? 'dive' : 'run'}`);
+    else if (board === 'dive') return [];
+    if (board === 'daily' || board === 'dive') params.set('day', `eq.${today}`);
     if (board === 'weekly') params.set('week', `eq.${weekKey(today)}`);
     if (board === 'country') params.set('country', `eq.${country ?? ''}`);
 
@@ -127,7 +142,7 @@ export class SupabaseLeaderboard implements LeaderboardProvider {
       const rows = (await res.json()) as Row[];
       const entries = rows.map(toEntry);
       // All-time and country span many days, so collapse to each player's best.
-      if (board === 'daily' || board === 'weekly') return entries;
+      if (board === 'daily' || board === 'weekly' || board === 'dive') return entries;
       const best = new Map<string, RankEntry>();
       for (const e of entries) {
         const cur = best.get(e.playerId);

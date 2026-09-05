@@ -237,6 +237,16 @@ export function updateBoss(boss: Boss, w: BossWorld, dt: number): BossAction[] {
    * four copies of a rule is four places for it to drift. The early three are
    * left alone: only the deep four ever set `openT`, so this reads as "always
    * open" for them, which is what their measured fights assume.
+   *
+   * The rhythm depends on the wind-up NOT counting while the plates are open,
+   * which is why every commit sets `actT = windUp + recover`: the next attack
+   * is due only after the window has closed and a full telegraph has passed.
+   * It used to set `actT = windUp` alone, and with recover (0.8 s) longer than
+   * the wind-up (0.75 s) the next commit re-armed the window before it ever
+   * expired — measured, all four were open 100% of the time after their first
+   * attack and the plates never closed again. The mechanic this file is built
+   * on was dead after the first second of every fight, and the aura's "open"
+   * flare was simply on.
    */
   if (DEEP_KEYS.has(boss.key)) {
     if (boss.openT > 0) boss.openT -= dt;
@@ -444,10 +454,24 @@ function qilin(boss: Boss, w: BossWorld, dt: number, speed: number): void {
    * So the wind-up is the window and the charge is the threat, which is the
    * shape the other three already have.
    */
-  approachXY(boss, park, w.py + standoff(boss), speed, dt);
+  /*
+   * Open after a charge, it recovers WHERE IT STOPPED, sinking back to standoff
+   * below the end of its run — and only goes to park once the plates close.
+   *
+   * It used to head for the park straight away, which put its whole open
+   * window at the player's own height on the far wall: the one place a gun
+   * that fires down cannot reach. Measured at 200 seeds, lengthening that
+   * window from 0.8 s to 1.4 s changed the kill count by exactly zero, and one
+   * hit point fewer changed it by one percent — 45 fights out of 200 were
+   * running out the clock with a boss that was never under the gun. Charge,
+   * stop, drop, get shot: that is the shape a charger's punish window has, and
+   * it is the shape the other three already had.
+   */
+  const tx = boss.openT > 0 ? boss.x : park;
+  approachXY(boss, tx, w.py + standoff(boss), speed, dt);
   boss.above = false;
   if (boss.actT <= 0) {
-    boss.actT = windUp(boss);
+    boss.actT = windUp(boss) + BOSS.deep.recover;
     boss.acting = BOSS.deep.chargeSeconds;
     boss.openT = boss.acting + BOSS.deep.recover;
     boss.dir = w.px > boss.x + boss.w / 2 ? 1 : -1;
@@ -490,7 +514,7 @@ function golem(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAct
   approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
   boss.above = false;
   if (boss.actT <= 0) {
-    boss.actT = windUp(boss);
+    boss.actT = windUp(boss) + BOSS.deep.recover;
     boss.acting = BOSS.deep.slamSeconds;
     boss.openT = boss.acting + BOSS.deep.recover;
   }
@@ -524,7 +548,7 @@ function dragon(boss: Boss, w: BossWorld, dt: number, speed: number, out: BossAc
     approachXY(boss, boss.x, w.py + standoff(boss), speed, dt);
   }
   if (boss.actT > 0) return;
-  boss.actT = windUp(boss);
+  boss.actT = windUp(boss) + BOSS.deep.recover;
   // The breath is instantaneous, so the whole window is the recovery: it hangs
   // there with its throat open for as long as it takes to breathe out.
   boss.openT = BOSS.deep.recover;
@@ -593,7 +617,7 @@ function sentinel(boss: Boss, w: BossWorld, dt: number, speed: number, out: Boss
   approachXY(boss, w.px - boss.w / 2, w.py + standoff(boss), speed, dt);
   boss.above = boss.y < w.py;
   if (boss.actT <= 0) {
-    boss.actT = windUp(boss);
+    boss.actT = windUp(boss) + BOSS.deep.recover;
     boss.acting = BOSS.deep.burst * BOSS.deep.burstGap;
     boss.openT = boss.acting + BOSS.deep.recover;
     /*

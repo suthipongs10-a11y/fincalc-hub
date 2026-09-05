@@ -10,7 +10,18 @@ import { getStorage } from '@kit/core/storage';
  * adds `SupabaseLeaderboard` implementing the same interface; no screen changes.
  */
 
-export type Board = 'allTime' | 'weekly' | 'daily' | 'country' | 'friends';
+/**
+ * `dive` is the day's fixed-seed race — every player on the same shaft — and
+ * only rows submitted with `race: 'dive'` land on it. Every other board is the
+ * ordinary runs; a dive is never mixed into them, and they are never mixed
+ * into the dive.
+ */
+export type Board = 'allTime' | 'weekly' | 'daily' | 'country' | 'friends' | 'dive';
+
+/** Which race a row was in. Absent means an ordinary run: older rows have none. */
+export type Race = 'run' | 'dive';
+
+export const raceOf = (r: { race?: Race }): Race => r.race ?? 'run';
 
 export interface RankEntry {
   playerId: string;
@@ -22,6 +33,10 @@ export interface RankEntry {
   score: number;
   /** Day key of the run, in the kit's configured zone. */
   day: string;
+  /** Ordinary run or the day's dive. Optional so older rows and games that do not race still parse. */
+  race?: Race;
+  /** The rule set the run was played under, for the label. The game decides the vocabulary. */
+  style?: string;
   /** Marks rows generated locally to demonstrate the UI, not real players. */
   demo?: boolean;
 }
@@ -74,8 +89,12 @@ export class LocalLeaderboard implements LeaderboardProvider {
 
   async submit(entry: RankEntry): Promise<void> {
     const rows = this.read();
-    // Keep one row per player per day so the daily board cannot be spammed.
-    const i = rows.findIndex((r) => r.playerId === entry.playerId && r.day === entry.day);
+    // Keep one row per player per day PER RACE so the daily board cannot be
+    // spammed — and so a day's dive and the same day's best ordinary run are
+    // two rows, not one overwriting the other.
+    const i = rows.findIndex(
+      (r) => r.playerId === entry.playerId && r.day === entry.day && raceOf(r) === raceOf(entry)
+    );
     if (i >= 0) {
       if (entry.score > rows[i].score) rows[i] = entry;
     } else {
@@ -96,9 +115,11 @@ export class LocalLeaderboard implements LeaderboardProvider {
 
   private filter(board: Board, country?: string): RankEntry[] {
     const today = dayKey();
-    const rows = this.read();
+    // The dive is its own race and nothing else's: a dive row never ranks
+    // among ordinary runs, and an ordinary run never ranks among dives.
+    const rows = this.read().filter((r) => (raceOf(r) === 'dive') === (board === 'dive'));
     const scoped =
-      board === 'daily'
+      board === 'daily' || board === 'dive'
         ? rows.filter((r) => r.day === today)
         : board === 'weekly'
           ? rows.filter((r) => weekKey(r.day) === weekKey(today))
@@ -106,7 +127,7 @@ export class LocalLeaderboard implements LeaderboardProvider {
             ? rows.filter((r) => r.country === (country ?? ''))
             : rows;
     // All-time and country keep only each player's best; dated boards already do.
-    if (board === 'daily' || board === 'weekly') {
+    if (board === 'daily' || board === 'weekly' || board === 'dive') {
       return scoped.sort((a, b) => b.score - a.score);
     }
     const best = new Map<string, RankEntry>();

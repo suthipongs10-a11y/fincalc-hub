@@ -47,7 +47,7 @@ import { t } from '@/i18n';
 export type Tab = 'shop' | 'rewards' | 'rank';
 
 const TABS: Tab[] = ['shop', 'rewards', 'rank'];
-const BOARDS: Board[] = ['allTime', 'daily', 'country'];
+const BOARDS: Board[] = ['allTime', 'daily', 'dive', 'country'];
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -483,6 +483,14 @@ export class Meta {
     // Demo rows are labelled rather than hidden: an empty board reads as broken,
     // and a board padded with invented players that do not say so is a lie.
     name.textContent = entry.demo ? `${entry.name} ${t('meta.demo')}` : entry.name;
+    // The rules the run was played under, when they were not the standard
+    // ones: a floater's depth means something different and the row says so.
+    if (entry.style && entry.style !== 'standard') {
+      const style = document.createElement('span');
+      style.className = 'meta__style';
+      style.textContent = t(`style.${entry.style}.name`);
+      name.append(' ', style);
+    }
     const score = document.createElement('span');
     score.className = 'meta__score';
     score.textContent = `${num(entry.score)} m`;

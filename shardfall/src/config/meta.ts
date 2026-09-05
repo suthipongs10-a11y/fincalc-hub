@@ -123,6 +123,8 @@ export function configureMeta(): void {
     // dear enough that taking it twice in a row is a decision.
     coinsPerRevive: 250,
     dayZoneOffsetHours: 7,
+    // The scores table carries race and style — supabase/scores.sql.
+    rankRaces: true,
   });
 
   configureRewards({

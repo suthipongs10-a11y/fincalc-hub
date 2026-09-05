@@ -193,7 +193,7 @@ Milestone ปัจจุบัน: M1
 npm run dev            # เว็บ dev server (เปิดบนมือถือผ่าน LAN ได้)
 npm test               # vitest (core + i18n keys)
 npm run bot            # scripts/bot-play.ts — N รอบ: reachability, ความลึกเฉลี่ย, ดรอป rate
-npm run bosses         # บอสทุกตัว 60 seed ปืนพกล้วน — ต้องผ่าน 70% ทุกตัว (M3 gate)
+npm run bosses         # บอสทุกตัว 200 seed ปืนพกล้วน — ต้องผ่าน 70% ทุกตัว (M3 gate · ขยายจาก 60 ตามเจ้าของ 2026-09-01)
 npm run pay            # โลกจ่ายคริสตัลเท่าไหร่ แยกตามช่วงความลึก
 npm run build          # Vite → dist/
 npx cap sync           # dist → android/ios

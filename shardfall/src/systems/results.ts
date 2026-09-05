@@ -1,6 +1,6 @@
 import { recordRun } from '@kit/core/missions';
 import { addXp } from '@kit/core/pass';
-import { getLeaderboard } from '@kit/core/leaderboard';
+import { getLeaderboard, type Race } from '@kit/core/leaderboard';
 import { dayKey } from '@kit/core/time';
 import { shouldShowInterstitial, showInterstitial } from '@kit/core/ads';
 import type { Run } from '@/core/Run';
@@ -57,12 +57,12 @@ export function finishRun(run: Run): void {
   });
 
   /*
-   * Only the standard rules rank. A floater falls slower and depth is the
-   * score, so a board that mixed styles would be a board of floaters within a
-   * week. One board and one condition rather than five boards — STATUS asks
-   * the owner whether styled runs deserve their own.
+   * Every run ranks, labelled with its rules (the owner's call, STATUS #30 —
+   * "รอบสไตล์อื่นขึ้นกระดานได้ก็ดี"), and a Daily Dive ranks on its own board
+   * (#31): same seed for everyone, so those rows are comparable with each
+   * other and with nothing else.
    */
-  if (run.style === 'standard') submitScore(depth);
+  submitScore(depth, run.daily ? 'dive' : 'run', run.style);
 
   /*
    * The ad cadence is the kit's to decide — "every third finished run, never
@@ -81,7 +81,7 @@ export function finishRun(run: Run): void {
  * once but the online one will not, and a game-over screen that waits for the
  * network before it appears is a game-over screen that hangs on a train.
  */
-export function submitScore(depth: number): void {
+export function submitScore(depth: number, race: Race = 'run', style = 'standard'): void {
   const save = loadSave();
   void getLeaderboard()
     .submit({
@@ -91,6 +91,8 @@ export function submitScore(depth: number): void {
       skin: save.skin,
       score: depth,
       day: dayKey(),
+      race,
+      style,
     })
     .catch(() => {
       /* a ranking that cannot be reached must not take the run down with it */

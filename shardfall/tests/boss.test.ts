@@ -6,7 +6,7 @@ import {
   type BossKind,
 } from '@/config/bosses';
 import { bossHealth, makeBoss, updateBoss } from '@/core/Boss';
-import { Run } from '@/core/Run';
+import { Run, type StepInput } from '@/core/Run';
 import { atBoss, fight, type Fate } from '../scripts/boss-policy';
 
 /**
@@ -27,7 +27,7 @@ import { atBoss, fight, type Fate } from '../scripts/boss-policy';
  * player when the boss arrives decides several of the hits.
  */
 /** Seeds per boss. See the note on the gate below for why it is not twelve. */
-const SEEDS = 60;
+const SEEDS = 200;
 /** The bar: this share of the seeds must end with the boss dead. */
 const BAR = 0.7;
 
@@ -387,6 +387,62 @@ describe('reaching the rest room ends the fight', () => {
       expect(run.boss).toBeNull();
     }
   });
+});
+
+describe('the plates actually cycle', () => {
+  /*
+   * The whole deep-boss rebalance rests on "plated while winding up, open
+   * while committed" — and for a long time that was true only for the first
+   * second of a fight. The wind-up timer ran DURING the recovery, and with
+   * recover (0.8 s) longer than the wind-up (0.75 s) the next commit re-armed
+   * the window before it expired: measured across twenty fights each, all four
+   * were open 100% of the time after their first attack and never closed
+   * again. Every 200-seed window-length experiment came back identical to the
+   * digit, which is what finally gave it away.
+   *
+   * A passive player, so the boss lives long enough to show its rhythm: the
+   * plates must close again, and more than once.
+   */
+  const still: StepInput = { hold: false, dirX: 0, press: false };
+  for (const kind of ['qilin', 'golem', 'dragon', 'sentinel'] as BossKind[]) {
+    it(`${kind}: closes its plates again between attacks`, () => {
+      const run = atBoss(kind, 4);
+      // A dummy bolted in place and unhurtable, so the boss has something to
+      // attack for fourteen seconds and the measurement is of its rhythm alone
+      // — a golem's fissure would otherwise drop a standing player into the
+      // rest room inside two seconds and end the fight before it showed one.
+      const p = run.player;
+      const x0 = p.x;
+      const y0 = p.y;
+      let committed = false;
+      let openSecs = 0;
+      let secs = 0;
+      let closures = 0;
+      let wasOpen = false;
+      for (let i = 0; i < Math.round(14 / Run.DT); i++) {
+        p.x = x0;
+        p.y = y0;
+        p.vy = 0;
+        p.inv = 1;
+        run.step(still);
+        run.drain();
+        const boss = run.boss;
+        if (!boss) break;
+        if (boss.acting > 0 || boss.openT > 0) committed = true;
+        if (!committed) continue;
+        secs += Run.DT;
+        if (boss.open) openSecs += Run.DT;
+        if (wasOpen && !boss.open) closures++;
+        wasOpen = boss.open;
+      }
+      expect(secs, 'the boss never committed to an attack').toBeGreaterThan(5);
+      expect(closures, 'the plates never closed again after the first attack').toBeGreaterThanOrEqual(3);
+      const open = openSecs / secs;
+      expect(open, `open ${(open * 100).toFixed(0)}% of the time: a window that never shuts is not a window`)
+        .toBeLessThan(0.85);
+      expect(open, 'and one that barely opens is a wall').toBeGreaterThan(0.25);
+    });
+  }
 });
 
 describe('the deep four are fights, not targets', () => {

@@ -1803,6 +1803,15 @@ body {
   color: var(--ore);
 }
 
+/* The rules a ranked run was played under, after the name and quieter than
+   it: a floater's 2,000 m is a different 2,000 m, and the row says so. */
+.meta__style {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ore-lit);
+  opacity: 0.85;
+}
+
 .meta__who {
   flex: 1;
   min-width: 0;
