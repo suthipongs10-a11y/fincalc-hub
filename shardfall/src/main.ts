@@ -1,7 +1,9 @@
 import { T, BOSS } from '@/config/tuning';
 import { initI18n } from '@/i18n';
-import { randomSeed } from '@/core/Rng';
+import { randomSeed, daySeed } from '@/core/Rng';
 import { Run, type RunMode } from '@/core/Run';
+import type { StyleId } from '@/config/styles';
+import { dayKey } from '@kit/core/time';
 import { Scene } from '@/render/Scene';
 import { GameRenderer } from '@/render/GameRenderer';
 import { Input } from '@/systems/Input';
@@ -101,6 +103,8 @@ function mount(): void {
   let run: Run | null = null;
   /** Which shape the next run takes. Set by whichever button on the title. */
   let mode: RunMode = 'classic';
+  let style: StyleId = 'standard';
+  let daily = false;
 
   const startRun = (): void => {
     sfx.unlock();
@@ -109,7 +113,11 @@ function mount(): void {
     music.attach(sfx.context);
     music.start();
     input.clear();
-    run = new Run(randomSeed(), 'pistol', mode);
+    // The Daily Dive is today's seed under the standard rules, whatever is
+    // picked elsewhere on the title: that is what makes it the same dive.
+    run = daily
+      ? new Run(daySeed(dayKey()), 'pistol', 'classic', 'standard', true)
+      : new Run(randomSeed(), 'pistol', mode, style);
     rest.hide();
     floats.clear();
     combo.clear();
@@ -129,8 +137,10 @@ function mount(): void {
     if (run) music.setBiome(run.biome);
   });
   const title = new Title(ui, {
-    onPlay: (chosen) => {
+    onPlay: (chosen, chosenStyle, isDaily) => {
       mode = chosen;
+      style = chosenStyle;
+      daily = isDaily;
       startRun();
     },
     // A new outfit has to reach the sheet the sprites are drawn from, and that
@@ -270,6 +280,9 @@ function mount(): void {
         if (e.t === 'power') {
           announce.show(`power.${e.id}`, `power.${e.id}.blurb`, hex(powerOf(e.id as PowerId).colour), 'buff');
         }
+        // Two cards became one. Its own colour, warmer than a power-up's, so
+        // the rarer thing does not read as another pod.
+        if (e.t === 'evolve') announce.show(`evo.${e.id}.name`, `evo.${e.id}.desc`, '#ffd27f', 'buff');
         if (e.t === 'mount') {
           announce.show(`mount.${e.id}`, `mount.${e.id}.blurb`, hex(mountOf(e.id as MountId).colour), 'buff');
         }

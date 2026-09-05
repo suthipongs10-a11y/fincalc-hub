@@ -73,8 +73,6 @@ export const UPGRADES: Upgrade[] = [
   { id: 'comborun', name: 'up.comborun.name', desc: 'up.comborun.desc' },
 ];
 
-export const UPGRADE_IDS = UPGRADES.map((u) => u.id);
-
 export function upgradeOf(id: UpgradeId): Upgrade {
   const u = UPGRADES.find((x) => x.id === id);
   if (!u) throw new Error(`unknown upgrade: ${id}`);
@@ -148,6 +146,14 @@ const STACKING: Upgrade[] = [
 
 UPGRADES.push(...STACKING);
 
+/*
+ * Every card, including the four above. This used to sit next to `UPGRADES`
+ * and was built BEFORE the stacking four were pushed, so it quietly listed
+ * sixteen cards in a game with twenty — the evolution table's own test was
+ * the first thing to ask it for `deepdive` and be told no such card existed.
+ */
+export const UPGRADE_IDS = UPGRADES.map((u) => u.id);
+
 /** The ones that can come round again, for `Run.drawOffer`. */
 export const REPEATABLE: UpgradeId[] = STACKING.map((u) => u.id);
 
@@ -200,6 +206,65 @@ export const GUN_RACK = { base: 45, perZone: 1.3 };
 export function gunPriceOf(zone: number, discount = 0): number {
   const raw = GUN_RACK.base * zoneMultiplier(GUN_RACK.perZone, zone);
   return Math.max(1, Math.round(raw * (1 - discount)));
+}
+
+/*
+ * Evolutions: what two cards do together that neither does alone.
+ *
+ * The deep game's problem, measured in docs/RESEARCH.md section 6: the switch
+ * pool runs dry around zone 17, and from there a run is "every switch on" and
+ * nothing more — the twenty cards had no pair anywhere in Run.ts that read
+ * each other. Vampire Survivors' answer is the evolution: hold the two right
+ * things and a third thing exists. It gives a rest room a goal past the point
+ * where it has run out of new cards, and it costs no new system — a pair is a
+ * derived fact about the cards already held, not a card of its own.
+ *
+ * Two rules keep it honest. Each evolution must CHANGE HOW THE RUN PLAYS
+ * (GDD section 4.3), same as the cards it comes from — "casings +50%" was on
+ * the list and came off it. And at least one pair must be completable with a
+ * stacking card, or evolutions would only ever happen BEFORE zone 17, which
+ * is exactly not the deep game: `tidebreak` is that pair.
+ */
+export type EvolutionId =
+  | 'crystalblast' | 'twindrone' | 'spikeblast' | 'blastchain' | 'bounty' | 'tidebreak';
+
+export interface Evolution {
+  id: EvolutionId;
+  /** The two cards that make it. Order does not matter. */
+  pair: [UpgradeId, UpgradeId];
+  name: string;
+  desc: string;
+}
+
+export const EVOLUTIONS: Evolution[] = [
+  // Dirt shots blow a five-by-five instead of three while the run is carrying
+  // crystals: the same threshold crystalshot already charges the gun at.
+  { id: 'crystalblast', pair: ['blastdirt', 'crystalshot'], name: 'evo.crystalblast.name', desc: 'evo.crystalblast.desc' },
+  // The drone fires the second gun's pattern instead of a single round.
+  { id: 'twindrone', pair: ['drone', 'twinguns'], name: 'evo.twindrone.name', desc: 'evo.twindrone.desc' },
+  // A spike-armour kill goes off like a stomp: walking into things is an attack.
+  { id: 'spikeblast', pair: ['spikearmor', 'stompblast'], name: 'evo.spikeblast.name', desc: 'evo.spikeblast.desc' },
+  // A blast-jump re-arms the one landing that does not break the chain.
+  { id: 'blastchain', pair: ['jumpblast', 'comborun'], name: 'evo.blastchain.name', desc: 'evo.blastchain.desc' },
+  // Every corpse leaves a crystal behind to go and pick up.
+  { id: 'bounty', pair: ['bloodmoney', 'collector'], name: 'evo.bounty.name', desc: 'evo.bounty.desc' },
+  // A boss kill shoves the water back up the shaft.
+  { id: 'tidebreak', pair: ['slowwater', 'deepdive'], name: 'evo.tidebreak.name', desc: 'evo.tidebreak.desc' },
+];
+
+export function evolutionOf(id: EvolutionId): Evolution {
+  const e = EVOLUTIONS.find((x) => x.id === id);
+  if (!e) throw new Error(`unknown evolution: ${id}`);
+  return e;
+}
+
+/** The evolution this card belongs to, if any, and the card it pairs with. */
+export function pairOf(id: UpgradeId): { evo: Evolution; partner: UpgradeId } | null {
+  for (const evo of EVOLUTIONS) {
+    if (evo.pair[0] === id) return { evo, partner: evo.pair[1] };
+    if (evo.pair[1] === id) return { evo, partner: evo.pair[0] };
+  }
+  return null;
 }
 
 /** How many cards a rest room offers. GDD: one of three, like Downwell. */

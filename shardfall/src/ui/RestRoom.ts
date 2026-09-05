@@ -1,4 +1,4 @@
-import { STOCK, upgradeOf, type StockId, type UpgradeId } from '@/config/items';
+import { STOCK, pairOf, upgradeOf, type StockId, type UpgradeId } from '@/config/items';
 import { GUNS, GUN_KEYS, type GunKey } from '@/config/guns';
 import { FREE_PLAYTEST } from '@/config/tuning';
 import type { Run } from '@/core/Run';
@@ -162,13 +162,31 @@ export class RestRoom {
     const el = document.createElement('button');
     el.className = 'card';
     el.type = 'button';
+    const pair = pairOf(id);
     el.innerHTML =
       `<b class="card__name"></b><span class="card__desc"></span>` +
-      (u.tradeoff ? `<span class="card__cost"></span>` : '');
+      (u.tradeoff ? `<span class="card__cost"></span>` : '') +
+      (pair ? `<span class="card__evo"></span>` : '');
     (el.querySelector('.card__name') as HTMLElement).textContent = t(u.name);
     (el.querySelector('.card__desc') as HTMLElement).textContent = t(u.desc);
     if (u.tradeoff) {
       (el.querySelector('.card__cost') as HTMLElement).textContent = t(u.tradeoff);
+    }
+    /*
+     * What this card pairs with, and whether taking it completes the pair.
+     *
+     * Shown on every card that is half of something, not only when the other
+     * half is held: the goal has to be visible before it is reachable or it is
+     * not a goal, it is a surprise — and a rest room at zone 15 with no new
+     * cards left needs a goal more than it needs a surprise.
+     */
+    if (pair) {
+      const ready = this.run?.has(pair.partner) === true;
+      el.classList.toggle('is-evolving', ready);
+      const partner = t(upgradeOf(pair.partner).name);
+      (el.querySelector('.card__evo') as HTMLElement).textContent = ready
+        ? t('rest.evoMake', { a: partner, b: t(pair.evo.name) })
+        : t('rest.evoWith', { a: partner });
     }
     el.addEventListener('click', () => {
       this.run?.chooseUpgrade(id);

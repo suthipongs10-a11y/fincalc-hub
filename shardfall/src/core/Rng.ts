@@ -11,6 +11,10 @@
  * players on today's seed would descend different levels, which is exactly what
  * a daily challenge cannot allow. So `gen` is advanced only by LevelGen and
  * `play` only by gameplay, and the level is a function of the seed alone.
+ *
+ * LevelGen keeps a third, derived from the same seed, for the elite affix roll
+ * — see the note on `eliteRng` there. The same principle one step further:
+ * adding the roll to `gen` moved every spawn after it, measurably.
  */
 
 /** mulberry32 — small, fast, and good enough for a game's level generation. */
@@ -69,6 +73,23 @@ export interface RunRng {
 export function makeRunRng(seed: number): RunRng {
   // Offset the play stream so the two are not the same sequence read twice.
   return { gen: new Rng(seed), play: new Rng((seed ^ 0x9e3779b9) >>> 0) };
+}
+
+/**
+ * The Daily Dive's seed: one shaft for everyone, decided by the date.
+ *
+ * A string hash rather than the day number itself, so consecutive days are
+ * not consecutive seeds — mulberry32 of `20260901` and `20260902` would share
+ * a great deal. FNV-1a over the key is small, portable, and the same on every
+ * device, which is the whole promise (GDD section 8.4).
+ */
+export function daySeed(dayKey: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < dayKey.length; i++) {
+    h ^= dayKey.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
 }
 
 /** A seed from the clock, for an ordinary run. */

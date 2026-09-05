@@ -270,6 +270,14 @@ export class Sfx {
             this.tone(900, 0.1);
           }
           break;
+        case 'evolve':
+          // The power figure with a fourth step on top: the same "something
+          // good" family, one note more, because two cards just became one.
+          this.tone(660, 0.08, 'sine', 0.08);
+          this.tone(880, 0.08, 'sine', 0.08);
+          this.tone(1320, 0.1, 'sine', 0.07);
+          this.tone(1760, 0.28, 'sine', 0.07);
+          break;
         case 'power':
           // A rising three-note figure — the one sound in the game that only
           // ever means something good, so it never has to be told apart from

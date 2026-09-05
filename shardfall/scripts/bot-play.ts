@@ -13,7 +13,8 @@
  *   npm run bot            # 1,000 runs
  *   npm run bot -- 50      # fewer, while iterating
  */
-import { STOCK } from '@/config/items';
+import { STOCK, pairOf } from '@/config/items';
+import type { StyleId } from '@/config/styles';
 import { T, setFreePlaytest } from '@/config/tuning';
 import { EMPTY, BEDROCK, breakable, hazardOf, passableOf } from '@/core/Grid';
 import { Run, type StepInput } from '@/core/Run';
@@ -41,6 +42,8 @@ const REQUESTED = Number(process.argv[2] ?? 1000);
  * back, and the first time this happened the seed was all there was to go on.
  */
 const ONLY = process.env.SEED ? Number(process.env.SEED) : null;
+/** Play every run under one style, to measure what the style does to depth. */
+const STYLE = (process.env.STYLE ?? 'standard') as StyleId;
 /** One seed means one run, whatever the argument said. */
 const RUNS = ONLY !== null ? 1 : REQUESTED;
 /** Steps of history kept for the trace. Two seconds is plenty to see a loop. */
@@ -189,7 +192,15 @@ function decide(run: Run): StepInput {
   if (run.boss?.alive) return fightBoss(run, run.boss);
   // In a rest room: take a card, spend what it can afford, and carry on.
   if (run.phase === 'resting') {
-    if (run.offer.length > 0) run.chooseUpgrade(run.offer[0]);
+    if (run.offer.length > 0) {
+      // The card that completes a pair when one is on offer, else the first —
+      // the room itself now says which one that is, so a player would too.
+      const completes = run.offer.find((id) => {
+        const pair = pairOf(id);
+        return pair !== null && run.has(pair.partner);
+      });
+      run.chooseUpgrade(completes ?? run.offer[0]);
+    }
     // Off STOCK rather than a list written out here: a hard-coded three is
     // how the gate stops testing the shop the moment a fourth row is added.
     for (const item of STOCK) run.buy(item.id);
@@ -327,6 +338,9 @@ interface Report {
   seconds: number;
   end: 'water' | 'hearts' | 'timeout';
   pickups: Record<string, number>;
+  evolutions: number;
+  /** Affixed creatures killed. */
+  elites: number;
 }
 
 const blockedLayers: Array<{ seed: number; row: number }> = [];
@@ -358,8 +372,9 @@ function auditFloors(run: Run, fromRow: number, toRow: number, seed: number): vo
 }
 
 function playOne(seed: number): Report {
-  const run = new Run(seed);
+  const run = new Run(seed, 'pistol', 'classic', STYLE);
   const pickups: Record<string, number> = { gem: 0, heart: 0, gun: 0, ammo: 0, air: 0 };
+  let elites = 0;
   const steps = Math.round(MAX_SECONDS / Run.DT);
   const stuckSteps = Math.round(STUCK_SECONDS / Run.DT);
 
@@ -394,6 +409,7 @@ function playOne(seed: number): Report {
     for (const e of run.drain()) {
       if (e.t === 'pickup') pickups[e.kind] = (pickups[e.kind] ?? 0) + 1;
       if (e.t === 'bossDown') bossesBeaten++;
+      if (e.t === 'kill' && e.affix) elites++;
       if (ONLY !== null && e.t !== 'break' && e.t !== 'shoot' && e.t !== 'crack') {
         note += ` ${e.t}${e.t === 'hazard' ? ':' + e.kind : ''}`;
       }
@@ -465,6 +481,17 @@ function playOne(seed: number): Report {
       // not get through, and the floor is below. Three rows of headroom is
       // enough to see where it came from.
       console.log(`  player col ${col}, rows ${r0 - 3}..${r0 + 8}`);
+      // What is standing around the stall. A stall is a floor most of the
+      // time, but the second-most-common shape is a body: something the bot
+      // keeps bouncing off or shooting into without result, and the grid
+      // cannot show that.
+      const near = run.enemies
+        .filter((e) => Math.abs(e.x - p.x) < 200 && Math.abs(e.y - p.y) < 300)
+        .map((e) =>
+          `${e.key}${e.affix ? `[${e.affix}${e.plate ? ',plate' : ''}]` : ''}${e.alive ? '' : '(dead)'}` +
+          `@${Math.round(e.x - p.x)},${Math.round(e.y - p.y)}`
+        );
+      console.log(`  mount ${run.mount?.id ?? '-'} · boss ${run.boss?.key ?? '-'} · near: ${near.join(' ') || 'nothing'}`);
       for (let r = r0 - 3; r <= r0 + 8; r++) {
         let line = '';
         for (let c = 0; c < T.COLS; c++) {
@@ -488,6 +515,8 @@ function playOne(seed: number): Report {
     seconds: run.time,
     end,
     pickups,
+    evolutions: run.evolutions.size,
+    elites,
   };
 }
 
@@ -522,6 +551,13 @@ console.log(`per run    ${f(mean(nums((r) => r.gems)))} crystals · ` +
   `${f(mean(nums((r) => r.dug)))} blocks dug · best combo ${f(mean(nums((r) => r.combo)))}`);
 console.log(`ended by   ${Object.entries(ends).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 console.log(`bosses     ${bossesBeaten} beaten across ${RUNS} runs`);
+// Evolutions are the deep game's new goal, so the gate has to say whether real
+// runs actually reach any: how many per run, and how many runs made none.
+console.log(`evolutions ${f(mean(nums((r) => r.evolutions)), 2)} per run · ` +
+  `${reports.filter((r) => r.evolutions === 0).length} runs made none · ` +
+  `${reports.filter((r) => r.evolutions >= 2).length} made two or more`);
+console.log(`elites     ${reports.reduce((n, r) => n + r.elites, 0)} killed across ${RUNS} runs · ` +
+  `${reports.filter((r) => r.elites > 0).length} runs met one`);
 console.log(`drops/run  ${Object.entries(totalPickups)
   .map(([k, v]) => `${k} ${f(v / RUNS, 2)}`)
   .join(' · ')}`);

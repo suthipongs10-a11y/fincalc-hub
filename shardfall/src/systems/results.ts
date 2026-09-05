@@ -34,6 +34,13 @@ export function finishRun(run: Run): void {
   const crystals = run.gems;
 
   bankRun(depth, crystals);
+  // The Daily Dive is one attempt a day; this is the attempt.
+  if (run.daily) {
+    updateSave((s) => {
+      s.dailyDay = dayKey();
+      s.dailyDepth = depth;
+    });
+  }
 
   updateSave((save) => {
     recordRun(save, {
@@ -49,7 +56,13 @@ export function finishRun(run: Run): void {
     addXp(save, xpFor(depth, crystals));
   });
 
-  submitScore(depth);
+  /*
+   * Only the standard rules rank. A floater falls slower and depth is the
+   * score, so a board that mixed styles would be a board of floaters within a
+   * week. One board and one condition rather than five boards — STATUS asks
+   * the owner whether styled runs deserve their own.
+   */
+  if (run.style === 'standard') submitScore(depth);
 
   /*
    * The ad cadence is the kit's to decide — "every third finished run, never

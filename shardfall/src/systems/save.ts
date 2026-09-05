@@ -1,4 +1,5 @@
 import { createSaveStore, useSaveStore, type KitSave } from '@kit/core/save';
+import { DEFAULT_STYLE, isStyleId, styleOf } from '@/config/styles';
 import { DEFAULT_SKIN, skinById, SKINS } from '@/config/skins';
 
 /**
@@ -45,6 +46,11 @@ export interface ShardfallSave {
    * crystals", which is what days 1-6 already are.
    */
   freeContinues: number;
+  /** The rules the next run is played under. GDD section 8.1. */
+  style: string;
+  /** The day of the last Daily Dive played, and how deep it went. One a day. */
+  dailyDay: string;
+  dailyDepth: number;
 }
 
 export type Save = KitSave & ShardfallSave;
@@ -63,6 +69,9 @@ export const store = createSaveStore<ShardfallSave>({
     skin: DEFAULT_SKIN,
     continues: 0,
     freeContinues: 0,
+    style: DEFAULT_STYLE,
+    dailyDay: '',
+    dailyDepth: 0,
   }),
   /*
    * Repair, not validation. A save that arrives wrong must end with a playable
@@ -76,12 +85,15 @@ export const store = createSaveStore<ShardfallSave>({
     if (!save.skins.includes(DEFAULT_SKIN)) save.skins.push(DEFAULT_SKIN);
     if (!save.skins.includes(save.skin)) save.skin = DEFAULT_SKIN;
     const numbers = [
-      'bestDepth', 'runs', 'totalDepth', 'totalCrystals', 'continues', 'freeContinues',
+      'bestDepth', 'runs', 'totalDepth', 'totalCrystals', 'continues', 'freeContinues', 'dailyDepth',
     ] as const;
     for (const key of numbers) {
       const value = save[key];
       save[key] = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
     }
+    // A style that does not exist, or one this save has not earned yet.
+    if (!isStyleId(save.style) || styleOf(save.style).unlockM > save.totalDepth) save.style = DEFAULT_STYLE;
+    if (typeof save.dailyDay !== 'string') save.dailyDay = '';
   },
 });
 

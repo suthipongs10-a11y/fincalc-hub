@@ -170,6 +170,33 @@ export function enemyDef(key: string): EnemyDef {
 }
 
 /** Base speeds per role, in px/s. A def's `speed` multiplies these. */
+/**
+ * The one word in front of a deep creature's name.
+ *
+ * Each affix reuses a rule the game already has rather than adding one:
+ * `plated` is the armour mount's bounce-without-a-kill applied to the first
+ * hit of any kind; `ember` is the lava chimney's hot floor left under the
+ * corpse; `swarm` is the ice giant's split-on-death given to something that
+ * did not have it. Which roles can carry which is decided here so a spiked
+ * back is never "plated" (it cannot be stomped anyway) and a clinger never
+ * splits into two things stuck to a wall.
+ */
+export type Affix = 'plated' | 'ember' | 'swarm';
+
+export interface AffixDef {
+  id: Affix;
+  /** i18n key. */
+  name: string;
+  /** Can this creature carry it? */
+  fits: (def: EnemyDef) => boolean;
+}
+
+export const AFFIXES: AffixDef[] = [
+  { id: 'plated', name: 'affix.plated', fits: (d) => d.role !== 'spike' && !d.stationary },
+  { id: 'ember', name: 'affix.ember', fits: (d) => GROUND_ROLES.includes(d.role) },
+  { id: 'swarm', name: 'affix.swarm', fits: (d) => d.splits === undefined && !d.stationary && d.role !== 'wall' },
+];
+
 export const ROLE_SPEED: Record<Role, number> = {
   stomp: 70,
   spike: 60,

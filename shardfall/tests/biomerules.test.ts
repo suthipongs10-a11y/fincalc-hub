@@ -132,12 +132,24 @@ describe('lava burns the feet', () => {
     expect(run.player.burn).toBe(0);
   });
 
-  it('does not burn anyone outside the lava', () => {
+  /*
+   * The tile is the rule; the biome only lays them.
+   *
+   * This used to assert the opposite — a hot floor outside the lava chimney
+   * was inert — which described the code rather than a decision: nothing but
+   * the lava chimney ever placed one, so the two rules were the same game.
+   * Ember elites (tests/elite.test.ts) leave a hot tile under their corpse
+   * in any biome, and a tile that burns in one zone and not the next would be
+   * a tile whose meaning the player cannot learn. What the lava chimney owns
+   * is that its floors come hot; a hot floor, wherever it is, burns.
+   */
+  it('burns from the tile itself, in any biome, so an ember floor means the same everywhere', () => {
     const { run, row } = atZone(2);
+    expect(run.biome.special).not.toBe('scorching');
     for (let c = 1; c < T.COLS - 1; c++) run.grid.set(c, row, HOT);
     const hearts = run.player.hearts;
-    advance(run, 3);
-    expect(run.player.hearts).toBe(hearts);
+    advance(run, RULES.burnGrace + 0.3);
+    expect(run.player.hearts).toBeLessThan(hearts);
   });
 });
 

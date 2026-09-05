@@ -218,7 +218,13 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Centred by auto margins on the first and last thing in flow rather than
+     by justify-content: a centred flex column that outgrows its box clips at
+     BOTH ends and cannot be scrolled to. With three ways in, a style row and
+     the how-to, the title outgrows an 844px phone, so it centres when it fits
+     and scrolls from the top when it does not. */
+  justify-content: flex-start;
+  overflow-y: auto;
   gap: 4px;
   padding: 24px;
   text-align: center;
@@ -238,6 +244,7 @@ body {
 .title__mark {
   width: 64px;
   height: 64px;
+  margin-top: auto;
   margin-bottom: 10px;
 }
 
@@ -286,12 +293,12 @@ body {
 }
 
 .title__howto {
-  margin: 22px 0 0;
+  margin: 16px 0 auto;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   font-size: 12px;
   line-height: 1.45;
   color: var(--ink-dim);
@@ -324,6 +331,79 @@ body {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* The Daily Dive: the third way in, in the shop's blue so it reads as a
+   different kind of button from the two orange ways to just play. Spent for
+   today, it stays and says how deep it went. */
+.title__daily {
+  margin-top: 8px;
+  min-width: 170px;
+  padding: 9px 20px;
+  border: 0;
+  clip-path: var(--plate);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--nav-ink);
+  background: linear-gradient(180deg, var(--nav-lit) 0%, var(--nav) 46%, var(--nav-dim) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.title__daily[disabled] {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+
+/* The rules for the next run: the same chips as the languages, in a row of
+   their own. A locked one is dim and says nothing — the line under the row
+   says what it takes to open it. The chosen one is struck in ore. */
+.title__styles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  max-width: 330px;
+}
+
+.title__styles-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-right: 2px;
+}
+
+.style {
+  padding: 6px 10px;
+  border: 1px solid var(--rock-lit);
+  clip-path: var(--plate);
+  background: var(--rock);
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.style[disabled] {
+  opacity: 0.4;
+}
+
+.style[aria-pressed='true'] {
+  border-color: var(--ore);
+  background: linear-gradient(180deg, var(--ore-lit), var(--ore) 60%, var(--ore-dim));
+  color: var(--rock-dark);
+}
+
+.title__stylenote {
+  margin: 4px 0 0;
+  max-width: 300px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-dim);
 }
 
 /* The language you are in is the one struck in ore. */
@@ -1027,6 +1107,26 @@ body {
   margin-top: 2px;
   font-size: 11px;
   color: var(--warn);
+}
+
+/* The card's other half. Quiet while the partner is not held — a fact about
+   the card — and in ore when taking this one would complete the pair, with the
+   seam turning to match, so the one card in the room that makes something
+   is the one card that looks different. */
+.card__evo {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.card.is-evolving {
+  --seam: var(--ore-dim);
+  --seam-lit: var(--ore);
+}
+
+.card.is-evolving .card__evo {
+  color: var(--ore-lit);
+  font-weight: 700;
 }
 
 .card {

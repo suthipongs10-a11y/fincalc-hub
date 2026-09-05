@@ -33,7 +33,7 @@ export type RunEvent =
   /** A bullet hit unbreakable stone. */
   | { t: 'spark'; x: number; y: number }
   | { t: 'hit'; x: number; y: number }
-  | { t: 'kill'; x: number; y: number; kind: string }
+  | { t: 'kill'; x: number; y: number; kind: string; affix?: string }
   /** Shot and survived. It is dangerous now, and the player has to be told. */
   | { t: 'enrage'; x: number; y: number; kind: string }
   /** A bullet bounced off something armoured. */
@@ -51,6 +51,8 @@ export type RunEvent =
   | { t: 'regrow'; x: number; y: number }
   /** An upgrade was taken. */
   | { t: 'upgrade'; id: string }
+  /** Two upgrades the run holds have combined into a third thing. */
+  | { t: 'evolve'; id: string; a: string; b: string }
   /** Something was bought in the shop. */
   | { t: 'bought'; id: string; price: number }
   /** The floor opened and the descent continues. */

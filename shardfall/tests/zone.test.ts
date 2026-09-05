@@ -585,6 +585,7 @@ describe('the sixteen upgrades', () => {
       x: run.player.x, y: run.player.y, w: 22, h: 20,
       vx: 0, vy: 0, hp: 2, alive: true, ph: 0, by: run.player.y,
       angry: false, sprung: true, hop: 0, side: 1, splits: 0, scale: 1,
+      affix: null, plate: false,
     });
     advance(run, 0.2);
     expect(run.player.hearts).toBe(hearts);

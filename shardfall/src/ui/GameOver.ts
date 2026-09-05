@@ -108,11 +108,13 @@ export class GameOver {
     // reads as broken rather than as locked.
     const free = save.freeContinues > 0;
     const affordable = free || save.coins >= KIT.coinsPerRevive;
-    this.cont.hidden = !affordable;
+    // The Daily Dive is one life: no continue, offered or bought.
+    this.cont.hidden = !affordable || run.daily;
     this.cont.textContent = free
       ? t('over.continueFree')
       : t('over.continueCost', { n: KIT.coinsPerRevive });
-    this.onContinue = () => run.revive();
+    this.onContinue = run.daily ? null : () => run.revive();
+    if (run.daily) this.detail.textContent = `${t('over.daily')} · ${this.detail.textContent}`;
     this.root.hidden = false;
     this.armAt = performance.now() + 600;
   }

@@ -1,5 +1,6 @@
-import { T, PROTO, ENEMY } from '@/config/tuning';
-import { ENEMIES, ROLE_SPEED, enemyDef, type EnemyDef, type Role } from '@/config/enemies';
+import { T, PROTO, ELITE, ENEMY } from '@/config/tuning';
+import { AFFIXES, ENEMIES, ROLE_SPEED, enemyDef, type Affix, type EnemyDef, type Role } from '@/config/enemies';
+import type { Rng } from './Rng';
 import { Grid } from './Grid';
 
 /**
@@ -39,6 +40,10 @@ export interface Enemy {
   splits: number;
   /** Size relative to the definition — a split child is smaller. */
   scale: number;
+  /** The one word in front of its name, past the first lap. */
+  affix: Affix | null;
+  /** A plated one's plate: the first hit of any kind takes this, not a life. */
+  plate: boolean;
 }
 
 export function defOf(e: Enemy): EnemyDef {
@@ -72,7 +77,35 @@ export function makeEnemy(key: string, x: number, y: number, dir: number, ph = 0
     side: dir < 0 ? -1 : 1,
     splits: d.splits ?? 0,
     scale: 1,
+    affix: null,
+    plate: false,
   };
+}
+
+/**
+ * Roll the word in front of a deep creature's name.
+ *
+ * Nothing on the first lap: the roster is still new there. From `fromLoop`
+ * the chance climbs a step a lap and stops at the cap, and the affix drawn is
+ * one the creature can carry. One rule, so what is in the shaft on lap four
+ * can be worked out from this function and nowhere else.
+ */
+export function rollAffix(rng: Rng, loop: number, def: EnemyDef): Affix | null {
+  if (loop < ELITE.fromLoop) return null;
+  const chance = Math.min(ELITE.chanceMax, (loop - ELITE.fromLoop + 1) * ELITE.chancePerLoop);
+  if (!rng.chance(chance)) return null;
+  const fits = AFFIXES.filter((a) => a.fits(def));
+  return fits.length ? rng.pick(fits).id : null;
+}
+
+/** Give a creature its affix, and whatever the affix changes about it at birth. */
+export function applyAffix(e: Enemy, affix: Affix | null): Enemy {
+  e.affix = affix;
+  e.plate = affix === 'plated';
+  // A swarm comes apart the way an ice giant does; the giant's own rule and
+  // count do the rest when it dies.
+  if (affix === 'swarm' && e.splits === 0) e.splits = 1;
+  return e;
 }
 
 /**

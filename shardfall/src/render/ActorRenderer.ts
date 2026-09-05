@@ -1,3 +1,4 @@
+import type { Affix } from '@/config/enemies';
 import * as THREE from 'three';
 import type { Run } from '@/core/Run';
 import { Scene } from './Scene';
@@ -64,6 +65,22 @@ const RIM_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 
 /** Enraged enemies are repainted, because they are a different threat now. */
 const ANGRY = 0xff2d55;
+/**
+ * Elites are the same sprite in a different coat, and the coat is the tell:
+ * steel for a plate, ember for a floor that will be hot, acid for a thing
+ * that comes apart. A plated one whose plate is gone is painted plain again —
+ * that is the moment it became an ordinary creature.
+ */
+export const AFFIX_TINT: Record<Affix, number> = {
+  plated: 0xc8d3e6,
+  // Not the dull orange first tried: measured against every soil a ground
+  // creature stands on, that one fell under the contrast bar 22 times (a
+  // worm on farm dirt, a snail on limestone). Hot amber passes all of them
+  // at the same mix, and reads as "glowing" rather than "orange".
+  ember: 0xffb000,
+  swarm: 0xa6ff4d,
+};
+export const AFFIX_MIX = 0.5;
 const FLASH = 0xffffff;
 /**
  * A deep boss with its plates open — the moment it can be shot.
@@ -310,7 +327,11 @@ export class ActorRenderer {
       const size = Math.max(e.w, e.h);
       const cx = e.x + e.w / 2;
       const cy = e.y + e.h / 2;
-      const tint = e.angry ? { tint: ANGRY, mix: 0.55 } : {};
+      const tint = e.angry
+        ? { tint: ANGRY, mix: 0.55 }
+        : e.affix && (e.affix !== 'plated' || e.plate)
+          ? { tint: AFFIX_TINT[e.affix], mix: AFFIX_MIX }
+          : {};
 
       if (e.role === 'flier') {
         // Wings beat: the body squashes on the downbeat rather than rolling,

@@ -457,6 +457,25 @@ export const RULES = {
  * every value that decides how the game feels lives in one file — `enemies.ts`
  * says what each of the thirty IS, this says how its role behaves.
  */
+/**
+ * Elites: the same thirty creatures with one word in front.
+ *
+ * Past the first lap the roster has nothing new (docs/RESEARCH.md section 6:
+ * enemies only get faster), and Risk of Rain 2's answer is an affix — the
+ * creature you know, plated, or burning, or coming apart into two. Nothing is
+ * drawn; the tell is a tint. Reasons for the values are in STATUS.md.
+ */
+export const ELITE = {
+  /** The first lap of the world on which an affix can roll. 0 is the first descent. */
+  fromLoop: 1,
+  /** Chance per spawn, per lap past `fromLoop` inclusive. */
+  chancePerLoop: 0.18,
+  /** And the most it ever gets: half the shaft elite is a different game. */
+  chanceMax: 0.5,
+  /** Seconds the player cannot be touched after bouncing off a plate. */
+  plateGrace: 0.2,
+} as const;
+
 export const ENEMY = {
   /** A hopper's jump, and how often it takes one. */
   hopVy: -330,
@@ -482,6 +501,22 @@ export const ENEMY = {
  * Section 5 keeps every number that decides how the game feels in one file;
  * `items.ts` says what an upgrade IS and this says how strong it is.
  */
+/**
+ * What an evolution's number is, for the three that have one.
+ *
+ * The other three (the drone firing gun B, a spike kill blasting, a blast-jump
+ * re-arming the combo save) have nothing to tune: they are the existing rule
+ * fired from a second place. Reasons for these values are in STATUS.md.
+ */
+export const EVOLVE = {
+  /** Cells on each side a crystal-charged dirt blast clears: 2 is five-by-five. */
+  crystalBlastRadius: 2,
+  /** Crystals a corpse leaves behind under `bounty`. */
+  bountyGems: 1,
+  /** How far a boss kill pushes the water back, as a fraction of the screen. */
+  tideBreak: 0.6,
+};
+
 export const ZONE = {
   /**
    * Screens of clear water above the player when a rest room opens.

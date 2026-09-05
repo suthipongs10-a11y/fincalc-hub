@@ -4,13 +4,13 @@ import {
   MIRAGE, MUD, PACKED, REST, STALACTITE, TNT, WEB, hazardOf, passableOf,
 } from '@/config/materials';
 import { breakable } from '@/config/materials';
-import { biomeAtRow, rockTable, type Biome } from '@/config/biomes';
+import { biomeAtRow, loopAtM, rockTable, type Biome } from '@/config/biomes';
 import { isBossLayer, isRestLayer } from './Zone';
 import type { Grid } from './Grid';
 import { clamp, ramp } from './math';
-import { makeEnemy, type Enemy } from './Enemy';
+import { applyAffix, makeEnemy, rollAffix, type Enemy } from './Enemy';
 import { GROUND_ROLES, enemyDef } from '@/config/enemies';
-import type { Rng } from './Rng';
+import { Rng } from './Rng';
 
 /**
  * Procedural levels, one layer at a time.
@@ -155,8 +155,20 @@ export class LevelGen {
    * unbreakable REST across the shaft, so leaving it in and merely declining to
    * open the shop would wall the run off every 120 m. Endless has no seam.
    */
+  /**
+   * The affix roll's own stream, a function of the same seed.
+   *
+   * Rolling off the level stream moved every spawn after the first roll —
+   * measured on the golem gate: 46 kills in 60 seeds became 39 with the roll
+   * consuming the stream and NOTHING assigned. A third stream keeps every
+   * layout bit-identical to what it was, and keeps the Daily Dive's promise
+   * (Rng.ts): the level, elites included, is a function of the seed alone.
+   */
+  private readonly eliteRng: Rng;
+
   constructor(private readonly rng: Rng, private readonly rests = true) {
     this.nextCluster = rng.int(T.GEN.bigClusterEvery[0], T.GEN.bigClusterEvery[1] + 1);
+    this.eliteRng = new Rng((rng.seed ^ 0x51f15e) >>> 0);
   }
 
   /** Fill the grid down to at least `row`, collecting whatever spawns. */
@@ -521,13 +533,13 @@ export class LevelGen {
         const flier = biome.enemies.find((k) => enemyDef(k).role === 'flier');
         if (flier) {
           spawns.push(
-            makeEnemy(
+            this.elite(makeEnemy(
               flier,
               rng.range(T.TILE * 2, T.W - T.TILE * 3),
               (floorRow - FLOOR + i) * T.TILE + 2,
               rng.sign(),
               rng.range(0, Math.PI * 2)
-            )
+            ), floorRow)
           );
         }
       }
@@ -582,7 +594,7 @@ export class LevelGen {
     const y = def.ambush
       ? (floorRow - FLOOR) * T.TILE + 2
       : floorRow * T.TILE - def.h;
-    spawns.push(makeEnemy(key, c * T.TILE + 2, y, rng.sign(), rng.range(0, 6.28)));
+    spawns.push(this.elite(makeEnemy(key, c * T.TILE + 2, y, rng.sign(), rng.range(0, 6.28)), floorRow));
   }
 
   /**
@@ -600,7 +612,17 @@ export class LevelGen {
     const def = enemyDef(key);
     const side = rng.sign();
     const x = side < 0 ? T.TILE : T.W - T.TILE - def.w;
-    spawns.push(makeEnemy(key, x, (floorRow - 2) * T.TILE, side, rng.range(0, 6.28)));
+    spawns.push(this.elite(makeEnemy(key, x, (floorRow - 2) * T.TILE, side, rng.range(0, 6.28)), floorRow));
+  }
+
+  /**
+   * Past the first lap, a spawn may carry an affix. One roll, in the one place
+   * every creature the generator makes passes through — and no roll at all on
+   * the first lap, so a seed's first descent generates exactly as it did.
+   */
+  private elite(e: Enemy, floorRow: number): Enemy {
+    const loop = loopAtM((floorRow * T.TILE) / T.PX_PER_M);
+    return applyAffix(e, rollAffix(this.eliteRng, loop, enemyDef(e.key)));
   }
 }
 

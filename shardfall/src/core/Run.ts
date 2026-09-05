@@ -1,11 +1,13 @@
-import { T, FREE_PLAYTEST, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
+import { T, ELITE, EVOLVE, FREE_PLAYTEST, HAZARD, MOUNT, PROTO, PLACEMENT, RULES, ZONE, BOSS } from '@/config/tuning';
 import { GUNS, GUN_KEYS, type Gun, type GunKey } from '@/config/guns';
+import { styleOf, type Style, type StyleId } from '@/config/styles';
 import {
   BIGROCK, BOX, CRACKED, DIRT, EMPTY, GEM, GRAVEL, HIDDEN, HOT, PACKED, REST, TNT,
   breakable, hazardOf, hazardOn, materialOf,
 } from '@/config/materials';
 import {
-  REPEATABLE, STOCK, UPGRADES, UPGRADE_CHOICES, gunPriceOf, priceOf, upgradeOf,
+  EVOLUTIONS, REPEATABLE, STOCK, UPGRADES, UPGRADE_CHOICES, evolutionOf, gunPriceOf, priceOf, upgradeOf,
+  type EvolutionId,
   type StockId, type UpgradeId,
 } from '@/config/items';
 import { mountOf, mountsAtM, type Mount, type MountId } from '@/config/mounts';
@@ -227,7 +229,15 @@ export class Run {
   /** The second module, once the run has twin guns. */
   gunKeyB: GunKey | null = null;
   /** Upgrades taken this run. They last exactly one descent. */
+  /** The style's rules, looked up once. */
+  private readonly styleDef: Style;
   readonly upgrades = new Set<UpgradeId>();
+  /**
+   * The evolutions this run has announced. Bookkeeping for the one-shot
+   * announcement and the end-of-run count, not the rule: whether a pair is
+   * live is always `evolved()`, read off the cards themselves.
+   */
+  readonly evolutions = new Set<EvolutionId>();
   /**
    * How many times each stacking upgrade has been taken.
    *
@@ -350,12 +360,33 @@ export class Run {
      * shaft that you have to go and catch. Same reward, taken rather than
      * given, and nothing stops the fall.
      */
-    readonly mode: RunMode = 'classic'
+    readonly mode: RunMode = 'classic',
+    /** Which set of rules this run is played under. GDD section 8.1. */
+    readonly style: StyleId = 'standard',
+    /**
+     * The Daily Dive: today's seed, standard rules, one life. The run itself
+     * plays exactly as any other — what the flag changes is outside it: no
+     * continue is offered, and the result is kept as today's.
+     */
+    readonly daily = false
   ) {
+    this.styleDef = styleOf(style);
     this.rng = makeRunRng(seed);
     this.gen = new LevelGen(this.rng.gen, mode === 'classic');
     this.gunKey = gunKey;
     this.player = createPlayer(GUNS[gunKey].ammo);
+    // What a style changes at birth. Everything else it changes is read where
+    // the rule lives, so a style is a row of numbers rather than a branch.
+    const st = this.styleDef;
+    if (st.hearts !== undefined) {
+      this.player.hearts = st.hearts;
+      this.player.heartsMax = st.hearts;
+    }
+    if (st.ammoBonus) {
+      this.player.ammoBonus += st.ammoBonus;
+      this.player.ammoMax += st.ammoBonus;
+      this.player.ammo = this.player.ammoMax;
+    }
     this.prev = { x: this.player.x, y: this.player.y, camY: this.camY };
     this.gen.to(this.grid, Math.ceil(T.H / T.TILE) + PROTO.genAhead, this.enemies, this.drifts);
     this.takeDrifts();
@@ -373,6 +404,17 @@ export class Run {
   /** How many times a stacking upgrade has been taken. Zero if never. */
   stackOf(id: UpgradeId): number {
     return this.stacks.get(id) ?? 0;
+  }
+
+  /**
+   * Does the run hold both halves of this evolution?
+   *
+   * Derived from the cards and never stored, so there is no way for a run to
+   * hold both cards and not have the evolution, however the cards arrived.
+   */
+  evolved(id: EvolutionId): boolean {
+    const [a, b] = evolutionOf(id).pair;
+    return this.has(a) && this.has(b);
   }
 
   /** Is this power-up running? */
@@ -532,7 +574,9 @@ export class Run {
     // that keeps choosing it is visibly worth more per crystal than one that
     // did not — which is the point of a card you can take again.
     const vein = 1 + this.stackOf('richvein') * (upgradeOf('richvein').step ?? 0);
-    const paid = Math.round((this.has('collector') ? n * ZONE.collectorMult : n) * rich * vein);
+    const paid = Math.round(
+      (this.has('collector') ? n * ZONE.collectorMult : n) * rich * vein * (this.styleDef.gems ?? 1)
+    );
     this.gems += paid;
     /*
      * And every one of them says so.
@@ -615,7 +659,10 @@ export class Run {
     // itself so one shot cannot cascade across the whole level.
     if (!this.blasting && this.has('blastdirt') && (tile === DIRT || tile === PACKED)) {
       this.blasting = true;
-      const R = ZONE.blastDirtRadius;
+      // Crystal Blast: the crystals that already charge the gun widen the hole.
+      const R = this.evolved('crystalblast') && this.gems >= ZONE.crystalShotPer
+        ? EVOLVE.crystalBlastRadius
+        : ZONE.blastDirtRadius;
       for (let dr = -R; dr <= R; dr++) {
         for (let dc = -R; dc <= R; dc++) {
           const t2 = this.grid.tile(c + dc, r + dr);
@@ -850,7 +897,9 @@ export class Run {
     for (const [kind, p] of Object.entries(table)) {
       roll -= p;
       if (roll < 0) {
-        this.drop(x, y, kind as ItemKind, PROTO.boxPop);
+        // Gunsmith: a block drops a crystal or a gun, and nothing else.
+        const k = this.styleDef.gunsOnly && kind !== 'gem' ? 'gun' : (kind as ItemKind);
+        this.drop(x, y, k, PROTO.boxPop);
         return;
       }
     }
@@ -883,7 +932,30 @@ export class Run {
     this.addGems(PROTO.killGems + (d.bounty ?? 0));
     this.kills++;
     if (this.has('bloodmoney') && this.kills % ZONE.bloodEvery === 0) gainHeart(this.player);
-    this.emit({ t: 'kill', x, y, kind: e.key });
+    // Bounty: the corpse leaves a crystal to go and get. Different from the
+    // gems a kill already pays straight into the count — this one is
+    // somewhere to be, and it goes through collector and richvein on pickup.
+    if (this.evolved('bounty')) {
+      for (let i = 0; i < EVOLVE.bountyGems; i++) {
+        this.items.push({
+          x, y,
+          vx: this.rng.play.range(-120, 120),
+          vy: this.rng.play.range(-260, -120),
+          kind: 'gem',
+          got: false,
+        });
+      }
+    }
+    // Ember: the floor under the corpse is left hot — the lava chimney's own
+    // tile under the lava chimney's own rule — so where you killed it is the
+    // one place not to stand still.
+    if (e.affix === 'ember') {
+      const c = Math.floor(x / T.TILE);
+      const r = Math.floor((e.y + e.h + 1) / T.TILE);
+      const under = this.grid.tile(c, r);
+      if (under !== EMPTY && under !== REST && breakable(under)) this.grid.set(c, r, HOT);
+    }
+    this.emit({ t: 'kill', x, y, kind: e.key, ...(e.affix ? { affix: e.affix } : {}) });
     // A golem comes apart into rock that keeps falling, so killing one in the
     // wrong place is its own problem.
     if (d.crumbles) this.spawnChunk(x, y, false);
@@ -894,6 +966,12 @@ export class Run {
     // Some things simply cannot be shot. The player has to find another way in,
     // which is the whole point of putting one in the water.
     if (bulletProof(e)) {
+      this.emit({ t: 'clang', x, y });
+      return;
+    }
+    // Plated: the first hit of any kind takes the plate, not a life.
+    if (e.plate) {
+      e.plate = false;
       this.emit({ t: 'clang', x, y });
       return;
     }
@@ -1298,6 +1376,11 @@ export class Run {
       });
     }
     this.bossesBeaten += 1;
+    // Tidebreak: the kill shoves the water back up the shaft — straight up and
+    // never down, the same rule the yantra keeps.
+    if (this.evolved('tidebreak')) {
+      this.waterY = Math.min(this.waterY, this.player.y - T.H * EVOLVE.tideBreak);
+    }
     this.chased = 0;
     this.pendingChase = null;
     this.emit({ t: 'bossDown', key: boss.key, x, y, reward });
@@ -1476,6 +1559,8 @@ export class Run {
    * at the bottom of the zone.
    */
   private drawOffer(): UpgradeId[] {
+    // Ironclad: the room stops the water and sells, and hands you nothing.
+    if (this.styleDef.noUpgrades) return [];
     const pool = UPGRADES.map((u) => u.id).filter(
       (id) => !this.upgrades.has(id) || REPEATABLE.includes(id)
     );
@@ -1522,6 +1607,17 @@ export class Run {
       p.ammoBonus += step;
       p.ammoMax += step;
       p.ammo = p.ammoMax;
+    }
+    /*
+     * Did this card complete a pair? Checked here, the one place both the rest
+     * room's card and the endless boon come through, so an evolution is made
+     * the same way however its second half arrived. Announced once: a
+     * stacking card taken again after the pair is made is not news.
+     */
+    for (const evo of EVOLUTIONS) {
+      if (!evo.pair.includes(id) || this.evolutions.has(evo.id) || !this.evolved(evo.id)) continue;
+      this.evolutions.add(evo.id);
+      this.emit({ t: 'evolve', id: evo.id, a: evo.pair[0], b: evo.pair[1] });
     }
   }
 
@@ -1744,6 +1840,10 @@ export class Run {
         // A jump that blasts the floor is a different move: it makes leaving
         // the ground an attack rather than a retreat.
         if (this.has('jumpblast')) {
+          // Blast Chain: leaving the floor with a bang re-arms the one landing
+          // that keeps the chain, so a run that jumps off every floor never has
+          // to drop its combo — and pays for every jump in water.
+          if (this.evolved('blastchain')) this.comboSaves = Math.max(this.comboSaves, 1);
           p.vy += ZONE.jumpBlastLift;
           const r = Math.floor((p.y + p.h + 2) / T.TILE);
           const c = Math.floor(this.px / T.TILE);
@@ -1832,7 +1932,8 @@ export class Run {
      * the fall without spending it is a real change rather than a small one.
      */
     const glide = this.least((pw) => pw.glide, Infinity);
-    p.vy = Math.min(p.vy, glide, T.FALL_MAX);
+    // A floater's cap is the wings' cap, permanent and gentler.
+    p.vy = Math.min(p.vy, glide, T.FALL_MAX * (this.styleDef.fall ?? 1));
 
     // --- move ---
     moveX(p, this.grid, dt);
@@ -1956,7 +2057,16 @@ export class Run {
       }
 
       const fromTop = p.vy > 0 && p.y + p.h - e.y < PROTO.stompReach;
-      if (fromTop && stompable(e)) {
+      if (fromTop && stompable(e) && e.plate) {
+        // Plated: the landing breaks the plate and bounces you off — no kill,
+        // no combo, no refill. The same creature costs one more landing, and
+        // a moment of grace so the bounce itself is not the hit that hurts.
+        e.plate = false;
+        p.vy = -T.STOMP_BOUNCE;
+        p.squash = 1.2;
+        p.inv = Math.max(p.inv, ELITE.plateGrace);
+        this.emit({ t: 'clang', x: e.x + e.w / 2, y: e.y });
+      } else if (fromTop && stompable(e)) {
         e.alive = false;
         p.vy = -T.STOMP_BOUNCE * (this.mount?.bounce ?? 1);
         p.combo++;
@@ -1999,6 +2109,8 @@ export class Run {
         // switching side collisions off.
         this.spikeCool = ZONE.spikeArmorCooldown;
         this.kill(e);
+        // Spike Blast: the kill goes off the way a stomp would have.
+        if (this.evolved('spikeblast')) this.stompBlast(e.x + e.w / 2, e.y + e.h / 2);
       } else {
         this.hurt((p.x < e.x ? -1 : 1) * PROTO.hurtKnock, 'enemy');
       }
@@ -2064,16 +2176,18 @@ export class Run {
   private takeDrifts(): void {
     if (this.drifts.length === 0) return;
     for (const at of this.drifts) {
-      this.items.push({
+      const it: Item = {
         x: at.x,
         y: at.y,
         vx: this.rng.play.sign() * PLACEMENT.driftSpeed,
         vy: 0,
-        kind: 'power',
-        power: this.rng.play.pick(POWER_IDS),
+        // Gunsmith: what drifts past is a gun too.
+        kind: this.styleDef.gunsOnly ? 'gun' : 'power',
         got: false,
         drift: true,
-      });
+      };
+      this.nameDrop(it);
+      this.items.push(it);
     }
     this.drifts.length = 0;
   }
@@ -2088,7 +2202,7 @@ export class Run {
    * than eventually offering nothing.
    */
   private endlessBoon(): void {
-    if (this.mode !== 'endless') return;
+    if (this.mode !== 'endless' || this.styleDef.noUpgrades) return;
     const due = Math.floor(this.depth / T.ZONE_M);
     if (due <= this.boonsGiven) return;
     this.boonsGiven = due;
@@ -2161,6 +2275,17 @@ export class Run {
         best = d;
         dir = e.x + e.w / 2 < this.px ? -1 : 1;
       }
+    }
+    if (this.evolved('twindrone') && this.gunKeyB) {
+      // Twin Drone: the second gun's whole pattern, turned on its side. Its
+      // spread ran across the shaft; fired sideways that becomes up and down.
+      for (const b of spawnShot(GUNS[this.gunKeyB], this.px + dir * 14, this.py, this.rng.play)) {
+        const spread = b.vx;
+        b.vx = dir * Math.abs(b.vy);
+        b.vy = spread;
+        this.bullets.push(b);
+      }
+      return;
     }
     this.bullets.push({
       x: this.px + dir * 14, y: this.py,
@@ -2415,7 +2540,9 @@ export class Run {
     // and standing still is the whole of what the room is for.
     if (this.phase === 'resting') p.burn = 0;
 
-    if (special === 'scorching' && p.ground) {
+    // A hot tile burns wherever it is. The lava chimney lays them; an ember
+    // elite leaves one under its corpse in any biome. The tile is the rule.
+    if (p.ground) {
       const r = Math.floor((p.y + p.h) / T.TILE);
       const c = Math.floor((p.x + p.w / 2) / T.TILE);
       if (this.grid.tile(c, r) === HOT) {

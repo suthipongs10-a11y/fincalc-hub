@@ -1,4 +1,7 @@
 import { getLang, LANGS, setLang, t, type Lang } from '@/i18n';
+import { STYLES, nextStyle, styleOf, type StyleId } from '@/config/styles';
+import { loadSave, updateSave } from '@/systems/save';
+import { dayKey } from '@kit/core/time';
 import { Guide } from '@/ui/Guide';
 import { Meta } from '@/ui/Meta';
 import type { RunMode } from '@/core/Run';
@@ -22,7 +25,7 @@ import type { RunMode } from '@/core/Run';
  */
 
 export interface TitleOptions {
-  onPlay: (mode: RunMode) => void;
+  onPlay: (mode: RunMode, style: StyleId, daily: boolean) => void;
   /** Called when the shop changes the wallet or the equipped outfit. */
   onMetaChange?: () => void;
   /** Called after a language switch so the rest of the UI can re-read `t()`. */
@@ -36,6 +39,7 @@ const HOWTO_KEYS = [
   'title.howto.combo',
   'title.howto.water',
   'title.howto.endless',
+  'title.howto.daily',
 ] as const;
 
 export class Title {
@@ -50,6 +54,10 @@ export class Title {
   private readonly badge: HTMLElement;
   private readonly meta: Meta;
   private readonly langLabel: HTMLElement;
+  private readonly styles: HTMLElement;
+  private readonly daily: HTMLButtonElement;
+  private readonly styleNote: HTMLElement;
+  private readonly styleLabel: HTMLElement;
   private readonly langs: HTMLButtonElement[] = [];
   private readonly howto: HTMLElement[] = [];
 
@@ -86,6 +94,32 @@ export class Title {
     this.endless.className = 'title__endless';
     this.endless.type = 'button';
     this.endless.addEventListener('click', () => this.leave('endless'));
+
+    /*
+     * The Daily Dive, GDD section 8.4: one seed for everyone today, standard
+     * rules, one life, one attempt. Its own button because it is its own
+     * promise — and once today's attempt is spent the button says how deep it
+     * went and waits for tomorrow, rather than vanishing.
+     */
+    this.daily = document.createElement('button');
+    this.daily.className = 'title__daily';
+    this.daily.type = 'button';
+    this.daily.addEventListener('click', () => this.leave('classic', true));
+
+    /*
+     * Styles, GDD section 8.1: the rules the next run is played under. Five
+     * chips, the locked ones greyed with the depth that opens them, and one
+     * line under the row saying what the chosen one does. On the title rather
+     * than behind the menu because a rule you pick before you fall is a
+     * decision about the run, not a setting.
+     */
+    this.styleLabel = document.createElement('span');
+    this.styleLabel.className = 'title__styles-label';
+    this.styles = document.createElement('div');
+    this.styles.className = 'title__styles';
+    this.styles.append(this.styleLabel);
+    this.styleNote = document.createElement('p');
+    this.styleNote.className = 'title__stylenote';
 
     this.guide = new Guide(parent);
     this.guideBtn = document.createElement('button');
@@ -132,7 +166,8 @@ export class Title {
     }
 
     this.root.append(
-      langs, mark, this.name, this.tagline, this.play, this.endless,
+      langs, mark, this.name, this.tagline, this.play, this.endless, this.daily,
+      this.styles, this.styleNote,
       this.menuBtn, this.guideBtn, list
     );
     parent.append(this.root);
@@ -145,6 +180,7 @@ export class Title {
     this.tagline.textContent = t('game.subtitle');
     this.play.textContent = t('title.play');
     this.endless.textContent = t('title.endless');
+    this.refreshDaily();
     this.guideBtn.textContent = t('title.guide');
     if (this.guide.visible) this.guide.refresh();
 
@@ -163,11 +199,50 @@ export class Title {
     }
     if (this.meta.visible) this.meta.refresh();
     this.langLabel.textContent = t('title.language');
+    this.refreshStyles();
     for (const li of this.howto) li.textContent = t(li.dataset.i18n ?? '');
     const current = getLang();
     for (const btn of this.langs) {
       btn.setAttribute('aria-pressed', String(btn.dataset.lang === current));
     }
+  }
+
+  /** Today's dive: open, or already taken and saying how it went. */
+  private refreshDaily(): void {
+    const save = loadSave();
+    const done = save.dailyDay === dayKey();
+    this.daily.disabled = done;
+    this.daily.textContent = done
+      ? t('title.dailyDone', { m: Math.floor(save.dailyDepth) })
+      : t('title.daily');
+  }
+
+  /** The style chips, from the save: what is open, what is chosen, what is next. */
+  private refreshStyles(): void {
+    const save = loadSave();
+    this.styleLabel.textContent = t('title.styles');
+    for (const el of [...this.styles.querySelectorAll('.style')]) el.remove();
+    for (const st of STYLES) {
+      const btn = document.createElement('button');
+      btn.className = 'style';
+      btn.type = 'button';
+      const open = st.unlockM <= save.totalDepth;
+      btn.disabled = !open;
+      btn.setAttribute('aria-pressed', String(save.style === st.id));
+      btn.textContent = t(st.name);
+      btn.addEventListener('click', () => {
+        updateSave((s) => {
+          s.style = st.id;
+        });
+        this.refresh();
+      });
+      this.styles.append(btn);
+    }
+    const chosen = styleOf(save.style as StyleId);
+    const next = nextStyle(save.totalDepth);
+    this.styleNote.textContent = next
+      ? `${t(chosen.desc)} · ${t('title.styleNext', { name: t(next.name), m: next.unlockM, now: Math.floor(save.totalDepth) })}`
+      : t(chosen.desc);
   }
 
   private pick(lang: Lang): void {
@@ -178,14 +253,14 @@ export class Title {
   }
 
   /** Fade out, then hand over. The fade is 250ms; see `.title` in main.css. */
-  private leave(mode: RunMode): void {
+  private leave(mode: RunMode, daily = false): void {
     this.guide.hide();
     this.meta.hide();
     this.root.classList.add('is-leaving');
     globalThis.setTimeout(() => {
       this.root.hidden = true;
       this.root.classList.remove('is-leaving');
-      this.opts.onPlay(mode);
+      this.opts.onPlay(mode, loadSave().style as StyleId, daily);
     }, 250);
   }
 

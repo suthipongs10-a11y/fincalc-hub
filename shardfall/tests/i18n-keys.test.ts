@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { getLang, keysOf, setLang, t } from '@/i18n';
-import { ENEMIES } from '@/config/enemies';
+import { AFFIXES, ENEMIES } from '@/config/enemies';
+import { STYLES } from '@/config/styles';
 import { BIOMES } from '@/config/biomes';
 import { GUNS, GUN_KEYS } from '@/config/guns';
-import { STOCK, UPGRADES } from '@/config/items';
+import { EVOLUTIONS, STOCK, UPGRADES } from '@/config/items';
 import { BOSSES } from '@/config/bosses';
 import { MOUNTS } from '@/config/mounts';
 import { POWERS } from '@/config/powers';
@@ -79,6 +80,31 @@ describe('the tables cover the game', () => {
         expect(th[u.tradeoff], u.id).toBeTruthy();
         expect(en[u.tradeoff], u.id).toBeTruthy();
       }
+    }
+  });
+
+  it('names and explains every style', () => {
+    for (const st of STYLES) {
+      expect(th[st.name], st.id).toBeTruthy();
+      expect(en[st.name], st.id).toBeTruthy();
+      expect(th[st.desc], st.id).toBeTruthy();
+      expect(en[st.desc], st.id).toBeTruthy();
+    }
+  });
+
+  it('names every affix a deep creature can carry', () => {
+    for (const a of AFFIXES) {
+      expect(th[a.name], a.id).toBeTruthy();
+      expect(en[a.name], a.id).toBeTruthy();
+    }
+  });
+
+  it('names and explains every evolution', () => {
+    for (const e of EVOLUTIONS) {
+      expect(th[e.name], e.id).toBeTruthy();
+      expect(en[e.name], e.id).toBeTruthy();
+      expect(th[e.desc], e.id).toBeTruthy();
+      expect(en[e.desc], e.id).toBeTruthy();
     }
   });
 
