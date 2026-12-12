@@ -28,6 +28,20 @@ Config.CREATURE_DAMAGE = 10
 Config.CREATURE_HIT_RANGE = 5
 Config.CREATURE_SCRAP = 2
 
+-- Creature kinds: multipliers on the base numbers above. `from` = first day it appears.
+Config.CREATURE_KINDS = {
+	crawler = { scale = 1, health = 1, speed = 1, damage = 1, scrap = 1, from = 1 },
+	runner = { scale = 0.6, health = 0.5, speed = 1.55, damage = 0.6, scrap = 1, from = 1 },
+	brute = { scale = 1.6, health = 3, speed = 0.62, damage = 2, scrap = 3, from = 3 },
+}
+
+-- Trader stall in the base: prices in scrap.
+Config.SHOP = {
+	{ id = "food", name = "Food Ration", cost = 6 },
+	{ id = "o2", name = "O2 Canister", cost = 8 },
+	{ id = "medkit", name = "Medkit (full heal)", cost = 12 },
+}
+
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
 Config.BASE = { cx = 0, cz = 0, sx = 70, sz = 70 }
 Config.WAREHOUSE = { cx = 125, cz = 0, sx = 100, sz = 80 }
@@ -35,6 +49,6 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 15
+Config.BUILD = 16
 
 return Config

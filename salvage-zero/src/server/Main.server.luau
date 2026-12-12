@@ -38,11 +38,14 @@ actionRemote.Parent = remotes
 local toastRemote = Instance.new("RemoteEvent")
 toastRemote.Name = "Toast"
 toastRemote.Parent = remotes
+local shopRemote = Instance.new("RemoteEvent")
+shopRemote.Name = "Shop"
+shopRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 -- Show server errors on the HUD so they can be seen on a phone.
 LogService.MessageOut:Connect(function(message, messageType)
-	if messageType == Enum.MessageType.MessageError then
+	if messageType == Enum.MessageType.MessageError and not string.find(message, "sound", 1, true) then
 		state:SetAttribute("LastError", string.sub(message, 1, 300))
 	end
 end)
@@ -134,10 +137,50 @@ end
 
 task.spawn(World.decorate, crates)
 
+-- An invisible part that only carries a ProximityPrompt.
+local function promptSpot(pos: Vector3, objectText: string, actionText: string): ProximityPrompt
+	local spot = World.part({
+		Name = "PromptSpot",
+		Size = Vector3.new(1, 1, 1),
+		Position = pos,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+	})
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = objectText
+	prompt.ActionText = actionText
+	prompt.HoldDuration = 0.2
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	return prompt
+end
+
+-- Free O2 canister on the cargo bay pedestal, once a day.
+local pedestalPrompt = promptSpot(World.PEDESTAL + Vector3.new(0, 3, 0), "O2 Canister", "Take")
+pedestalPrompt.Triggered:Connect(function(player)
+	if not pedestalPrompt.Enabled then
+		return
+	end
+	pedestalPrompt.Enabled = false
+	World.setPedestal(false)
+	add("Canisters", 1)
+	toast(player, "+1 O2 canister")
+end)
+
+-- Trader stall in the base.
+local TRADER = Vector3.new(26.5, 3, 20)
+promptSpot(TRADER, "Trader", "Trade").Triggered:Connect(function(player)
+	shopRemote:FireClient(player)
+end)
+
 local function refillCrates()
 	for _, crate in crates do
 		setCrateOpen(crate, false)
 	end
+	pedestalPrompt.Enabled = true
+	World.setPedestal(true)
 end
 
 ---------------------------------------------------------------- ship
@@ -194,8 +237,8 @@ end)
 
 Eggs.init(workspace, toast)
 
-Creatures.init(function()
-	add("Scrap", Config.CREATURE_SCRAP)
+Creatures.init(function(scrap: number)
+	add("Scrap", scrap)
 end)
 
 actionRemote.OnServerEvent:Connect(function(player, action, value)
@@ -227,6 +270,29 @@ actionRemote.OnServerEvent:Connect(function(player, action, value)
 		lastAttack[player] = now
 		local damage = if Eggs.perk(player) == "ember" then Config.ATTACK_DAMAGE * 1.25 else Config.ATTACK_DAMAGE
 		Creatures.hitNear((root :: BasePart).Position, damage)
+	elseif action == "Buy" then
+		if ((root :: BasePart).Position - TRADER).Magnitude > 30 then
+			toast(player, "Too far from the trader")
+			return
+		end
+		for _, item in Config.SHOP do
+			if item.id == value then
+				if (state:GetAttribute("Scrap") :: number) < item.cost then
+					toast(player, "Need " .. item.cost .. " scrap")
+					return
+				end
+				add("Scrap", -item.cost)
+				if item.id == "food" then
+					add("Food", 1)
+				elseif item.id == "o2" then
+					add("Canisters", 1)
+				elseif item.id == "medkit" then
+					hum.Health = hum.MaxHealth
+				end
+				toast(player, "Bought " .. item.name)
+				return
+			end
+		end
 	elseif action == "EquipPet" then
 		Eggs.equip(player, value)
 	end

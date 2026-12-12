@@ -236,7 +236,70 @@ for index, id in Pets.order do
 	end)
 end
 
+-- Trader shop: opened by the prompt at the stall.
+local shopPanel = Instance.new("Frame")
+shopPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+shopPanel.Position = UDim2.fromScale(0.5, 0.52)
+shopPanel.Size = UDim2.new(0.5, 0, 0.74, 0)
+shopPanel.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+shopPanel.BackgroundTransparency = 0.05
+shopPanel.Visible = false
+shopPanel.ZIndex = 5
+shopPanel.Parent = gui
+corner(shopPanel, 14)
+label({
+	Parent = shopPanel,
+	Size = UDim2.new(1, -70, 0.14, 0),
+	Position = UDim2.fromOffset(14, 6),
+	Text = "TRADER",
+	ZIndex = 6,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+local shopClose = Instance.new("TextButton")
+shopClose.AnchorPoint = Vector2.new(1, 0)
+shopClose.Position = UDim2.new(1, -8, 0, 8)
+shopClose.Size = UDim2.fromOffset(40, 40)
+shopClose.BackgroundColor3 = Color3.fromRGB(200, 60, 70)
+shopClose.Font = Enum.Font.GothamBold
+shopClose.TextColor3 = Color3.new(1, 1, 1)
+shopClose.TextScaled = true
+shopClose.Text = "X"
+shopClose.ZIndex = 6
+shopClose.Parent = shopPanel
+corner(shopClose, 20)
+for index, item in Config.SHOP do
+	local b = Instance.new("TextButton")
+	b.Position = UDim2.new(0.05, 0, 0.22 + (index - 1) * 0.25, 0)
+	b.Size = UDim2.new(0.9, 0, 0.21, 0)
+	b.BackgroundColor3 = Color3.fromRGB(126, 64, 160)
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextScaled = true
+	b.Text = item.name .. "   -   " .. item.cost .. " scrap"
+	b.ZIndex = 6
+	b.Parent = shopPanel
+	corner(b, 10)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = b
+	b.Activated:Connect(function()
+		actionRemote:FireServer("Buy", item.id)
+	end)
+end
+shopClose.Activated:Connect(function()
+	shopPanel.Visible = false
+end)
+local shopRemote = remotes:WaitForChild("Shop") :: RemoteEvent
+shopRemote.OnClientEvent:Connect(function()
+	petsPanel.Visible = false
+	shopPanel.Visible = true
+end)
+
 petsButton.Activated:Connect(function()
+	shopPanel.Visible = false
 	petsPanel.Visible = not petsPanel.Visible
 end)
 closeButton.Activated:Connect(function()
@@ -332,7 +395,7 @@ errorLabel.TextXAlignment = Enum.TextXAlignment.Left
 errorLabel.TextYAlignment = Enum.TextYAlignment.Bottom
 local clientError = ""
 LogService.MessageOut:Connect(function(message, messageType)
-	if messageType == Enum.MessageType.MessageError then
+	if messageType == Enum.MessageType.MessageError and not string.find(message, "sound", 1, true) then
 		clientError = string.sub(message, 1, 300)
 	end
 end)

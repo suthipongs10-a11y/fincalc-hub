@@ -79,6 +79,22 @@ _Last updated: 2026-12-12_
   green beacons, a canister floating over a pedestal, a gantry beam whose claw (separate
   model) travels back and forth, pillars with orange bands, hazard stripes at both doors.
 
+- **Cargo Bay confirmed in game by the owner's screenshots (build 15).** Still not shown in
+  any screenshot: a supply-case lid opening, the suit lockers.
+- **Gameplay pass uploaded in version 16 while the owner slept, nothing in it seen in game
+  yet** (owner chose "make it fun first" over building zone 3):
+  - Three creature kinds (`Config.CREATURE_KINDS`): crawler, runner (small, fast, weak,
+    green glow, from day 1) and brute (big, slow, 3x health, 2x damage, red glow, 3x scrap,
+    from day 3). Same crawler model, scaled and re-tinted.
+  - Combat feedback: swing / hit / death sounds (built-in `rbxasset://sounds/*`), floating
+    damage numbers, knockback with a 0.35 s stun, a glow burst on death.
+  - Trader stall works: prompt "Trade" opens a shop panel (`Config.SHOP`): food 6, O2
+    canister 8, medkit (full heal) 12 scrap.
+  - The canister floating over the cargo bay pedestal can be taken once a day (+1 O2).
+  - Unknown until the owner plays a night: whether the built-in sounds play on iPhone
+    (errors that mention "sound" are hidden from the red overlay), scaled creatures'
+    height above the floor, knockback feel, shop panel layout on a phone.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

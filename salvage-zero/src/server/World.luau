@@ -20,6 +20,8 @@ local folder: Folder
 local shipModel: Model
 local lamps: { { strip: Part, light: PointLight } } = {}
 local rng = Random.new(7)
+local pedestalCanister: Model? = nil
+local pedestalFull = true
 local bandColor: Color3? = nil -- painted stripe on the walls built next
 local lids: { [Part]: { model: Model, hinge: CFrame, angle: number, token: number } } = {}
 
@@ -759,6 +761,8 @@ function World.decorate(crates: { Part })
 	local floating: Model? = nil
 	if Models.place("pedestal", pedestalAt, folder, true) then
 		floating = Models.place("canister", up(pedestalAt, 2.2), folder)
+		pedestalCanister = floating
+		World.setPedestal(pedestalFull)
 	end
 
 	local beamZ, beamY = -9.5, 13
@@ -814,6 +818,15 @@ function World.decorate(crates: { Part })
 			load:PivotTo(up(craneAt, 2.5 + math.sin(t * 0.9) * 0.25) * CFrame.Angles(0, math.sin(t * 0.5) * 0.3, 0))
 		end
 	end)
+end
+
+-- The canister floating over the cargo bay pedestal: shown while it can be taken.
+World.PEDESTAL = Vector3.new(Config.WAREHOUSE.cx - 8, 0, 10)
+function World.setPedestal(full: boolean)
+	pedestalFull = full
+	if pedestalCanister then
+		pedestalCanister.Parent = if full then folder else nil
+	end
 end
 
 -- Station lamps: white by day, dim red emergency light at night.
