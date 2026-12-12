@@ -107,7 +107,7 @@ for _, pos in world.cratePositions do
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = "Supply Crate"
 	prompt.ActionText = "Open"
-	prompt.HoldDuration = 0.35
+	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = crate
@@ -150,7 +150,7 @@ local function promptSpot(pos: Vector3, objectText: string, actionText: string):
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = objectText
 	prompt.ActionText = actionText
-	prompt.HoldDuration = 0.2
+	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spot
@@ -208,8 +208,12 @@ shipPrompt.Triggered:Connect(function(player)
 		toast(player, "Need " .. Config.REPAIR_COST .. " scrap")
 		return
 	end
-	add("Scrap", -Config.REPAIR_COST)
-	state:SetAttribute("Ship", math.min(100, progress + Config.REPAIR_STEP))
+	-- one tap spends all the scrap the team can use
+	local steps =
+		math.min((state:GetAttribute("Scrap") :: number) // Config.REPAIR_COST, (100 - progress) // Config.REPAIR_STEP)
+	add("Scrap", -steps * Config.REPAIR_COST)
+	state:SetAttribute("Ship", math.min(100, progress + steps * Config.REPAIR_STEP))
+	toast(player, "Ship repaired +" .. steps * Config.REPAIR_STEP .. "%")
 end)
 
 ---------------------------------------------------------------- players

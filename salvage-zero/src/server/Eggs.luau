@@ -291,7 +291,7 @@ local function spawnEgg(id: string, pos: Vector3)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = info.egg .. " (" .. info.rarity .. ")"
 	prompt.ActionText = "Take to incubator"
-	prompt.HoldDuration = 0.5
+	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = hit

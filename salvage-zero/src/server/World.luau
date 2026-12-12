@@ -455,7 +455,7 @@ local function buildShip(): Part
 	prompt.Name = "RepairPrompt"
 	prompt.ObjectText = "Escape Ship"
 	prompt.ActionText = "Repair"
-	prompt.HoldDuration = 0.25
+	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 18
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body

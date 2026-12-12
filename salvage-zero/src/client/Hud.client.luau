@@ -345,8 +345,8 @@ local thai = string.sub(LocalizationService.RobloxLocaleId, 1, 2) == "th"
 local HELP = {
 	th = table.concat({
 		"เป้าหมาย: ซ่อมยานให้ถึง 100% แล้วกด LAUNCH ก่อนหมดวันที่ 30",
-		"1. กลางวัน: ออกประตูไป Cargo Bay เปิดกล่องสีส้ม ได้ scrap อาหาร และถัง O2",
-		"2. กลับฐาน เดินไปที่ยาน กด Repair (10 scrap = 1%)",
+		"1. กลางวัน: ออกประตูไป Cargo Bay เดินชิดกล่องสีส้มแล้วแตะปุ่ม Open ได้ scrap อาหาร และถัง O2",
+		"2. SHIP ไม่ขึ้นเอง: กลับฐาน เดินไปที่ยาน แตะ Repair (10 scrap = 1%)",
 		"3. O2 ลดเมื่ออยู่นอกฐาน กลับฐานเพื่อเติม หรือกดปุ่ม O2 เพื่อใช้ถัง",
 		"4. FOOD ลดตลอดเวลา กดปุ่ม EAT เพื่อกิน",
 		"5. กลางคืน: เอเลี่ยนบุก เข้าใกล้แล้วกด HIT ฆ่าได้ scrap",
@@ -356,7 +356,7 @@ local HELP = {
 	en = table.concat({
 		"GOAL: repair the ship to 100% and press LAUNCH before day 30 ends",
 		"1. Day: go through the door to the Cargo Bay and open orange crates for scrap, food and O2",
-		"2. Back in the base, walk to the ship and press Repair (10 scrap = 1%)",
+		"2. SHIP does not rise by itself: back in the base, walk to the ship and tap Repair (10 scrap = 1%)",
 		"3. O2 drains outside the base. Return to refill, or press O2 to use a canister",
 		"4. FOOD always drains. Press EAT",
 		"5. Night: aliens attack. Get close and press HIT. Kills give scrap",
