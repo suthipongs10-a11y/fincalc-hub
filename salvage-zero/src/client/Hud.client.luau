@@ -304,6 +304,18 @@ local outcome = label({
 	Visible = false,
 })
 
+-- Build number (development aid: tells which upload this server is running).
+label({
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -8, 1, -4),
+	Size = UDim2.new(0, 60, 0, 14),
+	Text = "build " .. Config.BUILD,
+	TextColor3 = Color3.fromRGB(190, 200, 215),
+	TextTransparency = 0.3,
+	TextScaled = false,
+	TextSize = 11,
+})
+
 -- Error overlay (development aid: visible on a phone without the console).
 local errorLabel = label({
 	AnchorPoint = Vector2.new(0, 1),

@@ -63,6 +63,12 @@ _Last updated: 2026-12-12_
   position of each model, lid hinge direction, whether the planet shows at that distance.
   The trader stall and lockers are scenery only (no shop or suits yet).
 
+- **Owner's screenshots of 2026-12-12 confirm versions 10-12 in game** (they were taken on a
+  server still running version 12, so the Home Hangar is still unseen): crawler v2 stands
+  correctly with its texture, prop colors survive, eggs appear in the warehouse, the
+  incubator signs and the PETS screen work, no error text. Version 14 adds a build number
+  on the HUD to spot stale servers.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

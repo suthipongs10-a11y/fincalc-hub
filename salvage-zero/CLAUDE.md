@@ -58,5 +58,7 @@ built as its own model or part so it can be animated.
   `stylua --check src` (syntax check), and keep the on-screen error overlay in
   `Hud.client.luau` so the owner can report runtime errors from a phone.
 - Tuning numbers live in `src/shared/Config.luau`.
+- Set `Config.BUILD` to the version number the upload will get; the HUD shows it bottom
+  right, so the owner can tell a stale server (Roblox keeps old servers running).
 - UI copy is English for now (see Pending decisions in STATUS.md).
 - Update `STATUS.md` before ending a session. Commit messages: `SZ: short description`.
