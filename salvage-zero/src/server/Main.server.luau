@@ -1,0 +1,301 @@
+-- SALVAGE ZERO server: day/night cycle, survival, loot, ship repair.
+local Lighting = game:GetService("Lighting")
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local World = require(script.Parent.World)
+local Creatures = require(script.Parent.Creatures)
+
+-- Shared state, replicated to clients through attributes.
+local state = Instance.new("Folder")
+state.Name = "GameState"
+for name, value in
+	{
+		Day = 1,
+		Phase = "Day",
+		TimeLeft = Config.DAY_LENGTH,
+		Scrap = 0,
+		Food = 2,
+		Canisters = 1,
+		Ship = 0,
+		Outcome = "",
+		LastError = "",
+	}
+do
+	state:SetAttribute(name, value)
+end
+state.Parent = ReplicatedStorage
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local actionRemote = Instance.new("RemoteEvent")
+actionRemote.Name = "Action"
+actionRemote.Parent = remotes
+local toastRemote = Instance.new("RemoteEvent")
+toastRemote.Name = "Toast"
+toastRemote.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+-- Show server errors on the HUD so they can be seen on a phone.
+LogService.MessageOut:Connect(function(message, messageType)
+	if messageType == Enum.MessageType.MessageError then
+		state:SetAttribute("LastError", string.sub(message, 1, 300))
+	end
+end)
+
+local function add(name: string, amount: number)
+	state:SetAttribute(name, (state:GetAttribute(name) :: number) + amount)
+end
+
+local function toast(player: Player?, text: string)
+	if player then
+		toastRemote:FireClient(player, text)
+	else
+		toastRemote:FireAllClients(text)
+	end
+end
+
+---------------------------------------------------------------- world
+Lighting.ClockTime = 0
+Lighting.Brightness = 0
+Lighting.GlobalShadows = false
+Lighting.FogEnd = 100000
+Players.RespawnTime = 6
+
+local world = World.build()
+
+local AMBIENT_DAY = Color3.fromRGB(165, 172, 185)
+local AMBIENT_NIGHT = Color3.fromRGB(70, 32, 40)
+
+local function setLights(night: boolean)
+	local color = if night then AMBIENT_NIGHT else AMBIENT_DAY
+	TweenService:Create(Lighting, TweenInfo.new(3), { Ambient = color, OutdoorAmbient = color }):Play()
+end
+Lighting.Ambient = AMBIENT_DAY
+Lighting.OutdoorAmbient = AMBIENT_DAY
+
+---------------------------------------------------------------- loot crates
+local crates: { Part } = {}
+
+local function setCrateOpen(crate: Part, open: boolean)
+	crate:SetAttribute("Open", open)
+	crate.Transparency = if open then 0.75 else 0
+	crate.CanCollide = not open
+	local prompt = crate:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt.Enabled = not open
+	end
+end
+
+for _, pos in world.cratePositions do
+	local crate = World.part({
+		Name = "Crate",
+		Size = Vector3.new(4, 4, 4),
+		Position = pos,
+		Color = Color3.fromRGB(230, 150, 40),
+		Material = Enum.Material.WoodPlanks,
+	})
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ObjectText = "Supply Crate"
+	prompt.ActionText = "Open"
+	prompt.HoldDuration = 0.35
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = crate
+	prompt.Triggered:Connect(function(player)
+		if crate:GetAttribute("Open") then
+			return
+		end
+		setCrateOpen(crate, true)
+		local scrap = math.random(4, 9)
+		add("Scrap", scrap)
+		local text = "+" .. scrap .. " Scrap"
+		if math.random() < 0.35 then
+			add("Food", 1)
+			text ..= "  +1 Food"
+		end
+		if math.random() < 0.3 then
+			add("Canisters", 1)
+			text ..= "  +1 O2"
+		end
+		toast(player, text)
+	end)
+	table.insert(crates, crate)
+end
+
+local function refillCrates()
+	for _, crate in crates do
+		setCrateOpen(crate, false)
+	end
+end
+
+---------------------------------------------------------------- ship
+local shipPrompt = world.shipBody:FindFirstChild("RepairPrompt") :: ProximityPrompt
+local shipLabel = (world.shipBody:FindFirstChild("Status") :: BillboardGui):FindFirstChild("Label") :: TextLabel
+
+local function refreshShip()
+	local progress = state:GetAttribute("Ship") :: number
+	shipLabel.Text = if progress >= 100 then "SHIP READY" else "SHIP " .. progress .. "%"
+	shipPrompt.ActionText = if progress >= 100 then "LAUNCH" else "Repair (" .. Config.REPAIR_COST .. " scrap)"
+end
+state:GetAttributeChangedSignal("Ship"):Connect(refreshShip)
+refreshShip()
+
+shipPrompt.Triggered:Connect(function(player)
+	if state:GetAttribute("Outcome") ~= "" then
+		return
+	end
+	local progress = state:GetAttribute("Ship") :: number
+	if progress >= 100 then
+		state:SetAttribute("Outcome", "WIN")
+		return
+	end
+	if (state:GetAttribute("Scrap") :: number) < Config.REPAIR_COST then
+		toast(player, "Need " .. Config.REPAIR_COST .. " scrap")
+		return
+	end
+	add("Scrap", -Config.REPAIR_COST)
+	state:SetAttribute("Ship", math.min(100, progress + Config.REPAIR_STEP))
+end)
+
+---------------------------------------------------------------- players
+local function onCharacter(player: Player)
+	player:SetAttribute("Oxygen", 100)
+	player:SetAttribute("Hunger", 100)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		onCharacter(player)
+	end)
+end)
+for _, player in Players:GetPlayers() do
+	player.CharacterAdded:Connect(function()
+		onCharacter(player)
+	end)
+	onCharacter(player)
+end
+
+local lastAttack: { [Player]: number } = {}
+Players.PlayerRemoving:Connect(function(player)
+	lastAttack[player] = nil
+end)
+
+Creatures.init(function()
+	add("Scrap", Config.CREATURE_SCRAP)
+end)
+
+actionRemote.OnServerEvent:Connect(function(player, action)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (hum and root) or hum.Health <= 0 then
+		return
+	end
+	if action == "Eat" then
+		if (state:GetAttribute("Food") :: number) < 1 then
+			toast(player, "No food left")
+			return
+		end
+		add("Food", -1)
+		player:SetAttribute("Hunger", math.min(100, (player:GetAttribute("Hunger") or 0) + Config.FOOD_RESTORE))
+	elseif action == "Oxygen" then
+		if (state:GetAttribute("Canisters") :: number) < 1 then
+			toast(player, "No O2 canisters left")
+			return
+		end
+		add("Canisters", -1)
+		player:SetAttribute("Oxygen", math.min(100, (player:GetAttribute("Oxygen") or 0) + Config.CANISTER_RESTORE))
+	elseif action == "Attack" then
+		local now = os.clock()
+		if now - (lastAttack[player] or 0) < Config.ATTACK_COOLDOWN then
+			return
+		end
+		lastAttack[player] = now
+		Creatures.hitNear((root :: BasePart).Position)
+	end
+end)
+
+-- Survival tick.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local night = state:GetAttribute("Phase") == "Night"
+		for _, player in Players:GetPlayers() do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health > 0 then
+				local oxygen = player:GetAttribute("Oxygen") or 100
+				local hunger = player:GetAttribute("Hunger") or 100
+				if World.inBase((root :: BasePart).Position) then
+					oxygen += if night then Config.OXYGEN_REFILL_NIGHT else Config.OXYGEN_REFILL_DAY
+				else
+					oxygen -= Config.OXYGEN_DRAIN
+				end
+				hunger -= Config.HUNGER_DRAIN
+				oxygen = math.clamp(oxygen, 0, 100)
+				hunger = math.clamp(hunger, 0, 100)
+				player:SetAttribute("Oxygen", oxygen)
+				player:SetAttribute("Hunger", hunger)
+				if oxygen <= 0 then
+					hum:TakeDamage(Config.OXYGEN_DAMAGE)
+				end
+				if hunger <= 0 then
+					hum:TakeDamage(Config.HUNGER_DAMAGE)
+				end
+			end
+		end
+	end
+end)
+
+---------------------------------------------------------------- day / night loop
+local function runPhase(name: string, length: number): boolean
+	state:SetAttribute("Phase", name)
+	for t = length, 1, -1 do
+		state:SetAttribute("TimeLeft", t)
+		task.wait(1)
+		if state:GetAttribute("Outcome") ~= "" then
+			return false
+		end
+	end
+	return true
+end
+
+while true do
+	state:SetAttribute("Outcome", "")
+	state:SetAttribute("Scrap", 0)
+	state:SetAttribute("Food", 2)
+	state:SetAttribute("Canisters", 1)
+	state:SetAttribute("Ship", 0)
+
+	for day = 1, Config.TOTAL_DAYS do
+		state:SetAttribute("Day", day)
+		refillCrates()
+		setLights(false)
+		toast(nil, "DAY " .. day .. " - explore and repair the ship")
+		if not runPhase("Day", Config.DAY_LENGTH) then
+			break
+		end
+
+		setLights(true)
+		toast(nil, "NIGHT " .. day .. " - they are coming")
+		Creatures.start(day)
+		local survived = runPhase("Night", Config.NIGHT_LENGTH)
+		Creatures.clear()
+		if not survived then
+			break
+		end
+	end
+
+	if state:GetAttribute("Outcome") == "" then
+		state:SetAttribute("Outcome", "LOSE")
+	end
+	task.wait(15)
+	for _, player in Players:GetPlayers() do
+		player:LoadCharacter()
+	end
+end

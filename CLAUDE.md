@@ -108,3 +108,8 @@ missions, season pass, leaderboard, ads, IAP, menu widgets) used by `sky-climber
 and available to `shardfall/`, `phipunch/` and any future game in this repo. Same rule: nothing to do with FinCalc Hub,
 no shared deps or config with it, and it is not part of the calculator site's
 build. Moving the game out means moving `arcade-kit/` with it.
+
+**Also parked here: `/salvage-zero/`** — a Roblox co-op survival game (Luau + Rojo,
+published through Roblox Open Cloud). Same rule as the others: it reads
+`salvage-zero/CLAUDE.md` + `salvage-zero/STATUS.md` only, shares nothing with
+FinCalc Hub or the other games, and is not part of the calculator site's build.
