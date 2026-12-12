@@ -15,8 +15,8 @@ local lastHit: { [Player]: number } = {}
 local onKilled: (() -> ())?
 
 -- Crawler model built by art/make_crawler.py and uploaded through Open Cloud.
-local CRAWLER_ASSET_ID = 100719675920821
-local CRAWLER_LENGTH = 7 -- studs, longest side
+local CRAWLER_ASSET_ID = 118875360532278
+local CRAWLER_LENGTH = 8 -- studs, longest side
 local PURPLE = Color3.fromRGB(190, 70, 255)
 
 local template: Model? = nil
@@ -36,12 +36,16 @@ local function paint(mesh: MeshPart)
 	if string.find(name, "eye") then
 		mesh.Color = Color3.fromRGB(130, 255, 130)
 		mesh.Material = Enum.Material.Neon
-	elseif string.find(name, "spike") then
-		mesh.Color = Color3.fromRGB(225, 90, 245)
+	elseif string.find(name, "glow") then
+		mesh.Color = Color3.fromRGB(235, 100, 255)
+		mesh.Material = Enum.Material.Neon
+	elseif string.find(name, "bone") then
+		mesh.Color = Color3.fromRGB(232, 222, 200)
 	elseif string.find(name, "leg") then
-		mesh.Color = Color3.fromRGB(58, 30, 88)
-	else
-		mesh.Color = Color3.fromRGB(124, 54, 176)
+		mesh.Color = Color3.fromRGB(52, 28, 80)
+	elseif mesh.TextureID == "" then
+		-- body: only tinted when the skin texture did not come through the import
+		mesh.Color = Color3.fromRGB(110, 48, 160)
 	end
 end
 

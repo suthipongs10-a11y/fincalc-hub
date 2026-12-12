@@ -21,12 +21,18 @@ nothing to do with FinCalc Hub or the other games here. Read this file +
 
 ## 3D models
 
-- Build with a Python script in `art/` (`pip install trimesh numpy`) into `art/build/*.glb`,
-  with named parts (the game colors parts by name).
-- Upload: `POST https://apis.roblox.com/assets/v1/assets` (multipart: `request` JSON with
-  `assetType: "Model"` and `creationContext.creator.userId: "12098859213"`, plus
-  `fileContent=@file.glb;type=model/gltf-binary`), then poll `assets/v1/operations/{id}`
-  for the `assetId`. Load it in game with `InsertService:LoadAsset(id)` on the server.
+- Each model is a Python script in `art/` (`pip install trimesh numpy pillow scipy`) that
+  writes `art/build/<name>.glb`: Y up, front is -Z, feet on Y = 0, parts named so the game
+  can color them (Body, Legs, Eyes, Glow, Bone). A part may carry a texture instead.
+- **Look at it before uploading:** `cd art/preview && npm install`, then
+  `node art/preview/shot.js art/build/<name>.glb out.png` renders three views in headless
+  Chromium. Keep the approved render in `art/previews/`.
+- Upload with `art/upload.sh art/build/<name>.glb "Display Name"` (Open Cloud Assets API,
+  creator user `12098859213`); it prints the asset ID. Load it in game with
+  `InsertService:LoadAsset(id)` on the server, and move models with `Model:PivotTo`
+  (welded parts did not follow an anchored root).
+- No AI 3D generator is available: the owner's Higgsfield account had 0.1 credits on
+  2026-12-12. Models are therefore built from code (stylized low-poly).
 
 ## Rules
 

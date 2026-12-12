@@ -19,12 +19,13 @@ _Last updated: 2026-12-12_
   metal crates, bigger ship with landing pad, planet and moon, bloom and color grading.
   Fixes from the owner's screenshots: map too dark by day; ship label showed through walls.
 
-- **3D model pipeline works (version 8 uploaded, not yet seen by the owner):** models are
-  built from code with `art/*.py` (trimesh → GLB), uploaded with the Open Cloud Assets API
-  (`assetType: Model`, creator user `12098859213`; the API key has `asset:write`), and loaded
-  at runtime with `InsertService:LoadAsset`. First model: the crawler (asset `100719675920821`),
-  used for night creatures, with a display specimen in the base. Unknown until the owner
-  looks: whether the import kept part names (colors), orientation and scale.
+- **3D model pipeline works and is confirmed by the owner's screenshots:** part names and
+  colors survive the import. Lighting was toned down after the owner said version 8 was far
+  too bright; version 9 brightness is approved ("สว่างพอดีแล้ว").
+- **Crawler v2 (asset `118875360532278`) uploaded in version 10, not yet seen by the owner:**
+  spider-like alien with arched legs, skin texture, glow sacs, bone spikes and mandibles.
+  Unknown until the owner looks: whether the skin texture came through the import.
+  A display specimen stands on a pedestal in the base.
 
 ## Not built yet (from the owner's design)
 

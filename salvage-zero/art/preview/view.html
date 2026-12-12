@@ -1,0 +1,32 @@
+<!doctype html>
+<html><body style="margin:0;background:#20242c">
+<canvas id="c" width="1200" height="600"></canvas>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setScissorTest(true);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404858, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, -6); scene.add(sun);
+const grid = new THREE.GridHelper(20, 20, 0x556070, 0x39404c); scene.add(grid);
+const url = new URLSearchParams(location.search).get('model');
+new GLTFLoader().load(url, (gltf) => {
+  scene.add(gltf.scene);
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length();
+  // Roblox front is -Z. Views: front-left quarter, side, top.
+  const views = [[-0.8, 0.55, -1], [1, 0.25, 0], [0.01, 1, 0.3]];
+  views.forEach((v, i) => {
+    const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 500);
+    cam.position.copy(c).add(new THREE.Vector3(...v).normalize().multiplyScalar(s * 1.25));
+    cam.lookAt(c);
+    renderer.setViewport(i * 400, 0, 400, 600); renderer.setScissor(i * 400, 0, 400, 600);
+    cam.aspect = 400 / 600; cam.updateProjectionMatrix();
+    renderer.render(scene, cam);
+  });
+  document.title = 'done';
+}, undefined, (e) => { document.title = 'error ' + e; });
+</script></body></html>
