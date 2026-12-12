@@ -32,6 +32,8 @@ built as its own model or part so it can be animated.
 
 ## 3D models
 
+- Home Hangar set (ship, case + lid, lockers, stall, crane, planet, ...) lives in
+  `art/hangar.py`; older props in `art/models.py`. Run `python3 art/hangar.py [names]`.
 - Props live in `art/models.py` (part names carry color and material:
   `<Label>_<RRGGBB>[_Neon|_Metal|_Shiny]`); the game side is `src/server/Models.luau`
   (asset IDs, sizes) and `World.decorate` (placement). The crawler has its own script.

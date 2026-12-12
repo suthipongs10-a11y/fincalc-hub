@@ -85,7 +85,8 @@ local crates: { Part } = {}
 local function setCrateOpen(crate: Part, open: boolean)
 	crate:SetAttribute("Open", open)
 	crate.Transparency = if crate:GetAttribute("Hidden") then 1 elseif open then 0.8 else 0
-	crate.CanCollide = not open
+	crate.CanCollide = crate:GetAttribute("Hidden") == true or not open
+	World.setCrateLid(crate, open)
 	for _, child in crate:GetChildren() do
 		if child:IsA("BasePart") then
 			child.Transparency = if open then 0.8 else 0

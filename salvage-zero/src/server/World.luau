@@ -1,6 +1,7 @@
 -- Builds the station from code: base (zone 1), corridor, warehouse (zone 2).
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Models = require(script.Parent.Models)
@@ -11,6 +12,7 @@ local WALL_H = 14
 local WALL_T = 2
 
 local DARK = Color3.fromRGB(38, 42, 52)
+local ORANGE = Color3.fromRGB(206, 104, 36)
 local LAMP_DAY = Color3.fromRGB(190, 210, 230)
 local LAMP_NIGHT = Color3.fromRGB(255, 70, 55)
 
@@ -18,6 +20,8 @@ local folder: Folder
 local shipModel: Model
 local lamps: { { strip: Part, light: PointLight } } = {}
 local rng = Random.new(7)
+local bandColor: Color3? = nil -- painted stripe on the walls built next
+local lids: { [Part]: { model: Model, hinge: CFrame, angle: number, token: number } } = {}
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -61,6 +65,15 @@ local function wallPiece(center: Vector3, len: number, alongX: boolean, color: C
 		Position = Vector3.new(center.X, WALL_H + 0.4, center.Z),
 		Color = DARK,
 	})
+	if bandColor then
+		part({
+			Name = "Band",
+			Size = size(len, 1.3, WALL_T + 0.2),
+			Position = Vector3.new(center.X, 3, center.Z),
+			Color = bandColor,
+			Material = Enum.Material.SmoothPlastic,
+		})
+	end
 	neon({
 		Name = "Accent",
 		Size = size(len, 0.35, WALL_T + 0.3),
@@ -131,7 +144,55 @@ local function lampBeam(x: number, cz: number, lenZ: number, lampZs: { number })
 	end
 end
 
-local function room(r, floorColor: Color3, wallColor: Color3, accent: Color3, doorWest: boolean, doorEast: boolean)
+-- Open frame along X: low sill, posts and a header, with an invisible barrier,
+-- so the planet outside can be seen.
+local function windowWall(cx: number, z: number, len: number, color: Color3)
+	part({ Name = "Sill", Size = Vector3.new(len, 3, WALL_T + 0.6), Position = Vector3.new(cx, 1.5, z), Color = DARK })
+	part({
+		Name = "SillTop",
+		Size = Vector3.new(len, 0.5, WALL_T + 1),
+		Position = Vector3.new(cx, 3.25, z),
+		Color = ORANGE,
+		Material = Enum.Material.SmoothPlastic,
+	})
+	part({
+		Name = "Header",
+		Size = Vector3.new(len, 2, WALL_T + 0.6),
+		Position = Vector3.new(cx, WALL_H - 1, z),
+		Color = color,
+	})
+	part({
+		Name = "Cap",
+		Size = Vector3.new(len, 0.8, WALL_T + 0.6),
+		Position = Vector3.new(cx, WALL_H + 0.4, z),
+		Color = DARK,
+	})
+	for i = 0, 4 do
+		part({
+			Name = "WindowPost",
+			Size = Vector3.new(2.4, WALL_H, WALL_T + 1),
+			Position = Vector3.new(cx - len / 2 + i * len / 4, WALL_H / 2, z),
+			Color = DARK,
+		})
+	end
+	part({
+		Name = "WindowBarrier",
+		Size = Vector3.new(len, WALL_H, 1),
+		Position = Vector3.new(cx, WALL_H / 2, z),
+		Transparency = 1,
+		CastShadow = false,
+	})
+end
+
+local function room(
+	r,
+	floorColor: Color3,
+	wallColor: Color3,
+	accent: Color3,
+	doorWest: boolean,
+	doorEast: boolean,
+	openNorth: boolean?
+)
 	part({
 		Name = "Floor",
 		Size = Vector3.new(r.sx, 1, r.sz),
@@ -139,7 +200,11 @@ local function room(r, floorColor: Color3, wallColor: Color3, accent: Color3, do
 		Color = floorColor,
 		Material = Enum.Material.DiamondPlate,
 	})
-	wallX(r.cx, r.cz - r.sz / 2, r.sx, wallColor, accent)
+	if openNorth then
+		windowWall(r.cx, r.cz - r.sz / 2, r.sx, wallColor)
+	else
+		wallX(r.cx, r.cz - r.sz / 2, r.sx, wallColor, accent)
+	end
 	wallX(r.cx, r.cz + r.sz / 2, r.sx, wallColor, accent)
 	wallZ(r.cx - r.sx / 2, r.cz, r.sz, wallColor, accent, doorWest)
 	wallZ(r.cx + r.sx / 2, r.cz, r.sz, wallColor, accent, doorEast)
@@ -216,8 +281,8 @@ end
 function World.makeCrate(pos: Vector3): Part
 	local crate = part({
 		Name = "Crate",
-		Size = Vector3.new(4, 3.6, 4),
-		Position = Vector3.new(pos.X, 1.8, pos.Z),
+		Size = Vector3.new(4.2, 3.2, 3),
+		Position = Vector3.new(pos.X, 1.6, pos.Z),
 		Color = Color3.fromRGB(62, 70, 80),
 	})
 	part({
@@ -412,17 +477,6 @@ local function buildSky()
 	grade.TintColor = Color3.fromRGB(255, 255, 255)
 	grade.Parent = Lighting
 
-	-- A planet hanging outside the station.
-	part({
-		Name = "Planet",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(900, 900, 900),
-		Position = Vector3.new(260, 60, -1300),
-		Color = Color3.fromRGB(64, 124, 214),
-		Material = Enum.Material.SmoothPlastic,
-		CanCollide = false,
-		CastShadow = false,
-	})
 	part({
 		Name = "Moon",
 		Shape = Enum.PartType.Ball,
@@ -446,7 +500,9 @@ function World.build()
 	local base, wh = Config.BASE, Config.WAREHOUSE
 	local cyan = Color3.fromRGB(80, 210, 255)
 	local amber = Color3.fromRGB(255, 176, 64)
-	room(base, Color3.fromRGB(70, 78, 94), Color3.fromRGB(104, 112, 128), cyan, false, true)
+	bandColor = ORANGE
+	room(base, Color3.fromRGB(84, 80, 78), Color3.fromRGB(114, 110, 106), cyan, false, true, true)
+	bandColor = nil
 	room(wh, Color3.fromRGB(78, 72, 66), Color3.fromRGB(100, 94, 86), amber, true, false)
 
 	for _, x in { -20, 0, 20 } do
@@ -513,58 +569,125 @@ function World.build()
 	return { shipBody = buildShip(), cratePositions = cratePositions }
 end
 
--- Swaps the block placeholders for the 3D models and adds props. Yields while
--- the models load, so run it in its own thread after World.build.
+local function poseLid(lid, angle: number)
+	lid.angle = angle
+	-- hinge along the back edge; the lid model's pivot is its bottom centre
+	lid.model:PivotTo(lid.hinge * CFrame.Angles(math.rad(angle), 0, 0) * CFrame.new(0, -0.1, -1.6))
+end
+
+-- Swings a supply case's lid open or shut (no-op until the models have loaded).
+function World.setCrateLid(crate: Part, open: boolean)
+	local lid = lids[crate]
+	if not lid then
+		return
+	end
+	lid.token += 1
+	local token = lid.token
+	local from, to = lid.angle, if open then 100 else 0
+	task.spawn(function()
+		local t = 0
+		while t < 1 and lid.token == token do
+			t = math.min(1, t + RunService.Heartbeat:Wait() / 0.4)
+			poseLid(lid, from + (to - from) * (1 - (1 - t) ^ 2))
+		end
+	end)
+end
+
+-- Swaps the block placeholders for the 3D models and dresses the base as the
+-- Home Hangar (art/concept/01). Yields while the models load, so run it in its
+-- own thread after World.build. Moving pieces are separate models.
 function World.decorate(crates: { Part })
 	local function at(x: number, z: number, yaw: number?): CFrame
 		return CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 	end
+	local function up(cframe: CFrame, y: number): CFrame
+		return cframe + Vector3.new(0, y, 0)
+	end
 
-	-- Escape ship: keep the pad and an invisible body (prompt, label, collision).
-	if Models.place("ship", at(-18, -12) + Vector3.new(0, 0.2, 0), shipModel) then
+	-- Escape ship on its landing ring: keep an invisible body (prompt, label, collision).
+	if Models.place("ship", at(-12, -8), shipModel) then
 		for _, child in shipModel:GetChildren() do
-			if child:IsA("BasePart") and child.Name ~= "Body" and child.Name ~= "Pad" and child.Name ~= "PadLine" then
+			if child:IsA("BasePart") and child.Name ~= "Body" then
 				child:Destroy()
 			end
 		end
 		local body = shipModel:FindFirstChild("Body") :: Part
 		body.Transparency = 1
-		body.Size = Vector3.new(7, 6, 30)
-		body.Position = Vector3.new(-18, 5.2, -12)
+		body.Size = Vector3.new(10, 7, 26)
+		body.Position = Vector3.new(-12, 6.5, -8)
+		Models.place("pad", up(at(-12, -8), 0.05), folder)
+		Models.place("scaffold", at(6, -11), folder, true)
 	end
 
-	-- Supply crates: the crate part stays as an invisible hit box.
-	local crateTemplate = Models.get("crate")
-	if crateTemplate then
+	-- Ringed planet outside the open north side.
+	Models.place("planet", CFrame.new(120, -240, -1500), folder)
+
+	-- Supply cases: the crate part stays as an invisible hit box, the lid is its own model.
+	if Models.get("case") and Models.get("case_lid") then
 		for _, crate in crates do
 			for _, child in crate:GetChildren() do
 				if child:IsA("BasePart") then
 					child:Destroy()
 				end
 			end
-			local copy = crateTemplate:Clone()
-			copy:PivotTo(CFrame.new(crate.Position.X, 0, crate.Position.Z))
-			local open = crate:GetAttribute("Open") == true
-			for _, mesh in copy:GetChildren() do
-				if mesh:IsA("BasePart") then
-					mesh.Transparency = if open then 0.8 else 0
-					mesh.Parent = crate
-				end
-			end
-			copy:Destroy()
+			local cf = CFrame.new(crate.Position.X, 0, crate.Position.Z)
+			Models.place("case", cf, folder)
+			local lidModel = Models.place("case_lid", cf, folder) :: Model
+			local lid = { model = lidModel, hinge = cf * CFrame.new(0, 2.2, 1.5), angle = 0, token = 0 }
+			lids[crate] = lid
 			crate:SetAttribute("Hidden", true)
 			crate.Transparency = 1
+			crate.CanCollide = true
+			poseLid(lid, if crate:GetAttribute("Open") == true then 100 else 0)
 		end
 	end
 
-	-- Base props.
+	-- West wall: suit lockers and banners. East wall: trader stall.
+	Models.place("lockers", at(-31.8, 22, -90), folder, true)
+	Models.place("banner", up(at(-33.5, 4, -90), 4), folder)
+	Models.place("banner", up(at(-33.5, -20, -90), 4), folder)
+	local stallCF = at(30.4, 20, 90)
+	Models.place("stall", stallCF, folder, true)
+	local bot = Models.place("trader_bot", stallCF, folder)
+
+	-- Walkway to the east door.
+	for _, z in { -7.5, 7.5 } do
+		Models.place("railing", at(24.4, z), folder, true)
+		Models.place("railing", at(30.8, z), folder, true)
+		Models.place("lamp", at(20.4, z), folder, true)
+	end
+	Models.place("kiosk", at(16, 10, 180), folder, true)
+
+	-- Overhead crane with a hanging load.
+	local craneAt = at(25, -15, 90)
+	local load: Model? = nil
+	if Models.place("crane", up(craneAt, 6), folder) then
+		part({
+			Name = "CranePost",
+			Size = Vector3.new(1.4, 12, 1.4),
+			Position = Vector3.new(16.6, 6, -15),
+			Color = DARK,
+		})
+		load = Models.place("crane_load", up(craneAt, 2.5), folder)
+	end
+
+	-- Props.
 	Models.place("generator", at(-18, 22), folder, true)
-	Models.place("tanks", at(31.5, 22, 90), folder, true)
-	Models.place("tanks", at(31.5, -13, 90), folder, true)
+	Models.place("tanks", at(31.5, -24, 90), folder, true)
 	Models.place("console", at(1, -31.5, 180), folder, true)
 	Models.place("console", at(9, -31.5, 180), folder, true)
 	for _, b in { { 30.5, -31, 0 }, { 27.8, -31.5, 40 }, { 30.8, -28, 110 } } do
 		Models.place("barrel", at(b[1], b[2], b[3]), folder, true)
+	end
+	for _, c in { { -27, 30, 0 }, { -24, 31, 25 }, { 12, -29, 10 }, { 24, 31, -15 } } do
+		Models.place("canister", at(c[1], c[2], c[3]), folder, true)
+	end
+	Models.place("case", at(19, -8, 20), folder, true)
+	Models.place("case_lid", up(at(19, -8, 20), 2.2), folder)
+	Models.place("toolbox", at(7, -3, 200), folder, true)
+	Models.place("spool", at(-30.5, 9), folder, true)
+	for _, c in { { 10, -17 }, { -3, 13 }, { -22, 13 }, { 21, -11 } } do
+		Models.place("cone", at(c[1], c[2]), folder)
 	end
 
 	-- Warehouse props.
@@ -585,6 +708,21 @@ function World.decorate(crates: { Part })
 	do
 		Models.place("barrel", at(b[1], b[2], b[3]), folder, true)
 	end
+
+	-- Idle motion: the trader bobs behind the counter, the crane load sways.
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+		if bot then
+			bot:PivotTo(
+				stallCF
+					* CFrame.new(0, 0.15 + math.sin(t * 2) * 0.12, 0)
+					* CFrame.Angles(0, math.sin(t * 0.7) * 0.35, 0)
+			)
+		end
+		if load then
+			load:PivotTo(up(craneAt, 2.5 + math.sin(t * 0.9) * 0.25) * CFrame.Angles(0, math.sin(t * 0.5) * 0.3, 0))
+		end
+	end)
 end
 
 -- Station lamps: white by day, dim red emergency light at night.

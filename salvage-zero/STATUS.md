@@ -51,6 +51,18 @@ _Last updated: 2026-12-12_
   painterly lighting, reflections and prop density no. Proposed next step: rebuild the base
   as the Home Hangar of image 01, after the owner confirms versions 10-12 look right in game.
 
+- **Home Hangar rebuild uploaded in version 13, not yet seen by the owner** (owner said
+  "ลุยต่อได้เลย" to rebuilding the base after concept image 01). 19 models from
+  `art/hangar.py` (preview `art/previews/hangar.png`): new escape ship on a green landing
+  ring, scaffold, suit lockers, banners, trader stall, yellow railings, lamps, kiosk,
+  overhead crane, cyan canisters, toolbox, spool, cones, ringed planet. The base's north
+  wall is now an open frame (invisible barrier) facing the planet; walls are warm grey with
+  an orange band. Moving pieces are separate models: supply-case lid (swings open on loot,
+  shuts at dawn, `World.setCrateLid`), trader bot (bobs), crane load (sways).
+  Unknown until the owner looks: everything in versions 10-13 in game — orientation and
+  position of each model, lid hinge direction, whether the planet shows at that distance.
+  The trader stall and lockers are scenery only (no shop or suits yet).
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

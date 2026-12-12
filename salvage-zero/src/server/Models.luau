@@ -8,7 +8,25 @@ local Models = {}
 
 -- size = longest side in studs
 local ASSETS = {
-	ship = { id = 111459817072604, size = 34 },
+	ship = { id = 109369437623066, size = 32 }, -- art/hangar.py "ship2"
+	pad = { id = 97105419766425, size = 38 },
+	scaffold = { id = 70514995291364, size = 6.2 },
+	case = { id = 129603834781124, size = 4.2 },
+	case_lid = { id = 105780399818352, size = 4.2 },
+	canister = { id = 120805790451708, size = 2.7 },
+	railing = { id = 123767314098786, size = 6.4 },
+	lamp = { id = 90506700001634, size = 3.5 },
+	kiosk = { id = 93311716518305, size = 4 },
+	lockers = { id = 111320804009698, size = 17.4 },
+	stall = { id = 110363748360661, size = 10.4 },
+	trader_bot = { id = 110137357192319, size = 4.8 },
+	crane = { id = 94154938310655, size = 18 },
+	crane_load = { id = 72283376752942, size = 3.6 },
+	toolbox = { id = 104585236740824, size = 3.6 },
+	spool = { id = 78862522984017, size = 4.4 },
+	cone = { id = 108347951181787, size = 1.8 },
+	banner = { id = 122602204453644, size = 8.7 },
+	planet = { id = 135128373285216, size = 1400 },
 	crate = { id = 100195408195421, size = 4.2 },
 	tanks = { id = 74526032869472, size = 7.2 },
 	console = { id = 133991495378011, size = 5.2 },
