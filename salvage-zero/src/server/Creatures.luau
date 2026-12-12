@@ -260,13 +260,13 @@ function Creatures.clear()
 end
 
 -- Damages every creature near the position. Returns how many were hit.
-function Creatures.hitNear(pos: Vector3): number
+function Creatures.hitNear(pos: Vector3, damage: number?): number
 	local hits = 0
 	for _, c in folder:GetChildren() do
 		local creature = c :: Model
 		if (creature:GetPivot().Position - pos).Magnitude <= Config.ATTACK_RANGE then
 			hits += 1
-			local health = (creature:GetAttribute("Health") :: number) - Config.ATTACK_DAMAGE
+			local health = (creature:GetAttribute("Health") :: number) - (damage or Config.ATTACK_DAMAGE)
 			if health <= 0 then
 				creature:Destroy()
 				if onKilled then

@@ -15,6 +15,18 @@ local ASSETS = {
 	barrel = { id = 112426599316493, size = 3.4 },
 	generator = { id = 118304160168757, size = 8.9 },
 	container = { id = 123795263103444, size = 16.2 },
+	egg_moss = { id = 97796470715492, size = 3.0 },
+	egg_ember = { id = 82364702322220, size = 3.0 },
+	egg_frost = { id = 136978969120224, size = 3.0 },
+	egg_void = { id = 91906721789566, size = 3.0 },
+	egg_crystal = { id = 116587661740143, size = 3.0 },
+	egg_star = { id = 96193456515296, size = 3.0 },
+	pet_moss = { id = 98707354039370, size = 2.6 },
+	pet_ember = { id = 80738169071232, size = 2.6 },
+	pet_frost = { id = 95636727135597, size = 2.6 },
+	pet_void = { id = 105069815815661, size = 2.6 },
+	pet_crystal = { id = 83231765108964, size = 2.6 },
+	pet_star = { id = 87964648658522, size = 2.6 },
 }
 
 local templates: { [string]: Model } = {}

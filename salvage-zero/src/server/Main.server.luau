@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local World = require(script.Parent.World)
 local Creatures = require(script.Parent.Creatures)
+local Eggs = require(script.Parent.Eggs)
 
 -- Shared state, replicated to clients through attributes.
 local state = Instance.new("Folder")
@@ -112,6 +113,9 @@ for _, pos in world.cratePositions do
 		end
 		setCrateOpen(crate, true)
 		local scrap = math.random(4, 9)
+		if Eggs.perk(player) == "star" then
+			scrap = math.floor(scrap * 1.5)
+		end
 		add("Scrap", scrap)
 		local text = "+" .. scrap .. " Scrap"
 		if math.random() < 0.35 then
@@ -187,11 +191,13 @@ Players.PlayerRemoving:Connect(function(player)
 	lastAttack[player] = nil
 end)
 
+Eggs.init(workspace, toast)
+
 Creatures.init(function()
 	add("Scrap", Config.CREATURE_SCRAP)
 end)
 
-actionRemote.OnServerEvent:Connect(function(player, action)
+actionRemote.OnServerEvent:Connect(function(player, action, value)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -218,7 +224,10 @@ actionRemote.OnServerEvent:Connect(function(player, action)
 			return
 		end
 		lastAttack[player] = now
-		Creatures.hitNear((root :: BasePart).Position)
+		local damage = if Eggs.perk(player) == "ember" then Config.ATTACK_DAMAGE * 1.25 else Config.ATTACK_DAMAGE
+		Creatures.hitNear((root :: BasePart).Position, damage)
+	elseif action == "EquipPet" then
+		Eggs.equip(player, value)
 	end
 end)
 
@@ -232,14 +241,15 @@ task.spawn(function()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			if hum and root and hum.Health > 0 then
+				local perk = Eggs.perk(player)
 				local oxygen = player:GetAttribute("Oxygen") or 100
 				local hunger = player:GetAttribute("Hunger") or 100
 				if World.inBase((root :: BasePart).Position) then
 					oxygen += if night then Config.OXYGEN_REFILL_NIGHT else Config.OXYGEN_REFILL_DAY
 				else
-					oxygen -= Config.OXYGEN_DRAIN
+					oxygen -= Config.OXYGEN_DRAIN * (if perk == "frost" then 0.75 else 1)
 				end
-				hunger -= Config.HUNGER_DRAIN
+				hunger -= Config.HUNGER_DRAIN * (if perk == "moss" then 0.75 else 1)
 				oxygen = math.clamp(oxygen, 0, 100)
 				hunger = math.clamp(hunger, 0, 100)
 				player:SetAttribute("Oxygen", oxygen)
@@ -274,10 +284,12 @@ while true do
 	state:SetAttribute("Food", 2)
 	state:SetAttribute("Canisters", 1)
 	state:SetAttribute("Ship", 0)
+	Eggs.reset()
 
 	for day = 1, Config.TOTAL_DAYS do
 		state:SetAttribute("Day", day)
 		refillCrates()
+		Eggs.spawnDaily(day)
 		setLights(false)
 		toast(nil, "DAY " .. day .. " - explore and repair the ship")
 		if not runPhase("Day", Config.DAY_LENGTH) then
@@ -292,6 +304,7 @@ while true do
 		if not survived then
 			break
 		end
+		Eggs.onDawn()
 	end
 
 	if state:GetAttribute("Outcome") == "" then

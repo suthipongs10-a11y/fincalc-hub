@@ -35,13 +35,24 @@ _Last updated: 2026-12-12_
   Unknown until the owner looks: whether the hex colors in part names survive the import,
   model orientation, and prop positions.
 
+- **Egg and pet system v1 uploaded in version 12, not yet seen by the owner.** The owner
+  agreed eggs should be the game's main hook ("คนน่าจะชอบนะสไตล์ไข่") and asked for many kinds.
+  - 6 eggs / pets in `src/shared/Pets.luau`: Moss, Ember (Common), Frost, Void (Rare),
+    Crystal (Epic), Star (Legendary); each pet gives one perk.
+  - 2 eggs appear in the warehouse each morning; taking one sends it to the 3-slot incubator
+    by the base's south wall; it hatches after 1-4 survived nights; every player in the
+    server gets the pet. Pets are saved per account (DataStore `SZPets_v1`), follow the
+    owner, and are equipped from the PETS button.
+  - Models from `art/eggs.py`; preview in `art/previews/eggs_and_pets.png`.
+  - Untested: DataStore saving, hatching, pet follow and the PETS screen have never run.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.
 - Random events (meteors, oxygen leak, survivor, alien egg, secret room, rogue
   robots, trader ship) and a boss every 5 days.
-- Permanent progression (classes, alien pets, suits, blueprints, mothership
-  upgrades, creature codex) — needs DataStore saves.
+- Permanent progression beyond pets (classes, suits, blueprints, mothership upgrades,
+  creature codex).
 - Lobby / matchmaking for 1–4 players, monetization, retention hooks.
 
 ## Pending decisions

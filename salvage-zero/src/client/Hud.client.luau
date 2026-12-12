@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Pets = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pets"))
 local state = ReplicatedStorage:WaitForChild("GameState")
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local actionRemote = remotes:WaitForChild("Action") :: RemoteEvent
@@ -133,11 +134,152 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+-- Pet collection: a button under the status panel opens a 3 x 2 grid of cards.
+local petsButton = Instance.new("TextButton")
+petsButton.Position = UDim2.new(0, 10, 0, 190)
+petsButton.Size = UDim2.fromOffset(190, 38)
+petsButton.BackgroundColor3 = Color3.fromRGB(150, 60, 170)
+petsButton.BackgroundTransparency = 0.1
+petsButton.Font = Enum.Font.GothamBold
+petsButton.TextColor3 = Color3.new(1, 1, 1)
+petsButton.TextScaled = true
+petsButton.Text = "PETS 0/6"
+petsButton.Parent = gui
+corner(petsButton, 10)
+do
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 7)
+	pad.PaddingBottom = UDim.new(0, 7)
+	pad.Parent = petsButton
+end
+
+local petsPanel = Instance.new("Frame")
+petsPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+petsPanel.Position = UDim2.fromScale(0.5, 0.52)
+petsPanel.Size = UDim2.new(0.62, 0, 0.78, 0)
+petsPanel.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+petsPanel.BackgroundTransparency = 0.05
+petsPanel.Visible = false
+petsPanel.ZIndex = 5
+petsPanel.Parent = gui
+corner(petsPanel, 14)
+label({
+	Parent = petsPanel,
+	Size = UDim2.new(1, -70, 0.12, 0),
+	Position = UDim2.fromOffset(14, 6),
+	Text = "ALIEN PETS",
+	ZIndex = 6,
+	TextXAlignment = Enum.TextXAlignment.Left,
+})
+local closeButton = Instance.new("TextButton")
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.new(1, -8, 0, 8)
+closeButton.Size = UDim2.fromOffset(40, 40)
+closeButton.BackgroundColor3 = Color3.fromRGB(200, 60, 70)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.TextScaled = true
+closeButton.Text = "X"
+closeButton.ZIndex = 6
+closeButton.Parent = petsPanel
+corner(closeButton, 20)
+
+local grid = Instance.new("Frame")
+grid.Position = UDim2.new(0, 12, 0.16, 0)
+grid.Size = UDim2.new(1, -24, 0.82, -8)
+grid.BackgroundTransparency = 1
+grid.ZIndex = 6
+grid.Parent = petsPanel
+local layout = Instance.new("UIGridLayout")
+layout.CellSize = UDim2.new(1 / 3, -8, 0.5, -8)
+layout.CellPadding = UDim2.fromOffset(10, 10)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = grid
+
+local petCards: { [string]: { card: TextButton, name: TextLabel, detail: TextLabel, status: TextLabel } } = {}
+for index, id in Pets.order do
+	local info = Pets.info[id]
+	local card = Instance.new("TextButton")
+	card.LayoutOrder = index
+	card.AutoButtonColor = false
+	card.Text = ""
+	card.BackgroundColor3 = Color3.fromRGB(34, 38, 52)
+	card.ZIndex = 6
+	card.Parent = grid
+	corner(card, 10)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Pets.rarityColor[info.rarity]
+	stroke.Parent = card
+	local name =
+		label({ Parent = card, Position = UDim2.fromScale(0.05, 0.05), Size = UDim2.fromScale(0.9, 0.24), ZIndex = 7 })
+	label({
+		Parent = card,
+		Position = UDim2.fromScale(0.05, 0.3),
+		Size = UDim2.fromScale(0.9, 0.15),
+		ZIndex = 7,
+		Text = info.rarity,
+		TextColor3 = Pets.rarityColor[info.rarity],
+	})
+	local detail = label({
+		Parent = card,
+		Position = UDim2.fromScale(0.05, 0.47),
+		Size = UDim2.fromScale(0.9, 0.26),
+		ZIndex = 7,
+		TextColor3 = Color3.fromRGB(200, 208, 220),
+	})
+	local status =
+		label({ Parent = card, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.19), ZIndex = 7 })
+	petCards[id] = { card = card, name = name, detail = detail, status = status }
+	card.Activated:Connect(function()
+		actionRemote:FireServer("EquipPet", id)
+	end)
+end
+
+petsButton.Activated:Connect(function()
+	petsPanel.Visible = not petsPanel.Visible
+end)
+closeButton.Activated:Connect(function()
+	petsPanel.Visible = false
+end)
+
+local function refreshPets()
+	local owned = {}
+	local count = 0
+	for id in string.gmatch(player:GetAttribute("Pets") or "", "[^,]+") do
+		owned[id] = true
+		count += 1
+	end
+	local equipped = player:GetAttribute("Pet") or ""
+	petsButton.Text = "PETS " .. count .. "/" .. #Pets.order
+	for id, ui in petCards do
+		local info = Pets.info[id]
+		if owned[id] then
+			ui.name.Text = info.name
+			ui.detail.Text = info.perk
+			ui.card.BackgroundColor3 = info.color:Lerp(Color3.fromRGB(20, 22, 30), 0.55)
+			if equipped == id then
+				ui.status.Text = "EQUIPPED"
+				ui.status.TextColor3 = Color3.fromRGB(110, 255, 140)
+			else
+				ui.status.Text = "TAP TO EQUIP"
+				ui.status.TextColor3 = Color3.new(1, 1, 1)
+			end
+		else
+			ui.name.Text = "???"
+			ui.detail.Text = "Hatch a " .. info.egg
+			ui.card.BackgroundColor3 = Color3.fromRGB(34, 38, 52)
+			ui.status.Text = "LOCKED"
+			ui.status.TextColor3 = Color3.fromRGB(150, 160, 175)
+		end
+	end
+end
+
 -- Toast messages.
 local toast = label({
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 54),
-	Size = UDim2.new(0.6, 0, 0, 34),
+	Size = UDim2.new(0.7, 0, 0, 34),
 	Text = "",
 	TextColor3 = Color3.fromRGB(255, 235, 140),
 })
@@ -212,6 +354,8 @@ while true do
 	shipLabel.Text = string.format("SHIP %d%%", state:GetAttribute("Ship"))
 	eatButton.Text = "EAT\n" .. food
 	oxygenButton.Text = "O2\n" .. canisters
+
+	refreshPets()
 
 	local result = state:GetAttribute("Outcome")
 	outcome.Visible = result ~= ""
