@@ -95,6 +95,13 @@ _Last updated: 2026-12-12_
     (errors that mention "sound" are hidden from the red overlay), scaled creatures'
     height above the floor, knockback feel, shop panel layout on a phone.
 
+- **How to play (version 17, not yet seen by the owner):** the owner said he was still
+  confused about how to play. A HOW TO PLAY / "วิธีเล่น" button under PETS opens a 7-step
+  guide (shown on joining; Thai when the Roblox language is Thai, with a TH/EN switch), and a
+  one-line objective under the clock says what to do now. The rest of the HUD is English.
+- The owner asked whether others can be invited: the experience is still Private; he was
+  told to set it Public in Creator Hub (his decision, not done from here).
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

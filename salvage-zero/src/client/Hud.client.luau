@@ -1,4 +1,5 @@
 -- SALVAGE ZERO HUD: built for phones first (big touch buttons), works on PC too.
+local LocalizationService = game:GetService("LocalizationService")
 local LogService = game:GetService("LogService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -338,10 +339,123 @@ local function refreshPets()
 	end
 end
 
+-- How to play: a button under PETS opens the guide; it is also shown on joining.
+-- Thai for players whose Roblox language is Thai, with a button to switch.
+local thai = string.sub(LocalizationService.RobloxLocaleId, 1, 2) == "th"
+local HELP = {
+	th = table.concat({
+		"เป้าหมาย: ซ่อมยานให้ถึง 100% แล้วกด LAUNCH ก่อนหมดวันที่ 30",
+		"1. กลางวัน: ออกประตูไป Cargo Bay เปิดกล่องสีส้ม ได้ scrap อาหาร และถัง O2",
+		"2. กลับฐาน เดินไปที่ยาน กด Repair (10 scrap = 1%)",
+		"3. O2 ลดเมื่ออยู่นอกฐาน กลับฐานเพื่อเติม หรือกดปุ่ม O2 เพื่อใช้ถัง",
+		"4. FOOD ลดตลอดเวลา กดปุ่ม EAT เพื่อกิน",
+		"5. กลางคืน: เอเลี่ยนบุก เข้าใกล้แล้วกด HIT ฆ่าได้ scrap",
+		"6. ไข่ในโกดัง: กดเก็บ ไข่จะไปตู้ฟักในฐาน รอดครบคืนจะฟักเป็นสัตว์เลี้ยง (ปุ่ม PETS)",
+		"7. ซุ้มสีม่วงในฐาน: ใช้ scrap ซื้ออาหาร ถัง O2 และยา",
+	}, "\n"),
+	en = table.concat({
+		"GOAL: repair the ship to 100% and press LAUNCH before day 30 ends",
+		"1. Day: go through the door to the Cargo Bay and open orange crates for scrap, food and O2",
+		"2. Back in the base, walk to the ship and press Repair (10 scrap = 1%)",
+		"3. O2 drains outside the base. Return to refill, or press O2 to use a canister",
+		"4. FOOD always drains. Press EAT",
+		"5. Night: aliens attack. Get close and press HIT. Kills give scrap",
+		"6. Eggs in the Cargo Bay: take one and it goes to the incubator. Survive the nights to hatch a pet (PETS)",
+		"7. Purple stall in the base: spend scrap on food, O2 and medkits",
+	}, "\n"),
+}
+local helpButton = Instance.new("TextButton")
+helpButton.Position = UDim2.new(0, 10, 0, 234)
+helpButton.Size = UDim2.fromOffset(190, 34)
+helpButton.BackgroundColor3 = Color3.fromRGB(40, 120, 150)
+helpButton.BackgroundTransparency = 0.1
+helpButton.Font = Enum.Font.GothamBold
+helpButton.TextColor3 = Color3.new(1, 1, 1)
+helpButton.TextScaled = true
+helpButton.Parent = gui
+corner(helpButton, 10)
+do
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 7)
+	pad.PaddingBottom = UDim.new(0, 7)
+	pad.Parent = helpButton
+end
+
+local helpPanel = Instance.new("Frame")
+helpPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+helpPanel.Position = UDim2.fromScale(0.5, 0.52)
+helpPanel.Size = UDim2.new(0.72, 0, 0.84, 0)
+helpPanel.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+helpPanel.BackgroundTransparency = 0.03
+helpPanel.ZIndex = 8
+helpPanel.Parent = gui
+corner(helpPanel, 14)
+local helpTitle = label({
+	Parent = helpPanel,
+	Size = UDim2.new(1, -150, 0.12, 0),
+	Position = UDim2.fromOffset(14, 6),
+	ZIndex = 9,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 200, 90),
+})
+local helpText = label({
+	Parent = helpPanel,
+	Position = UDim2.new(0, 16, 0.16, 0),
+	Size = UDim2.new(1, -32, 0.82, -8),
+	ZIndex = 9,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	Font = Enum.Font.GothamMedium,
+})
+local function smallButton(text: string, offsetX: number, color: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.AnchorPoint = Vector2.new(1, 0)
+	b.Position = UDim2.new(1, offsetX, 0, 8)
+	b.Size = UDim2.fromOffset(if #text > 1 then 64 else 40, 40)
+	b.BackgroundColor3 = color
+	b.Font = Enum.Font.GothamBold
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextScaled = true
+	b.Text = text
+	b.ZIndex = 9
+	b.Parent = helpPanel
+	corner(b, 12)
+	return b
+end
+local helpClose = smallButton("X", -8, Color3.fromRGB(200, 60, 70))
+local helpLanguage = smallButton("EN", -56, Color3.fromRGB(70, 90, 130))
+local function refreshHelp()
+	helpButton.Text = if thai then "วิธีเล่น" else "HOW TO PLAY"
+	helpTitle.Text = if thai then "วิธีเล่น" else "HOW TO PLAY"
+	helpText.Text = if thai then HELP.th else HELP.en
+	helpLanguage.Text = if thai then "EN" else "TH"
+end
+refreshHelp()
+helpButton.Activated:Connect(function()
+	helpPanel.Visible = not helpPanel.Visible
+end)
+helpClose.Activated:Connect(function()
+	helpPanel.Visible = false
+end)
+helpLanguage.Activated:Connect(function()
+	thai = not thai
+	refreshHelp()
+end)
+
+-- What to do right now, under the clock.
+local objective = label({
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 50),
+	Size = UDim2.new(0.5, 0, 0, 20),
+	Text = "",
+	TextColor3 = Color3.fromRGB(150, 235, 255),
+})
+
 -- Toast messages.
 local toast = label({
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 54),
+	Position = UDim2.new(0.5, 0, 0, 74),
 	Size = UDim2.new(0.7, 0, 0, 34),
 	Text = "",
 	TextColor3 = Color3.fromRGB(255, 235, 140),
@@ -431,6 +545,26 @@ while true do
 	oxygenButton.Text = "O2\n" .. canisters
 
 	refreshPets()
+
+	if state:GetAttribute("Outcome") ~= "" then
+		objective.Text = ""
+	elseif night then
+		objective.Text = if thai
+			then "กลางคืน: เข้าใกล้เอเลี่ยนแล้วกด HIT"
+			else "NIGHT: get close to the aliens and press HIT"
+	elseif state:GetAttribute("Ship") >= 100 then
+		objective.Text = if thai
+			then "ยานพร้อมแล้ว: ไปที่ยานแล้วกด LAUNCH"
+			else "SHIP READY: go to the ship and LAUNCH"
+	elseif state:GetAttribute("Scrap") >= Config.REPAIR_COST then
+		objective.Text = if thai
+			then "มี scrap พอแล้ว: กลับฐานไปซ่อมยาน"
+			else "You have scrap: go back to the base and repair the ship"
+	else
+		objective.Text = if thai
+			then "ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap"
+			else "Go to the Cargo Bay and open orange crates for scrap"
+	end
 
 	local result = state:GetAttribute("Outcome")
 	outcome.Visible = result ~= ""
