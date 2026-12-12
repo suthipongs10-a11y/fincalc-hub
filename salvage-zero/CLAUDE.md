@@ -19,6 +19,17 @@ nothing to do with FinCalc Hub or the other games here. Read this file +
 - Tools: `cargo install rojo --locked`, `cargo install stylua --locked --features luau`.
   GitHub release downloads are blocked in the cloud session, so install from crates.io.
 
+## Art direction (owner's concept art)
+
+`art/concept/01..10-*.jpg` are the owner's concept images (downsized) and the visual target:
+chunky, blocky sci-fi with chamfered edges; palette of orange + warm grey + white with cyan
+glow accents (green for safe/heal, purple for alien, red for danger); orange supply cases,
+cyan cube canisters, yellow railings and hazard stripes, a ringed planet outside.
+Zone order in the art: Home Hangar, Cargo Bay, Medical Bay, Research Lab, Robot Factory,
+Alien Nest, Meteor Storm (event), Boss Raid (event), Reactor Core, Return to Earth (ending).
+The owner's rule: anything that moves (doors, cranes, arms, lids, engines, creatures) is
+built as its own model or part so it can be animated.
+
 ## 3D models
 
 - Props live in `art/models.py` (part names carry color and material:

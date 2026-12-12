@@ -46,6 +46,11 @@ _Last updated: 2026-12-12_
   - Models from `art/eggs.py`; preview in `art/previews/eggs_and_pets.png`.
   - Untested: DataStore saving, hatching, pet follow and the PETS screen have never run.
 
+- **Concept art received (2026-12-12):** 10 images, saved downsized in `art/concept/`. The owner
+  asked whether the game can get close to them. Answer given: shapes, palette and layout yes;
+  painterly lighting, reflections and prop density no. Proposed next step: rebuild the base
+  as the Home Hangar of image 01, after the owner confirms versions 10-12 look right in game.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.
