@@ -23,6 +23,7 @@ local PURPLE = Color3.fromRGB(190, 70, 255)
 local KIND_GLOW = {
 	runner = Color3.fromRGB(190, 255, 90),
 	brute = Color3.fromRGB(255, 80, 60),
+	boss = Color3.fromRGB(255, 190, 40),
 }
 -- Built-in Roblox sounds (no upload needed).
 local SOUND_SWING = "rbxasset://sounds/swordslash.wav"
@@ -234,9 +235,17 @@ local function nextPoint(pos: Vector3, target: Vector3): Vector3
 	return Vector3.new(plane + dir * 5, pos.Y, 0)
 end
 
-local function spawnOne()
+local function bossState(health: number, max: number)
+	local state = ReplicatedStorage:FindFirstChild("GameState")
+	if state then
+		state:SetAttribute("BossHealth", math.max(0, math.floor(health)))
+		state:SetAttribute("BossMax", math.floor(max))
+	end
+end
+
+local function spawnOne(forced: string?)
 	local wh = Config.WAREHOUSE
-	local kindName = rollKind()
+	local kindName = forced or rollKind()
 	local kind = Config.CREATURE_KINDS[kindName]
 	local glow = KIND_GLOW[kindName] or PURPLE
 	local model: Model
@@ -274,7 +283,13 @@ local function spawnOne()
 	model:SetAttribute("Speed", kind.speed)
 	model:SetAttribute("Damage", kind.damage)
 	model:SetAttribute("Scrap", kind.scrap)
-	model:SetAttribute("Reach", math.max(1, kind.scale))
+	model:SetAttribute("Reach", kind.reach or math.max(1, kind.scale))
+	if kindName == "boss" then
+		local health = model:GetAttribute("Health") :: number
+		model:SetAttribute("Boss", true)
+		model:SetAttribute("MaxHealth", health)
+		bossState(health, health)
+	end
 	model:SetAttribute("StunUntil", 0)
 
 	local flash = Instance.new("Highlight")
@@ -364,11 +379,15 @@ function Creatures.start(day: number)
 	for _ = 1, math.min(2 + math.floor(day / 3), 6) do
 		spawnOne()
 	end
+	if day % Config.BOSS_EVERY == 0 then
+		spawnOne("boss")
+	end
 end
 
 function Creatures.clear()
 	active = false
 	folder:ClearAllChildren()
+	bossState(0, 0)
 end
 
 -- Damages every creature near the position. Returns how many were hit.
@@ -389,6 +408,9 @@ function Creatures.hitNear(pos: Vector3, damage: number?): number
 				effect(at, SOUND_DEATH, "-" .. math.floor(dealt), Color3.fromRGB(255, 220, 90))
 				burst(at, color, 6 + reach * 4)
 				local scrap = Config.CREATURE_SCRAP * (creature:GetAttribute("Scrap") or 1)
+				if creature:GetAttribute("Boss") then
+					bossState(0, 0)
+				end
 				creature:Destroy()
 				if onKilled then
 					onKilled(scrap)
@@ -396,7 +418,10 @@ function Creatures.hitNear(pos: Vector3, damage: number?): number
 			else
 				effect(at, SOUND_HIT, "-" .. math.floor(dealt))
 				creature:SetAttribute("Health", health)
-				creature:SetAttribute("StunUntil", os.clock() + 0.35)
+				if creature:GetAttribute("Boss") then
+					bossState(health, creature:GetAttribute("MaxHealth") :: number)
+				end
+				creature:SetAttribute("StunUntil", os.clock() + (if creature:GetAttribute("Boss") then 0.1 else 0.35))
 				-- knock it back, away from the attacker
 				local away = Vector3.new(at.X - pos.X, 0, at.Z - pos.Z)
 				if away.Magnitude > 0.1 then

@@ -268,10 +268,12 @@ shopClose.Text = "X"
 shopClose.ZIndex = 6
 shopClose.Parent = shopPanel
 corner(shopClose, 20)
+local shopButtons: { TextButton } = {}
 for index, item in Config.SHOP do
 	local b = Instance.new("TextButton")
-	b.Position = UDim2.new(0.05, 0, 0.22 + (index - 1) * 0.25, 0)
-	b.Size = UDim2.new(0.9, 0, 0.21, 0)
+	b.Position = UDim2.new(0.05, 0, 0.17 + (index - 1) * 0.163, 0)
+	b.Size = UDim2.new(0.9, 0, 0.143, 0)
+	shopButtons[index] = b
 	b.BackgroundColor3 = Color3.fromRGB(126, 64, 160)
 	b.Font = Enum.Font.GothamBold
 	b.TextColor3 = Color3.new(1, 1, 1)
@@ -281,8 +283,8 @@ for index, item in Config.SHOP do
 	b.Parent = shopPanel
 	corner(b, 10)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 5)
+	pad.PaddingBottom = UDim.new(0, 5)
 	pad.PaddingLeft = UDim.new(0, 10)
 	pad.PaddingRight = UDim.new(0, 10)
 	pad.Parent = b
@@ -443,6 +445,22 @@ helpLanguage.Activated:Connect(function()
 	refreshHelp()
 end)
 
+-- Boss health bar, shown while a boss is alive.
+local bossBack = Instance.new("Frame")
+bossBack.AnchorPoint = Vector2.new(0.5, 0)
+bossBack.Position = UDim2.new(0.5, 0, 0, 100)
+bossBack.Size = UDim2.new(0.4, 0, 0, 18)
+bossBack.BackgroundColor3 = Color3.fromRGB(45, 30, 30)
+bossBack.Visible = false
+bossBack.Parent = gui
+corner(bossBack, 6)
+local bossFill = Instance.new("Frame")
+bossFill.Size = UDim2.fromScale(1, 1)
+bossFill.BackgroundColor3 = Color3.fromRGB(255, 170, 40)
+bossFill.Parent = bossBack
+corner(bossFill, 6)
+label({ Parent = bossBack, Size = UDim2.new(1, 0, 1, -2), Text = "BOSS", ZIndex = 2 })
+
 -- What to do right now, under the clock.
 local objective = label({
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -546,8 +564,25 @@ while true do
 
 	refreshPets()
 
+	for index, item in Config.SHOP do
+		local level = if item.level then state:GetAttribute(item.level) or 0 else 0
+		shopButtons[index].Text = if item.max and level >= item.max
+			then item.name .. "   -   MAX"
+			else item.name .. "   -   " .. item.cost * (level + 1) .. " scrap"
+	end
+
+	local bossMax = state:GetAttribute("BossMax") or 0
+	bossBack.Visible = bossMax > 0
+	if bossMax > 0 then
+		bossFill.Size = UDim2.fromScale(math.clamp((state:GetAttribute("BossHealth") or 0) / bossMax, 0, 1), 1)
+	end
+
 	if state:GetAttribute("Outcome") ~= "" then
 		objective.Text = ""
+	elseif state:GetAttribute("Leak") then
+		objective.Text = if thai
+			then "ออกซิเจนรั่ว: หาช่องสีแดงที่ผนังด้านใต้ของฐานแล้วกด Seal"
+			else "OXYGEN LEAK: find the red vent on the base's south wall and Seal it"
 	elseif night then
 		objective.Text = if thai
 			then "กลางคืน: เข้าใกล้เอเลี่ยนแล้วกด HIT"

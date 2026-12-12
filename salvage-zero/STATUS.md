@@ -109,11 +109,26 @@ _Last updated: 2026-12-12_
   pushed to the walls, one railing pair and nothing else removed. Offered but not done: a
   sun-style key light with shadows, and textured surfaces.
 
+- **Confirmed by the owner's screenshot (build 19):** opening a crate gives scrap ("+6 Scrap
+  +1 O2", SCRAP 20), the case lid swings open, the objective line and HOW TO PLAY button show.
+  His earlier "everything stays 0" was most likely the hold-to-open prompts; all prompts are
+  now one tap, and one Repair tap spends all usable scrap.
+- **Long gameplay batch (version 20, nothing in it seen in game yet)** after the owner said
+  "ทำแบบยาวๆให้สนุกได้เลย":
+  - Team upgrades at the trader for the current run: Sharper Blade (+8 damage) and Armor
+    Plating (+20 max health), 5 levels each, cost 15 x (level + 1).
+  - Boss on every 5th night (`Config.BOSS_EVERY`): giant gold crawler, 12x health, boss bar
+    on the HUD, 30 scrap.
+  - Daily events from day 2 (`Config.EVENT_*`): supply drop in the base (+25 scrap, +1
+    food), oxygen leak (base stops refilling O2 until the red vent on the south wall is
+    sealed), egg rush (4 eggs).
+  - Still unverified from version 16: creature kinds, sounds, knockback, the shop panel.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.
-- Random events (meteors, oxygen leak, survivor, alien egg, secret room, rogue
-  robots, trader ship) and a boss every 5 days.
+- Random events still missing: meteors, survivor, secret room, rogue robots, trader ship
+  (supply drop, oxygen leak and egg rush exist; the boss is a scaled crawler for now).
 - Permanent progression beyond pets (classes, suits, blueprints, mothership upgrades,
   creature codex).
 - Lobby / matchmaking for 1–4 players, monetization, retention hooks.

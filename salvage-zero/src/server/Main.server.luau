@@ -24,6 +24,11 @@ for name, value in
 		Ship = 0,
 		Outcome = "",
 		LastError = "",
+		WeaponLevel = 0,
+		ArmorLevel = 0,
+		BossHealth = 0,
+		BossMax = 0,
+		Leak = false,
 	}
 do
 	state:SetAttribute(name, value)
@@ -175,6 +180,92 @@ promptSpot(TRADER, "Trader", "Trade").Triggered:Connect(function(player)
 	shopRemote:FireClient(player)
 end)
 
+---------------------------------------------------------------- daily events
+-- Supply drop: a glowing case near the spawn pad, gone at nightfall.
+local supply = World.part({
+	Name = "SupplyDrop",
+	Size = Vector3.new(5, 4, 5),
+	Position = Vector3.new(8, -20, 30),
+	Color = Color3.fromRGB(255, 190, 60),
+	Material = Enum.Material.Neon,
+	CanCollide = false,
+})
+local supplyPrompt = Instance.new("ProximityPrompt")
+supplyPrompt.ObjectText = "Supply Drop"
+supplyPrompt.ActionText = "Open"
+supplyPrompt.HoldDuration = 0
+supplyPrompt.MaxActivationDistance = 12
+supplyPrompt.RequiresLineOfSight = false
+supplyPrompt.Enabled = false
+supplyPrompt.Parent = supply
+
+local function setSupply(shown: boolean)
+	supply.Position = Vector3.new(8, if shown then 2 else -20, 30)
+	supply.CanCollide = shown
+	supplyPrompt.Enabled = shown
+end
+supplyPrompt.Triggered:Connect(function(player)
+	if not supplyPrompt.Enabled then
+		return
+	end
+	setSupply(false)
+	add("Scrap", Config.SUPPLY_SCRAP)
+	add("Food", 1)
+	toast(nil, player.DisplayName .. " opened the supply drop: +" .. Config.SUPPLY_SCRAP .. " Scrap  +1 Food")
+end)
+
+-- Oxygen leak: a red vent on the base's south wall; the base stops refilling
+-- oxygen (and slowly loses it) until someone seals it.
+local leak = World.part({
+	Name = "LeakVent",
+	Size = Vector3.new(4, 4, 1),
+	Position = Vector3.new(-30, -20, Config.BASE.cz + Config.BASE.sz / 2 - 1.6),
+	Color = Color3.fromRGB(255, 60, 50),
+	Material = Enum.Material.Neon,
+	CanCollide = false,
+})
+local leakPrompt = Instance.new("ProximityPrompt")
+leakPrompt.ObjectText = "Oxygen Leak"
+leakPrompt.ActionText = "Seal"
+leakPrompt.HoldDuration = 0
+leakPrompt.MaxActivationDistance = 12
+leakPrompt.RequiresLineOfSight = false
+leakPrompt.Enabled = false
+leakPrompt.Parent = leak
+
+local function setLeak(on: boolean)
+	state:SetAttribute("Leak", on)
+	leak.Position = Vector3.new(leak.Position.X, if on then 4 else -20, leak.Position.Z)
+	leakPrompt.Enabled = on
+end
+leakPrompt.Triggered:Connect(function(player)
+	if state:GetAttribute("Leak") then
+		setLeak(false)
+		toast(nil, player.DisplayName .. " sealed the oxygen leak")
+	end
+end)
+
+-- Rolls the day's event. Returns how many eggs to spawn (nil = the usual number).
+local function rollEvent(day: number): number?
+	setSupply(false)
+	setLeak(false)
+	if day < 2 then
+		return nil
+	end
+	local r = math.random()
+	if r < Config.EVENT_SUPPLY then
+		setSupply(true)
+		toast(nil, "EVENT: a supply drop landed in the base")
+	elseif r < Config.EVENT_SUPPLY + Config.EVENT_LEAK then
+		setLeak(true)
+		toast(nil, "EVENT: OXYGEN LEAK - seal the red vent in the base")
+	elseif r < Config.EVENT_SUPPLY + Config.EVENT_LEAK + Config.EVENT_EGGS then
+		toast(nil, "EVENT: egg rush - four eggs in the Cargo Bay today")
+		return 4
+	end
+	return nil
+end
+
 local function refillCrates()
 	for _, crate in crates do
 		setCrateOpen(crate, false)
@@ -272,7 +363,10 @@ actionRemote.OnServerEvent:Connect(function(player, action, value)
 			return
 		end
 		lastAttack[player] = now
-		local damage = if Eggs.perk(player) == "ember" then Config.ATTACK_DAMAGE * 1.25 else Config.ATTACK_DAMAGE
+		local damage = Config.ATTACK_DAMAGE + (state:GetAttribute("WeaponLevel") :: number) * Config.WEAPON_BONUS
+		if Eggs.perk(player) == "ember" then
+			damage *= 1.25
+		end
 		Creatures.hitNear((root :: BasePart).Position, damage)
 	elseif action == "Buy" then
 		if ((root :: BasePart).Position - TRADER).Magnitude > 30 then
@@ -281,11 +375,23 @@ actionRemote.OnServerEvent:Connect(function(player, action, value)
 		end
 		for _, item in Config.SHOP do
 			if item.id == value then
-				if (state:GetAttribute("Scrap") :: number) < item.cost then
-					toast(player, "Need " .. item.cost .. " scrap")
+				local level = if item.level then state:GetAttribute(item.level) :: number else 0
+				if item.max and level >= item.max then
+					toast(player, "Already at the maximum level")
 					return
 				end
-				add("Scrap", -item.cost)
+				local cost = item.cost * (level + 1)
+				if (state:GetAttribute("Scrap") :: number) < cost then
+					toast(player, "Need " .. cost .. " scrap")
+					return
+				end
+				add("Scrap", -cost)
+				if item.level then
+					state:SetAttribute(item.level, level + 1)
+					if item.id == "armor" then
+						Eggs.refreshStats()
+					end
+				end
 				if item.id == "food" then
 					add("Food", 1)
 				elseif item.id == "o2" then
@@ -316,7 +422,11 @@ task.spawn(function()
 				local oxygen = player:GetAttribute("Oxygen") or 100
 				local hunger = player:GetAttribute("Hunger") or 100
 				if World.inBase((root :: BasePart).Position) then
-					oxygen += if night then Config.OXYGEN_REFILL_NIGHT else Config.OXYGEN_REFILL_DAY
+					if state:GetAttribute("Leak") then
+						oxygen -= Config.OXYGEN_DRAIN * 0.5
+					else
+						oxygen += if night then Config.OXYGEN_REFILL_NIGHT else Config.OXYGEN_REFILL_DAY
+					end
 				else
 					oxygen -= Config.OXYGEN_DRAIN * (if perk == "frost" then 0.75 else 1)
 				end
@@ -355,20 +465,30 @@ while true do
 	state:SetAttribute("Food", 2)
 	state:SetAttribute("Canisters", 1)
 	state:SetAttribute("Ship", 0)
+	state:SetAttribute("WeaponLevel", 0)
+	state:SetAttribute("ArmorLevel", 0)
+	Eggs.refreshStats()
 	Eggs.reset()
 
 	for day = 1, Config.TOTAL_DAYS do
 		state:SetAttribute("Day", day)
 		refillCrates()
-		Eggs.spawnDaily(day)
 		setLights(false)
 		toast(nil, "DAY " .. day .. " - explore and repair the ship")
+		task.wait(2.5)
+		Eggs.spawnDaily(day, rollEvent(day))
 		if not runPhase("Day", Config.DAY_LENGTH) then
 			break
 		end
 
 		setLights(true)
-		toast(nil, "NIGHT " .. day .. " - they are coming")
+		setSupply(false)
+		toast(
+			nil,
+			if day % Config.BOSS_EVERY == 0
+				then "NIGHT " .. day .. " - BOSS NIGHT"
+				else "NIGHT " .. day .. " - they are coming"
+		)
 		Creatures.start(day)
 		local survived = runPhase("Night", Config.NIGHT_LENGTH)
 		Creatures.clear()

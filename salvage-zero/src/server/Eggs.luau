@@ -92,7 +92,9 @@ local function applyStats(player: Player)
 	end
 	local perk = Eggs.perk(player)
 	hum.WalkSpeed = if perk == "void" then 19.2 else 16
-	local maxHealth = if perk == "crystal" then 130 else 100
+	local state = game:GetService("ReplicatedStorage"):FindFirstChild("GameState")
+	local armor = if state then (state:GetAttribute("ArmorLevel") or 0) else 0
+	local maxHealth = (if perk == "crystal" then 130 else 100) + armor * Config.ARMOR_BONUS
 	if hum.MaxHealth ~= maxHealth then
 		local wasFull = hum.Health >= hum.MaxHealth
 		hum.MaxHealth = maxHealth
@@ -121,6 +123,13 @@ local function refreshPet(player: Player)
 		end
 	end
 	applyStats(player)
+end
+
+-- Re-applies health and speed to everyone (after an armor upgrade or a new run).
+function Eggs.refreshStats()
+	for _, player in Players:GetPlayers() do
+		applyStats(player)
+	end
 end
 
 function Eggs.perk(player: Player): string?
@@ -338,7 +347,7 @@ local function clearWorldEggs()
 	end
 end
 
-function Eggs.spawnDaily(day: number)
+function Eggs.spawnDaily(day: number, count: number?)
 	clearWorldEggs()
 	local wh = Config.WAREHOUSE
 	local spots = {}
@@ -348,7 +357,7 @@ function Eggs.spawnDaily(day: number)
 		end
 	end
 	table.insert(spots, Vector3.new(wh.cx + 36, 0, 9))
-	for _ = 1, EGGS_PER_DAY do
+	for _ = 1, count or EGGS_PER_DAY do
 		local pos = table.remove(spots, math.random(1, #spots)) :: Vector3
 		task.spawn(spawnEgg, rollEgg(day), pos)
 	end
