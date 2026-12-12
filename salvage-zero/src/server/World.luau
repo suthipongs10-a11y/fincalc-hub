@@ -1,5 +1,7 @@
 -- Builds the station from code: base (zone 1), corridor, warehouse (zone 2).
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local World = {}
@@ -7,7 +9,13 @@ local World = {}
 local WALL_H = 14
 local WALL_T = 2
 
+local DARK = Color3.fromRGB(38, 42, 52)
+local LAMP_DAY = Color3.fromRGB(215, 235, 255)
+local LAMP_NIGHT = Color3.fromRGB(255, 70, 55)
+
 local folder: Folder
+local lamps: { { strip: Part, light: PointLight } } = {}
+local rng = Random.new(7)
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -25,49 +33,103 @@ local function part(props: { [string]: any }): Part
 end
 World.part = part
 
--- A wall running along X (north/south walls).
-local function wallX(x: number, z: number, len: number, color: Color3)
+local function neon(props: { [string]: any }): Part
+	props.Material = Enum.Material.Neon
+	props.CanCollide = false
+	props.CastShadow = false
+	return part(props)
+end
+
+-- One wall piece with a dark skirting and a glowing accent line.
+-- alongX: true when the wall runs along the X axis.
+local function wallPiece(center: Vector3, len: number, alongX: boolean, color: Color3, accent: Color3)
+	local function size(l: number, h: number, t: number): Vector3
+		return if alongX then Vector3.new(l, h, t) else Vector3.new(t, h, l)
+	end
+	part({ Name = "Wall", Size = size(len, WALL_H, WALL_T), Position = center, Color = color })
 	part({
-		Name = "Wall",
-		Size = Vector3.new(len, WALL_H, WALL_T),
-		Position = Vector3.new(x, WALL_H / 2, z),
-		Color = color,
+		Name = "Skirting",
+		Size = size(len, 1.6, WALL_T + 0.6),
+		Position = Vector3.new(center.X, 0.8, center.Z),
+		Color = DARK,
+	})
+	part({
+		Name = "Cap",
+		Size = size(len, 0.8, WALL_T + 0.6),
+		Position = Vector3.new(center.X, WALL_H + 0.4, center.Z),
+		Color = DARK,
+	})
+	neon({
+		Name = "Accent",
+		Size = size(len, 0.35, WALL_T + 0.3),
+		Position = Vector3.new(center.X, 8.5, center.Z),
+		Color = accent,
 	})
 end
 
--- A wall running along Z (east/west walls), optionally with a door gap centered on cz.
-local function wallZ(x: number, cz: number, len: number, color: Color3, door: boolean)
+local function wallX(x: number, z: number, len: number, color: Color3, accent: Color3)
+	wallPiece(Vector3.new(x, WALL_H / 2, z), len, true, color, accent)
+end
+
+local function wallZ(x: number, cz: number, len: number, color: Color3, accent: Color3, door: boolean)
 	if not door then
-		part({
-			Name = "Wall",
-			Size = Vector3.new(WALL_T, WALL_H, len),
-			Position = Vector3.new(x, WALL_H / 2, cz),
-			Color = color,
-		})
+		wallPiece(Vector3.new(x, WALL_H / 2, cz), len, false, color, accent)
 		return
 	end
 	local seg = (len - Config.DOOR_WIDTH) / 2
 	local offset = Config.DOOR_WIDTH / 2 + seg / 2
 	for _, sign in { -1, 1 } do
+		wallPiece(Vector3.new(x, WALL_H / 2, cz + sign * offset), seg, false, color, accent)
+		-- door post
 		part({
-			Name = "Wall",
-			Size = Vector3.new(WALL_T, WALL_H, seg),
-			Position = Vector3.new(x, WALL_H / 2, cz + sign * offset),
-			Color = color,
+			Name = "DoorPost",
+			Size = Vector3.new(WALL_T + 1, WALL_H, 1.2),
+			Position = Vector3.new(x, WALL_H / 2, cz + sign * (Config.DOOR_WIDTH / 2 + 0.6)),
+			Color = DARK,
 		})
 	end
-	-- door frame light
 	part({
+		Name = "DoorHeader",
+		Size = Vector3.new(WALL_T + 1, 2.5, Config.DOOR_WIDTH),
+		Position = Vector3.new(x, WALL_H - 1.25, cz),
+		Color = DARK,
+	})
+	neon({
 		Name = "DoorLight",
-		Size = Vector3.new(WALL_T + 0.4, 1, Config.DOOR_WIDTH),
-		Position = Vector3.new(x, WALL_H - 0.5, cz),
+		Size = Vector3.new(WALL_T + 1.3, 0.5, Config.DOOR_WIDTH - 1),
+		Position = Vector3.new(x, WALL_H - 2.7, cz),
 		Color = Color3.fromRGB(90, 220, 255),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
 	})
 end
 
-local function room(r, floorColor: Color3, wallColor: Color3, doorWest: boolean, doorEast: boolean)
+-- Overhead beam (rests on the walls) with hanging lamps. No full ceiling, so
+-- the phone camera can always see the player.
+local function lampBeam(x: number, cz: number, lenZ: number, lampZs: { number })
+	part({
+		Name = "Beam",
+		Size = Vector3.new(1.4, 1.4, lenZ),
+		Position = Vector3.new(x, WALL_H + 1.5, cz),
+		Color = DARK,
+		CanCollide = false,
+	})
+	for _, z in lampZs do
+		local strip = neon({
+			Name = "Lamp",
+			Size = Vector3.new(1.2, 0.4, 7),
+			Position = Vector3.new(x, WALL_H + 0.6, cz + z),
+			Color = LAMP_DAY,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = LAMP_DAY
+		light.Brightness = 1.3
+		light.Range = 38
+		light.Shadows = false
+		light.Parent = strip
+		table.insert(lamps, { strip = strip, light = light })
+	end
+end
+
+local function room(r, floorColor: Color3, wallColor: Color3, accent: Color3, doorWest: boolean, doorEast: boolean)
 	part({
 		Name = "Floor",
 		Size = Vector3.new(r.sx, 1, r.sz),
@@ -75,22 +137,23 @@ local function room(r, floorColor: Color3, wallColor: Color3, doorWest: boolean,
 		Color = floorColor,
 		Material = Enum.Material.DiamondPlate,
 	})
-	wallX(r.cx, r.cz - r.sz / 2, r.sx, wallColor)
-	wallX(r.cx, r.cz + r.sz / 2, r.sx, wallColor)
-	wallZ(r.cx - r.sx / 2, r.cz, r.sz, wallColor, doorWest)
-	wallZ(r.cx + r.sx / 2, r.cz, r.sz, wallColor, doorEast)
+	wallX(r.cx, r.cz - r.sz / 2, r.sx, wallColor, accent)
+	wallX(r.cx, r.cz + r.sz / 2, r.sx, wallColor, accent)
+	wallZ(r.cx - r.sx / 2, r.cz, r.sz, wallColor, accent, doorWest)
+	wallZ(r.cx + r.sx / 2, r.cz, r.sz, wallColor, accent, doorEast)
 end
 
 local function sign(text: string, position: Vector3, face: Enum.NormalId, color: Color3)
 	local p = part({
 		Name = "Sign",
-		Size = Vector3.new(0.5, 5, 18),
+		Size = Vector3.new(0.5, 4, 20),
 		Position = position,
-		Color = Color3.fromRGB(20, 22, 28),
+		Color = Color3.fromRGB(14, 16, 22),
 		CanCollide = false,
 	})
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
+	gui.LightInfluence = 0
 	gui.Parent = p
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -102,59 +165,207 @@ local function sign(text: string, position: Vector3, face: Enum.NormalId, color:
 	label.Parent = gui
 end
 
+-- Storage rack with boxes on it.
+local function rack(x: number, z: number)
+	local metal = Color3.fromRGB(70, 76, 88)
+	for _, dx in { -6.7, 6.7 } do
+		for _, dz in { -1.5, 1.5 } do
+			part({
+				Name = "RackPost",
+				Size = Vector3.new(0.6, 10, 0.6),
+				Position = Vector3.new(x + dx, 5, z + dz),
+				Color = metal,
+			})
+		end
+	end
+	local boxColors = {
+		Color3.fromRGB(176, 142, 96),
+		Color3.fromRGB(96, 112, 128),
+		Color3.fromRGB(60, 132, 128),
+		Color3.fromRGB(150, 76, 60),
+	}
+	for _, y in { 0.6, 3.6, 6.6, 9.8 } do
+		part({ Name = "RackShelf", Size = Vector3.new(14, 0.4, 3.6), Position = Vector3.new(x, y, z), Color = metal })
+		if y < 9 then
+			local bx = -5.5
+			while bx < 5 do
+				local w = rng:NextNumber(1.6, 3)
+				local h = rng:NextNumber(1.2, 2.4)
+				if rng:NextNumber() < 0.75 then
+					part({
+						Name = "Box",
+						Size = Vector3.new(w, h, 2.6),
+						Position = Vector3.new(x + bx + w / 2, y + 0.2 + h / 2, z),
+						Color = boxColors[rng:NextInteger(1, #boxColors)],
+						Material = Enum.Material.SmoothPlastic,
+						CanCollide = false,
+					})
+				end
+				bx += w + 0.5
+			end
+		end
+	end
+end
+
+-- Supply crate: dark metal box, orange lid, glowing band. Children follow the
+-- main part's open/closed state (see Main).
+function World.makeCrate(pos: Vector3): Part
+	local crate = part({
+		Name = "Crate",
+		Size = Vector3.new(4, 3.6, 4),
+		Position = Vector3.new(pos.X, 1.8, pos.Z),
+		Color = Color3.fromRGB(62, 70, 80),
+	})
+	part({
+		Name = "Lid",
+		Parent = crate,
+		Size = Vector3.new(4.4, 0.6, 4.4),
+		Position = Vector3.new(pos.X, 3.9, pos.Z),
+		Color = Color3.fromRGB(240, 150, 40),
+	})
+	neon({
+		Name = "Band",
+		Parent = crate,
+		Size = Vector3.new(4.15, 0.45, 4.15),
+		Position = Vector3.new(pos.X, 2.2, pos.Z),
+		Color = Color3.fromRGB(255, 180, 70),
+	})
+	for _, dx in { -1.9, 1.9 } do
+		for _, dz in { -1.9, 1.9 } do
+			part({
+				Name = "Corner",
+				Parent = crate,
+				Size = Vector3.new(0.5, 3.7, 0.5),
+				Position = Vector3.new(pos.X + dx, 1.85, pos.Z + dz),
+				Color = DARK,
+			})
+		end
+	end
+	return crate
+end
+
 local function buildShip(): Part
 	local model = Instance.new("Model")
 	model.Name = "Ship"
 	model.Parent = folder
-	local white = Color3.fromRGB(225, 228, 235)
+	local white = Color3.fromRGB(228, 232, 240)
+	local grey = Color3.fromRGB(74, 80, 92)
+	local orange = Color3.fromRGB(255, 120, 40)
+	local sx = -18
+
+	-- landing pad
+	part({
+		Name = "Pad",
+		Parent = model,
+		Size = Vector3.new(30, 0.2, 44),
+		Position = Vector3.new(sx, 0.1, -12),
+		Color = Color3.fromRGB(32, 36, 44),
+	})
+	for _, dx in { -14.5, 14.5 } do
+		neon({
+			Name = "PadLine",
+			Parent = model,
+			Size = Vector3.new(0.6, 0.1, 44),
+			Position = Vector3.new(sx + dx, 0.25, -12),
+			Color = Color3.fromRGB(255, 200, 40),
+		})
+	end
+
 	local body = part({
 		Name = "Body",
 		Parent = model,
 		Size = Vector3.new(12, 9, 24),
-		Position = Vector3.new(-18, 7.5, -14),
+		Position = Vector3.new(sx, 7.5, -10),
 		Color = white,
 	})
 	part({
-		Name = "Nose",
+		Name = "Stripe",
 		Parent = model,
-		Size = Vector3.new(9, 6, 8),
-		Position = Vector3.new(-18, 7.5, -30),
-		Color = Color3.fromRGB(255, 120, 40),
+		Size = Vector3.new(12.3, 1.4, 24.1),
+		Position = Vector3.new(sx, 5.2, -10),
+		Color = orange,
 	})
 	part({
+		Name = "Nose1",
+		Parent = model,
+		Size = Vector3.new(9.5, 7, 6),
+		Position = Vector3.new(sx, 7.2, -25),
+		Color = white,
+	})
+	part({
+		Name = "Nose2",
+		Parent = model,
+		Size = Vector3.new(6, 4.5, 4),
+		Position = Vector3.new(sx, 6.8, -30),
+		Color = orange,
+	})
+	neon({
 		Name = "Window",
 		Parent = model,
-		Size = Vector3.new(12.4, 3, 6),
-		Position = Vector3.new(-18, 9.5, -20),
+		Size = Vector3.new(12.4, 2.6, 7),
+		Position = Vector3.new(sx, 9.6, -17),
 		Color = Color3.fromRGB(90, 220, 255),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
 	})
-	for _, dx in { -5, 5 } do
+	part({
+		Name = "Fin",
+		Parent = model,
+		Size = Vector3.new(1, 6, 8),
+		Position = Vector3.new(sx, 15, -2),
+		Color = orange,
+	})
+	for _, side in { -1, 1 } do
+		part({
+			Name = "Wing",
+			Parent = model,
+			Size = Vector3.new(9, 1, 12),
+			Position = Vector3.new(sx + side * 10.5, 6, -3),
+			Color = white,
+		})
+		part({
+			Name = "WingTip",
+			Parent = model,
+			Size = Vector3.new(1, 3, 12),
+			Position = Vector3.new(sx + side * 15, 7, -3),
+			Color = orange,
+		})
 		part({
 			Name = "Engine",
 			Parent = model,
-			Size = Vector3.new(4, 4, 6),
-			Position = Vector3.new(-18 + dx, 6, 0),
-			Color = Color3.fromRGB(70, 75, 85),
+			Size = Vector3.new(4.5, 4.5, 7),
+			Position = Vector3.new(sx + side * 3.4, 7, 5),
+			Color = grey,
 		})
-		for _, dz in { -22, -6 } do
+		neon({
+			Name = "EngineGlow",
+			Parent = model,
+			Size = Vector3.new(3.4, 3.4, 0.6),
+			Position = Vector3.new(sx + side * 3.4, 7, 8.6),
+			Color = Color3.fromRGB(255, 150, 60),
+		})
+		for _, dz in { -19, -1 } do
 			part({
 				Name = "Leg",
 				Parent = model,
-				Size = Vector3.new(1.5, 3, 1.5),
-				Position = Vector3.new(-18 + dx, 1.5, dz),
-				Color = Color3.fromRGB(70, 75, 85),
+				Size = Vector3.new(1.4, 3, 1.4),
+				Position = Vector3.new(sx + side * 4.5, 1.6, dz),
+				Color = grey,
+			})
+			part({
+				Name = "Foot",
+				Parent = model,
+				Size = Vector3.new(3, 0.5, 3),
+				Position = Vector3.new(sx + side * 4.5, 0.45, dz),
+				Color = grey,
 			})
 		end
 	end
 
 	local board = Instance.new("BillboardGui")
 	board.Name = "Status"
-	board.Size = UDim2.fromOffset(220, 60)
-	board.StudsOffset = Vector3.new(0, 9, 0)
+	board.Size = UDim2.fromOffset(200, 50)
+	board.StudsOffset = Vector3.new(0, 11, 0)
 	board.AlwaysOnTop = true
-	board.MaxDistance = 120
+	board.MaxDistance = 55 -- only readable inside the base
 	board.Parent = body
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
@@ -172,10 +383,51 @@ local function buildShip(): Part
 	prompt.ObjectText = "Escape Ship"
 	prompt.ActionText = "Repair"
 	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 16
+	prompt.MaxActivationDistance = 18
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 	return body
+end
+
+local function buildSky()
+	local sky = Instance.new("Sky")
+	sky.StarCount = 5000
+	sky.CelestialBodiesShown = false
+	sky.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.5
+	bloom.Size = 22
+	bloom.Threshold = 1.4
+	bloom.Parent = Lighting
+
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Contrast = 0.08
+	grade.Saturation = 0.12
+	grade.TintColor = Color3.fromRGB(240, 246, 255)
+	grade.Parent = Lighting
+
+	-- A planet hanging outside the station.
+	part({
+		Name = "Planet",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(900, 900, 900),
+		Position = Vector3.new(260, 60, -1300),
+		Color = Color3.fromRGB(64, 124, 214),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CastShadow = false,
+	})
+	part({
+		Name = "Moon",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(120, 120, 120),
+		Position = Vector3.new(-520, 320, -900),
+		Color = Color3.fromRGB(186, 186, 196),
+		Material = Enum.Material.Slate,
+		CanCollide = false,
+		CastShadow = false,
+	})
 end
 
 -- Returns { shipBody = Part, cratePositions = { Vector3 } }
@@ -184,9 +436,20 @@ function World.build()
 	folder.Name = "Station"
 	folder.Parent = workspace
 
+	buildSky()
+
 	local base, wh = Config.BASE, Config.WAREHOUSE
-	room(base, Color3.fromRGB(70, 80, 95), Color3.fromRGB(120, 130, 145), false, true)
-	room(wh, Color3.fromRGB(75, 68, 60), Color3.fromRGB(110, 100, 90), true, false)
+	local cyan = Color3.fromRGB(80, 210, 255)
+	local amber = Color3.fromRGB(255, 176, 64)
+	room(base, Color3.fromRGB(96, 106, 124), Color3.fromRGB(150, 160, 176), cyan, false, true)
+	room(wh, Color3.fromRGB(104, 96, 86), Color3.fromRGB(140, 130, 118), amber, true, false)
+
+	for _, x in { -20, 0, 20 } do
+		lampBeam(x, base.cz, base.sz, { -20, 0, 20 })
+	end
+	for _, x in { wh.cx - 36, wh.cx - 12, wh.cx + 12, wh.cx + 36 } do
+		lampBeam(x, wh.cz, wh.sz, { -25, 0, 25 })
+	end
 
 	-- Corridor between the two door planes.
 	local x1, x2 = Config.DOOR_PLANES[1], Config.DOOR_PLANES[2]
@@ -197,43 +460,62 @@ function World.build()
 		Name = "Floor",
 		Size = Vector3.new(len, 1, half * 2),
 		Position = Vector3.new(cx, -0.5, 0),
-		Color = Color3.fromRGB(55, 60, 70),
+		Color = Color3.fromRGB(78, 84, 98),
 		Material = Enum.Material.DiamondPlate,
 	})
-	wallX(cx, -half, len, Color3.fromRGB(95, 100, 110))
-	wallX(cx, half, len, Color3.fromRGB(95, 100, 110))
+	wallX(cx, -half, len - WALL_T, Color3.fromRGB(120, 126, 140), cyan)
+	wallX(cx, half, len - WALL_T, Color3.fromRGB(120, 126, 140), cyan)
+	lampBeam(cx - 9, 0, half * 2, { 0 })
+	lampBeam(cx + 9, 0, half * 2, { 0 })
 
-	sign("ZONE 1  BASE", Vector3.new(x1 - 1.5, 10, -16), Enum.NormalId.Left, Color3.fromRGB(110, 255, 140))
-	sign("ZONE 2  WAREHOUSE", Vector3.new(x2 + 1.5, 10, -16), Enum.NormalId.Right, Color3.fromRGB(110, 255, 140))
+	-- Guide lines on the floor from the base to the warehouse.
+	for _, z in { -5, 5 } do
+		part({
+			Name = "GuideLine",
+			Size = Vector3.new(96, 0.1, 0.7),
+			Position = Vector3.new(48, 0.05, z),
+			Color = Color3.fromRGB(255, 200, 40),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	end
+
+	sign("ZONE 1  -  BASE", Vector3.new(x1 - 1.6, 11, -18), Enum.NormalId.Left, Color3.fromRGB(110, 255, 140))
+	sign("ZONE 2  -  WAREHOUSE", Vector3.new(x2 + 1.6, 11, -18), Enum.NormalId.Right, Color3.fromRGB(255, 200, 90))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.Position = Vector3.new(8, 0.5, 14)
+	spawn.Size = Vector3.new(10, 0.4, 10)
+	spawn.Position = Vector3.new(8, 0.2, 16)
 	spawn.Color = Color3.fromRGB(90, 220, 255)
 	spawn.Material = Enum.Material.Neon
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = folder
 
-	-- Warehouse shelves (cover) and crate spots between them.
+	-- Warehouse racks (cover) and crate spots between them.
 	local cratePositions = {}
 	for row = -1, 1 do
 		for col = 0, 3 do
 			local x = wh.cx - 30 + col * 22
-			local z = row * 24
+			local z = row * 26
 			if row ~= 0 then
-				part({
-					Name = "Shelf",
-					Size = Vector3.new(14, 9, 3),
-					Position = Vector3.new(x, 4.5, z),
-					Color = Color3.fromRGB(60, 62, 70),
-				})
+				rack(x, z)
 			end
-			table.insert(cratePositions, Vector3.new(x, 2, z + (row == 0 and 0 or -row * 6)))
+			table.insert(cratePositions, Vector3.new(x, 2, z + (if row == 0 then 0 else -row * 7)))
 		end
 	end
 
 	return { shipBody = buildShip(), cratePositions = cratePositions }
+end
+
+-- Station lamps: white by day, dim red emergency light at night.
+function World.setNight(night: boolean)
+	local color = if night then LAMP_NIGHT else LAMP_DAY
+	local info = TweenInfo.new(3)
+	for _, lamp in lamps do
+		TweenService:Create(lamp.strip, info, { Color = color }):Play()
+		TweenService:Create(lamp.light, info, { Color = color, Brightness = if night then 0.7 else 1.3 }):Play()
+	end
 end
 
 function World.inBase(pos: Vector3): boolean

@@ -61,6 +61,15 @@ local function spawnOne()
 	light.Color = p.Color
 	light.Range = 14
 	light.Parent = p
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new(Color3.fromRGB(220, 140, 255))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.9, 0)
+	sparks.Lifetime = NumberRange.new(0.5, 0.9)
+	sparks.Rate = 22
+	sparks.Speed = NumberRange.new(2, 5)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Parent = p
 	p.Parent = folder
 end
 

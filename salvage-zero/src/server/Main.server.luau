@@ -67,11 +67,12 @@ Players.RespawnTime = 6
 
 local world = World.build()
 
-local AMBIENT_DAY = Color3.fromRGB(165, 172, 185)
-local AMBIENT_NIGHT = Color3.fromRGB(70, 32, 40)
+local AMBIENT_DAY = Color3.fromRGB(150, 156, 170)
+local AMBIENT_NIGHT = Color3.fromRGB(58, 30, 36)
 
 local function setLights(night: boolean)
 	local color = if night then AMBIENT_NIGHT else AMBIENT_DAY
+	World.setNight(night)
 	TweenService:Create(Lighting, TweenInfo.new(3), { Ambient = color, OutdoorAmbient = color }):Play()
 end
 Lighting.Ambient = AMBIENT_DAY
@@ -82,8 +83,14 @@ local crates: { Part } = {}
 
 local function setCrateOpen(crate: Part, open: boolean)
 	crate:SetAttribute("Open", open)
-	crate.Transparency = if open then 0.75 else 0
+	crate.Transparency = if open then 0.8 else 0
 	crate.CanCollide = not open
+	for _, child in crate:GetChildren() do
+		if child:IsA("BasePart") then
+			child.Transparency = if open then 0.8 else 0
+			child.CanCollide = not open
+		end
+	end
 	local prompt = crate:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
 		prompt.Enabled = not open
@@ -91,13 +98,7 @@ local function setCrateOpen(crate: Part, open: boolean)
 end
 
 for _, pos in world.cratePositions do
-	local crate = World.part({
-		Name = "Crate",
-		Size = Vector3.new(4, 4, 4),
-		Position = pos,
-		Color = Color3.fromRGB(230, 150, 40),
-		Material = Enum.Material.WoodPlanks,
-	})
+	local crate = World.makeCrate(pos)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = "Supply Crate"
 	prompt.ActionText = "Open"

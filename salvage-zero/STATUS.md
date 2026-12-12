@@ -5,7 +5,7 @@ _Last updated: 2026-12-12_
 ## Done
 
 - Pipeline: Rojo build + Open Cloud upload works; owner tests on iPhone.
-- **Slice 1 uploaded (place version 6), not yet play-tested by the owner:**
+- **Slice 1 play-tested by the owner on iPhone (version 6): loads, HUD and crates work.**
   - Zone 1 base + corridor + Zone 2 warehouse, built from code.
   - Day/night loop (150 s day, 90 s night, 30 days), station lights dim at night.
   - Oxygen (drains outside the base, refills inside) and hunger; team stock of
@@ -14,6 +14,10 @@ _Last updated: 2026-12-12_
   - Ship repair (10 scrap = 1%), launch at 100% = win; day 30 ends = lose; auto restart.
   - Night creatures that chase through the doors; HIT button to fight; +2 scrap per kill.
   - Phone HUD and an on-screen error overlay.
+- **Art pass 1 uploaded (version 7), not yet seen by the owner:** ceiling lamp beams with
+  point lights (red at night), wall trims and neon accents, door frames, storage racks,
+  metal crates, bigger ship with landing pad, planet and moon, bloom and color grading.
+  Fixes from the owner's screenshots: map too dark by day; ship label showed through walls.
 
 ## Not built yet (from the owner's design)
 
