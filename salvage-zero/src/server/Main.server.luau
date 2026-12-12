@@ -67,8 +67,8 @@ Players.RespawnTime = 6
 
 local world = World.build()
 
-local AMBIENT_DAY = Color3.fromRGB(150, 156, 170)
-local AMBIENT_NIGHT = Color3.fromRGB(58, 30, 36)
+local AMBIENT_DAY = Color3.fromRGB(92, 98, 110)
+local AMBIENT_NIGHT = Color3.fromRGB(44, 24, 30)
 
 local function setLights(night: boolean)
 	local color = if night then AMBIENT_NIGHT else AMBIENT_DAY

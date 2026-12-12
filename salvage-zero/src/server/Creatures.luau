@@ -1,7 +1,8 @@
 -- Night creatures: simple kinematic chasers that route through the doors.
+-- Each creature is a Model of anchored parts, moved with PivotTo.
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local InsertService = game:GetService("InsertService")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 
@@ -18,7 +19,7 @@ local CRAWLER_ASSET_ID = 100719675920821
 local CRAWLER_LENGTH = 7 -- studs, longest side
 local PURPLE = Color3.fromRGB(190, 70, 255)
 
-local template: Part? = nil -- invisible root with the mesh parts welded to it
+local template: Model? = nil
 local templateY = 2.6
 
 local function report(message: string)
@@ -36,13 +37,23 @@ local function paint(mesh: MeshPart)
 		mesh.Color = Color3.fromRGB(130, 255, 130)
 		mesh.Material = Enum.Material.Neon
 	elseif string.find(name, "spike") then
-		mesh.Color = Color3.fromRGB(235, 100, 255)
-		mesh.Material = Enum.Material.Neon
+		mesh.Color = Color3.fromRGB(225, 90, 245)
 	elseif string.find(name, "leg") then
 		mesh.Color = Color3.fromRGB(58, 30, 88)
 	else
 		mesh.Color = Color3.fromRGB(124, 54, 176)
 	end
+end
+
+local function makeRoot(size: Vector3, visible: boolean): Part
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = size
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.Transparency = if visible then 0 else 1
+	return root
 end
 
 local function loadTemplate()
@@ -53,60 +64,46 @@ local function loadTemplate()
 		report("Crawler model failed to load: " .. tostring(result))
 		return
 	end
-	local holder = Instance.new("Model")
-	local meshes: { MeshPart } = {}
+	local model = Instance.new("Model")
+	model.Name = "Creature"
+	local count = 0
 	for _, d in (result :: Instance):GetDescendants() do
 		if d:IsA("MeshPart") then
-			table.insert(meshes, d)
+			count += 1
+			paint(d)
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.Parent = model
 		end
 	end
-	if #meshes == 0 then
+	if count == 0 then
 		report("Crawler model has no meshes")
 		return
 	end
-	for _, mesh in meshes do
-		mesh.Anchored = true
-		mesh.Parent = holder
-	end
-	local _, size = holder:GetBoundingBox()
-	holder:ScaleTo(CRAWLER_LENGTH / math.max(size.X, size.Y, size.Z))
-	local boxCFrame, boxSize = holder:GetBoundingBox()
-
-	local root = Instance.new("Part")
-	root.Name = "Creature"
-	root.Size = Vector3.new(4, 3, 4)
-	root.Transparency = 1
-	root.Anchored = true
-	root.CanCollide = false
+	local _, size = model:GetBoundingBox()
+	model:ScaleTo(CRAWLER_LENGTH / math.max(size.X, size.Y, size.Z))
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	local root = makeRoot(Vector3.new(3, 2, 3), false)
 	root.CFrame = CFrame.new(boxCFrame.Position)
-	for _, mesh in meshes do
-		paint(mesh)
-		mesh.Anchored = false
-		mesh.CanCollide = false
-		mesh.CanQuery = false
-		mesh.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = root
-		weld.Part1 = mesh
-		weld.Parent = mesh
-		mesh.Parent = root
-	end
-	holder:Destroy()
+	root.Parent = model
+	model.PrimaryPart = root
 	templateY = boxSize.Y / 2 + 0.15
-	template = root
+	template = model
 
 	-- Display specimen in the base, so the model can be reviewed in daylight.
 	local stand = Instance.new("Part")
 	stand.Name = "SpecimenStand"
 	stand.Anchored = true
-	stand.Size = Vector3.new(9, 1, 9)
+	stand.Size = Vector3.new(10, 1, 10)
 	stand.Position = Vector3.new(22, 0.5, -24)
 	stand.Color = Color3.fromRGB(38, 42, 52)
 	stand.Material = Enum.Material.Metal
 	stand.Parent = workspace
-	local specimen = root:Clone()
+	local specimen = model:Clone()
 	specimen.Name = "Specimen"
-	specimen.CFrame = CFrame.lookAt(Vector3.new(22, 1 + templateY, -24), Vector3.new(8, 1 + templateY, 16))
+	local at = Vector3.new(22, 1 + templateY, -24)
+	specimen:PivotTo(CFrame.lookAt(at, Vector3.new(8, at.Y, 16)))
 	specimen.Parent = workspace
 end
 
@@ -145,24 +142,26 @@ end
 
 local function spawnOne()
 	local wh = Config.WAREHOUSE
-	local p: Part
+	local model: Model
 	local y = 2.6
 	if template then
-		p = template:Clone()
+		model = template:Clone()
 		y = templateY
 	else
-		-- fallback when the model could not be loaded
-		p = Instance.new("Part")
-		p.Name = "Creature"
-		p.Shape = Enum.PartType.Ball
-		p.Size = Vector3.new(4.5, 4.5, 4.5)
-		p.Material = Enum.Material.Neon
-		p.Color = PURPLE
-		p.Anchored = true
-		p.CanCollide = false
+		-- fallback when the model could not be loaded: a glowing ball
+		model = Instance.new("Model")
+		model.Name = "Creature"
+		local ball = makeRoot(Vector3.new(4.5, 4.5, 4.5), true)
+		ball.Shape = Enum.PartType.Ball
+		ball.Material = Enum.Material.Neon
+		ball.Color = PURPLE
+		ball.Parent = model
+		model.PrimaryPart = ball
 	end
-	p.CFrame = CFrame.new(wh.cx + math.random(-10, 40), y, wh.cz + math.random(-wh.sz / 2 + 6, wh.sz / 2 - 6))
-	p:SetAttribute("Health", Config.CREATURE_HEALTH + dayNumber * 3)
+	local root = model.PrimaryPart :: BasePart
+	model:PivotTo(CFrame.new(wh.cx + math.random(-10, 40), y, wh.cz + math.random(-wh.sz / 2 + 6, wh.sz / 2 - 6)))
+	model:SetAttribute("Health", Config.CREATURE_HEALTH + dayNumber * 3)
+
 	local flash = Instance.new("Highlight")
 	flash.Name = "Flash"
 	flash.FillColor = Color3.new(1, 1, 1)
@@ -170,21 +169,14 @@ local function spawnOne()
 	flash.OutlineColor = PURPLE
 	flash.OutlineTransparency = 0.35
 	flash.DepthMode = Enum.HighlightDepthMode.Occluded
-	flash.Parent = p
+	flash.Parent = model
+
 	local light = Instance.new("PointLight")
 	light.Color = PURPLE
-	light.Range = 14
-	light.Parent = p
-	local sparks = Instance.new("ParticleEmitter")
-	sparks.Color = ColorSequence.new(Color3.fromRGB(220, 140, 255))
-	sparks.LightEmission = 1
-	sparks.Size = NumberSequence.new(0.9, 0)
-	sparks.Lifetime = NumberRange.new(0.5, 0.9)
-	sparks.Rate = 10
-	sparks.Speed = NumberRange.new(2, 5)
-	sparks.SpreadAngle = Vector2.new(180, 180)
-	sparks.Parent = p
-	p.Parent = folder
+	light.Range = 12
+	light.Brightness = 0.8
+	light.Parent = root
+	model.Parent = folder
 end
 
 local function maxCount(): number
@@ -209,8 +201,8 @@ function Creatures.init(killedCallback: () -> ())
 		local speed = 11 + dayNumber * 0.3
 		local now = os.clock()
 		for _, c in folder:GetChildren() do
-			local creature = c :: Part
-			local pos = creature.Position
+			local creature = c :: Model
+			local pos = creature:GetPivot().Position
 			local best: BasePart? = nil
 			local bestDist = math.huge
 			for _, root in roots do
@@ -221,12 +213,10 @@ function Creatures.init(killedCallback: () -> ())
 			end
 			if best then
 				local target = Vector3.new(best.Position.X, pos.Y, best.Position.Z)
-				local goal = nextPoint(pos, target)
-				local delta = goal - pos
+				local delta = nextPoint(pos, target) - pos
 				if delta.Magnitude > 0.5 then
-					-- CFrame (not Position) so the welded mesh parts follow, and it faces its heading.
 					local newPos = pos + delta.Unit * math.min(speed * dt, delta.Magnitude)
-					creature.CFrame = CFrame.lookAt(newPos, newPos + delta.Unit)
+					creature:PivotTo(CFrame.lookAt(newPos, newPos + delta.Unit))
 				end
 				if bestDist <= Config.CREATURE_HIT_RANGE then
 					local player = Players:GetPlayerFromCharacter(best.Parent)
@@ -269,8 +259,8 @@ end
 function Creatures.hitNear(pos: Vector3): number
 	local hits = 0
 	for _, c in folder:GetChildren() do
-		local creature = c :: Part
-		if (creature.Position - pos).Magnitude <= Config.ATTACK_RANGE then
+		local creature = c :: Model
+		if (creature:GetPivot().Position - pos).Magnitude <= Config.ATTACK_RANGE then
 			hits += 1
 			local health = (creature:GetAttribute("Health") :: number) - Config.ATTACK_DAMAGE
 			if health <= 0 then

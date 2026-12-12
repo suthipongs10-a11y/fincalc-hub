@@ -10,7 +10,7 @@ local WALL_H = 14
 local WALL_T = 2
 
 local DARK = Color3.fromRGB(38, 42, 52)
-local LAMP_DAY = Color3.fromRGB(215, 235, 255)
+local LAMP_DAY = Color3.fromRGB(190, 210, 230)
 local LAMP_NIGHT = Color3.fromRGB(255, 70, 55)
 
 local folder: Folder
@@ -121,8 +121,8 @@ local function lampBeam(x: number, cz: number, lenZ: number, lampZs: { number })
 		})
 		local light = Instance.new("PointLight")
 		light.Color = LAMP_DAY
-		light.Brightness = 1.3
-		light.Range = 38
+		light.Brightness = 0.55
+		light.Range = 34
 		light.Shadows = false
 		light.Parent = strip
 		table.insert(lamps, { strip = strip, light = light })
@@ -154,6 +154,8 @@ local function sign(text: string, position: Vector3, face: Enum.NormalId, color:
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(500, 100)
 	gui.Parent = p
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -248,7 +250,7 @@ local function buildShip(): Part
 	local model = Instance.new("Model")
 	model.Name = "Ship"
 	model.Parent = folder
-	local white = Color3.fromRGB(228, 232, 240)
+	local white = Color3.fromRGB(196, 202, 212)
 	local grey = Color3.fromRGB(74, 80, 92)
 	local orange = Color3.fromRGB(255, 120, 40)
 	local sx = -18
@@ -362,10 +364,10 @@ local function buildShip(): Part
 
 	local board = Instance.new("BillboardGui")
 	board.Name = "Status"
-	board.Size = UDim2.fromOffset(200, 50)
-	board.StudsOffset = Vector3.new(0, 11, 0)
-	board.AlwaysOnTop = true
-	board.MaxDistance = 55 -- only readable inside the base
+	board.Size = UDim2.fromScale(12, 3) -- in studs, so it shrinks with distance
+	board.StudsOffset = Vector3.new(0, 12, 0)
+	board.AlwaysOnTop = false
+	board.MaxDistance = 90
 	board.Parent = body
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
@@ -396,15 +398,15 @@ local function buildSky()
 	sky.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.5
-	bloom.Size = 22
-	bloom.Threshold = 1.4
+	bloom.Intensity = 0.12
+	bloom.Size = 14
+	bloom.Threshold = 2.4
 	bloom.Parent = Lighting
 
 	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Contrast = 0.08
-	grade.Saturation = 0.12
-	grade.TintColor = Color3.fromRGB(240, 246, 255)
+	grade.Contrast = 0.04
+	grade.Saturation = 0.05
+	grade.TintColor = Color3.fromRGB(255, 255, 255)
 	grade.Parent = Lighting
 
 	-- A planet hanging outside the station.
@@ -441,8 +443,8 @@ function World.build()
 	local base, wh = Config.BASE, Config.WAREHOUSE
 	local cyan = Color3.fromRGB(80, 210, 255)
 	local amber = Color3.fromRGB(255, 176, 64)
-	room(base, Color3.fromRGB(96, 106, 124), Color3.fromRGB(150, 160, 176), cyan, false, true)
-	room(wh, Color3.fromRGB(104, 96, 86), Color3.fromRGB(140, 130, 118), amber, true, false)
+	room(base, Color3.fromRGB(70, 78, 94), Color3.fromRGB(104, 112, 128), cyan, false, true)
+	room(wh, Color3.fromRGB(78, 72, 66), Color3.fromRGB(100, 94, 86), amber, true, false)
 
 	for _, x in { -20, 0, 20 } do
 		lampBeam(x, base.cz, base.sz, { -20, 0, 20 })
@@ -463,8 +465,8 @@ function World.build()
 		Color = Color3.fromRGB(78, 84, 98),
 		Material = Enum.Material.DiamondPlate,
 	})
-	wallX(cx, -half, len - WALL_T, Color3.fromRGB(120, 126, 140), cyan)
-	wallX(cx, half, len - WALL_T, Color3.fromRGB(120, 126, 140), cyan)
+	wallX(cx, -half, len - WALL_T, Color3.fromRGB(92, 98, 112), cyan)
+	wallX(cx, half, len - WALL_T, Color3.fromRGB(92, 98, 112), cyan)
 	lampBeam(cx - 9, 0, half * 2, { 0 })
 	lampBeam(cx + 9, 0, half * 2, { 0 })
 
@@ -487,8 +489,8 @@ function World.build()
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(10, 0.4, 10)
 	spawn.Position = Vector3.new(8, 0.2, 16)
-	spawn.Color = Color3.fromRGB(90, 220, 255)
-	spawn.Material = Enum.Material.Neon
+	spawn.Color = Color3.fromRGB(50, 120, 150)
+	spawn.Material = Enum.Material.Metal
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = folder
 
@@ -514,7 +516,7 @@ function World.setNight(night: boolean)
 	local info = TweenInfo.new(3)
 	for _, lamp in lamps do
 		TweenService:Create(lamp.strip, info, { Color = color }):Play()
-		TweenService:Create(lamp.light, info, { Color = color, Brightness = if night then 0.7 else 1.3 }):Play()
+		TweenService:Create(lamp.light, info, { Color = color, Brightness = if night then 0.45 else 0.55 }):Play()
 	end
 end
 
