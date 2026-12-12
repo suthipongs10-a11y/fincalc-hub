@@ -346,7 +346,7 @@ function Eggs.spawnDaily(day: number)
 			table.insert(spots, Vector3.new(wh.cx + dx, 0, z))
 		end
 	end
-	table.insert(spots, Vector3.new(wh.cx + 44, 0, 8))
+	table.insert(spots, Vector3.new(wh.cx + 36, 0, 9))
 	for _ = 1, EGGS_PER_DAY do
 		local pos = table.remove(spots, math.random(1, #spots)) :: Vector3
 		task.spawn(spawnEgg, rollEgg(day), pos)

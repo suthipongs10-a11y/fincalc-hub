@@ -542,7 +542,46 @@ function World.build()
 	end
 
 	sign("ZONE 1  -  BASE", Vector3.new(x1 - 1.6, 11, -18), Enum.NormalId.Left, Color3.fromRGB(110, 255, 140))
-	sign("ZONE 2  -  WAREHOUSE", Vector3.new(x2 + 1.6, 11, -18), Enum.NormalId.Right, Color3.fromRGB(255, 200, 90))
+	-- Hazard stripes across both doorways.
+	for _, x in { x1 - 2.5, x2 + 2.5 } do
+		for i = 0, 11 do
+			part({
+				Name = "Hazard",
+				Size = Vector3.new(1.6, 0.1, 1),
+				Position = Vector3.new(x, 0.06, -5.5 + i),
+				Color = if i % 2 == 0 then Color3.fromRGB(240, 190, 40) else Color3.fromRGB(28, 30, 36),
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+			})
+		end
+	end
+	-- Warehouse pillars with an orange band and a cyan light.
+	for _, x in { wh.cx - 33, wh.cx - 11, wh.cx + 11, wh.cx + 33 } do
+		for _, z in { -wh.sz / 2 + 2.4, wh.sz / 2 - 2.4 } do
+			part({
+				Name = "Pillar",
+				Size = Vector3.new(3, WALL_H + 1, 3),
+				Position = Vector3.new(x, (WALL_H + 1) / 2, z),
+				Color = Color3.fromRGB(96, 94, 92),
+			})
+			part({
+				Name = "PillarBand",
+				Size = Vector3.new(3.2, 1.6, 3.2),
+				Position = Vector3.new(x, 10.5, z),
+				Color = ORANGE,
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+			})
+			neon({
+				Name = "PillarLight",
+				Size = Vector3.new(0.8, 2.2, 3.15),
+				Position = Vector3.new(x, 7, z),
+				Color = cyan,
+			})
+		end
+	end
+
+	sign("ZONE 2  -  CARGO BAY", Vector3.new(x2 + 1.6, 11, -18), Enum.NormalId.Right, Color3.fromRGB(255, 200, 90))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
@@ -690,11 +729,56 @@ function World.decorate(crates: { Part })
 		Models.place("cone", at(c[1], c[2]), folder)
 	end
 
-	-- Warehouse props.
+	-- Warehouse dressed as the Cargo Bay (art/concept/02): stacked containers along
+	-- the end walls, a gantry crane whose claw travels, a tipped forklift.
 	local wh = Config.WAREHOUSE
 	local west, east = wh.cx - wh.sx / 2, wh.cx + wh.sx / 2
-	Models.place("container", at(west + 6, -22), folder, true)
-	Models.place("container", at(west + 6, 22, 180), folder, true)
+	local rust = Color3.fromRGB(196, 84, 44)
+	local teal = Color3.fromRGB(46, 128, 126)
+	local red = Color3.fromRGB(150, 52, 46)
+	for _, c in
+		{
+			{ west + 5, -23, 0, rust },
+			{ west + 5, -23, 6.1, teal },
+			{ west + 5, 23, 0, teal },
+			{ east - 4.5, -24, 0, rust },
+			{ east - 4.5, -24, 6.1, red },
+			{ east - 4.5, -8, 0, teal },
+			{ east - 4.5, 24, 0, red },
+			{ east - 4.5, 24, 6.1, rust },
+		}
+	do
+		Models.place("cargo", up(at(c[1], c[2], if c[3] > 0 then 180 else 0), c[3]), folder, c[3] == 0, c[4])
+	end
+	Models.place("forklift", at(wh.cx + 14, 10, 90), folder, true)
+	Models.place("barrier", at(west + 10, -11), folder, true)
+	Models.place("barrier", at(west + 10, 11), folder, true)
+	Models.place("beacon", at(wh.cx - 8, -10), folder, true)
+	Models.place("beacon", at(wh.cx + 14, -10), folder, true)
+	local pedestalAt = at(wh.cx - 8, 10)
+	local floating: Model? = nil
+	if Models.place("pedestal", pedestalAt, folder, true) then
+		floating = Models.place("canister", up(pedestalAt, 2.2), folder)
+	end
+
+	local beamZ, beamY = -9.5, 13
+	part({
+		Name = "GantryBeam",
+		Size = Vector3.new(wh.sx - 2, 1.6, 1.8),
+		Position = Vector3.new(wh.cx, beamY, beamZ),
+		Color = Color3.fromRGB(226, 166, 30),
+		CanCollide = false,
+	})
+	for _, x in { west + 1.5, east - 1.5 } do
+		part({
+			Name = "GantryEnd",
+			Size = Vector3.new(1.2, 3, 3),
+			Position = Vector3.new(x, beamY, beamZ),
+			Color = DARK,
+			CanCollide = false,
+		})
+	end
+	local claw = Models.place("claw", CFrame.new(wh.cx, beamY - 7.8, beamZ), folder)
 	for _, b in
 		{
 			{ west + 4, -36, 0 },
@@ -718,6 +802,13 @@ function World.decorate(crates: { Part })
 					* CFrame.new(0, 0.15 + math.sin(t * 2) * 0.12, 0)
 					* CFrame.Angles(0, math.sin(t * 0.7) * 0.35, 0)
 			)
+		end
+		if claw then
+			-- travels the length of the beam and back, about once a minute
+			claw:PivotTo(CFrame.new(wh.cx + math.sin(t * 0.1) * (wh.sx / 2 - 8), beamY - 7.8, beamZ))
+		end
+		if floating then
+			floating:PivotTo(up(pedestalAt, 2.2 + math.sin(t * 1.6) * 0.3) * CFrame.Angles(0, t * 0.6, 0))
 		end
 		if load then
 			load:PivotTo(up(craneAt, 2.5 + math.sin(t * 0.9) * 0.25) * CFrame.Angles(0, math.sin(t * 0.5) * 0.3, 0))

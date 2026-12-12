@@ -27,6 +27,12 @@ local ASSETS = {
 	cone = { id = 108347951181787, size = 1.8 },
 	banner = { id = 122602204453644, size = 8.7 },
 	planet = { id = 135128373285216, size = 1400 },
+	cargo = { id = 128192102498732, size = 14.1 }, -- art/cargo.py
+	claw = { id = 125605051992758, size = 7 },
+	forklift = { id = 110170275456145, size = 10.6 },
+	barrier = { id = 104429783297626, size = 8 },
+	pedestal = { id = 79691403706739, size = 5.2 },
+	beacon = { id = 96392890221937, size = 4.6 },
 	crate = { id = 100195408195421, size = 4.2 },
 	tanks = { id = 74526032869472, size = 7.2 },
 	console = { id = 133991495378011, size = 5.2 },
@@ -116,13 +122,21 @@ function Models.get(name: string): Model?
 end
 
 -- Places a copy standing at `cframe`. With `solid`, adds an invisible box to bump into.
-function Models.place(name: string, cframe: CFrame, parent: Instance, solid: boolean?): Model?
+-- `tint` recolors the parts named Tint_*.
+function Models.place(name: string, cframe: CFrame, parent: Instance, solid: boolean?, tint: Color3?): Model?
 	local template = Models.get(name)
 	if not template then
 		return nil
 	end
 	local model = template:Clone()
 	model:PivotTo(cframe)
+	if tint then
+		for _, mesh in model:GetChildren() do
+			if mesh:IsA("BasePart") and string.sub(mesh.Name, 1, 5) == "Tint_" then
+				mesh.Color = tint
+			end
+		end
+	end
 	if solid then
 		local boxCFrame, boxSize = model:GetBoundingBox()
 		local collider = Instance.new("Part")

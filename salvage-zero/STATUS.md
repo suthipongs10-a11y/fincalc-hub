@@ -69,6 +69,16 @@ _Last updated: 2026-12-12_
   incubator signs and the PETS screen work, no error text. Version 14 adds a build number
   on the HUD to spot stale servers.
 
+- **Home Hangar confirmed in game by the owner's screenshots (build 14):** new ship, landing
+  ring, scaffold, railings, crane, orange cases with lids, planet visible. Not yet shown in a
+  screenshot: lockers, trader stall close up, a case lid opening.
+- **Cargo Bay uploaded in version 15, not yet seen by the owner** (owner said "ไปต่อครับ"):
+  warehouse dressed after concept image 02 with models from `art/cargo.py` (preview
+  `art/previews/cargo.png`): tinted shipping containers stacked on the end walls
+  (`Models.place(..., tint)` recolors `Tint_*` parts), tipped forklift, concrete barriers,
+  green beacons, a canister floating over a pedestal, a gantry beam whose claw (separate
+  model) travels back and forth, pillars with orange bands, hazard stripes at both doors.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.
