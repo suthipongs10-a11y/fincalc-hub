@@ -43,12 +43,12 @@ Config.SHOP = {
 }
 
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
-Config.BASE = { cx = 0, cz = 0, sx = 70, sz = 70 }
+Config.BASE = { cx = -20, cz = 0, sx = 110, sz = 96 } -- east wall stays at X = 35
 Config.WAREHOUSE = { cx = 125, cz = 0, sx = 100, sz = 80 }
 Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 17
+Config.BUILD = 18
 
 return Config

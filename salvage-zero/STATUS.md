@@ -102,6 +102,13 @@ _Last updated: 2026-12-12_
 - The owner asked whether others can be invited: the experience is still Private; he was
   told to set it Public in Creator Hub (his decision, not done from here).
 
+- **Bigger hangar (version 18, not yet seen by the owner):** after looking at another
+  Roblox game the owner asked whether ours is too cramped ("ของเขาสวย ดูไม่รกดี หรือของเรามัน
+  แคบไป"). Base enlarged from 70 x 70 to 110 x 96 (east wall and door unchanged), all walls
+  raised from 14 to 20 studs (door openings stay 11.5), ship moved to the middle-west, props
+  pushed to the walls, one railing pair and nothing else removed. Offered but not done: a
+  sun-style key light with shadows, and textured surfaces.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

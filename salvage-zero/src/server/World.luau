@@ -8,7 +8,8 @@ local Models = require(script.Parent.Models)
 
 local World = {}
 
-local WALL_H = 14
+local WALL_H = 20
+local DOOR_H = 11.5
 local WALL_T = 2
 
 local DARK = Color3.fromRGB(38, 42, 52)
@@ -107,14 +108,14 @@ local function wallZ(x: number, cz: number, len: number, color: Color3, accent: 
 	end
 	part({
 		Name = "DoorHeader",
-		Size = Vector3.new(WALL_T + 1, 2.5, Config.DOOR_WIDTH),
-		Position = Vector3.new(x, WALL_H - 1.25, cz),
+		Size = Vector3.new(WALL_T + 1, WALL_H - DOOR_H, Config.DOOR_WIDTH),
+		Position = Vector3.new(x, (WALL_H + DOOR_H) / 2, cz),
 		Color = DARK,
 	})
 	neon({
 		Name = "DoorLight",
 		Size = Vector3.new(WALL_T + 1.3, 0.5, Config.DOOR_WIDTH - 1),
-		Position = Vector3.new(x, WALL_H - 2.7, cz),
+		Position = Vector3.new(x, DOOR_H - 0.2, cz),
 		Color = Color3.fromRGB(90, 220, 255),
 	})
 end
@@ -139,7 +140,7 @@ local function lampBeam(x: number, cz: number, lenZ: number, lampZs: { number })
 		local light = Instance.new("PointLight")
 		light.Color = LAMP_DAY
 		light.Brightness = 0.55
-		light.Range = 34
+		light.Range = 46
 		light.Shadows = false
 		light.Parent = strip
 		table.insert(lamps, { strip = strip, light = light })
@@ -507,8 +508,8 @@ function World.build()
 	bandColor = nil
 	room(wh, Color3.fromRGB(78, 72, 66), Color3.fromRGB(100, 94, 86), amber, true, false)
 
-	for _, x in { -20, 0, 20 } do
-		lampBeam(x, base.cz, base.sz, { -20, 0, 20 })
+	for _, dx in { -40, -14, 12, 38 } do
+		lampBeam(base.cx + dx, base.cz, base.sz, { -30, 0, 30 })
 	end
 	for _, x in { wh.cx - 36, wh.cx - 12, wh.cx + 12, wh.cx + 36 } do
 		lampBeam(x, wh.cz, wh.sz, { -25, 0, 25 })
@@ -646,7 +647,10 @@ function World.decorate(crates: { Part })
 	end
 
 	-- Escape ship on its landing ring: keep an invisible body (prompt, label, collision).
-	if Models.place("ship", at(-12, -8), shipModel) then
+	local base = Config.BASE
+	local westX, northZ, southZ = base.cx - base.sx / 2, base.cz - base.sz / 2, base.cz + base.sz / 2
+	local sx, sz = -32, -12 -- where the ship stands
+	if Models.place("ship", at(sx, sz), shipModel) then
 		for _, child in shipModel:GetChildren() do
 			if child:IsA("BasePart") and child.Name ~= "Body" then
 				child:Destroy()
@@ -655,9 +659,9 @@ function World.decorate(crates: { Part })
 		local body = shipModel:FindFirstChild("Body") :: Part
 		body.Transparency = 1
 		body.Size = Vector3.new(10, 7, 26)
-		body.Position = Vector3.new(-12, 6.5, -8)
-		Models.place("pad", up(at(-12, -8), 0.05), folder)
-		Models.place("scaffold", at(6, -11), folder, true)
+		body.Position = Vector3.new(sx, 6.5, sz)
+		Models.place("pad", up(at(sx, sz), 0.05), folder)
+		Models.place("scaffold", at(sx + 18, sz - 3), folder, true)
 	end
 
 	-- Ringed planet outside the open north side.
@@ -684,18 +688,17 @@ function World.decorate(crates: { Part })
 	end
 
 	-- West wall: suit lockers and banners. East wall: trader stall.
-	Models.place("lockers", at(-31.8, 22, -90), folder, true)
-	Models.place("banner", up(at(-33.5, 4, -90), 4), folder)
-	Models.place("banner", up(at(-33.5, -20, -90), 4), folder)
+	Models.place("lockers", at(westX + 3.2, 24, -90), folder, true)
+	Models.place("banner", up(at(westX + 1.5, 4, -90), 6), folder)
+	Models.place("banner", up(at(westX + 1.5, -24, -90), 6), folder)
 	local stallCF = at(30.4, 20, 90)
 	Models.place("stall", stallCF, folder, true)
 	local bot = Models.place("trader_bot", stallCF, folder)
 
 	-- Walkway to the east door.
 	for _, z in { -7.5, 7.5 } do
-		Models.place("railing", at(24.4, z), folder, true)
 		Models.place("railing", at(30.8, z), folder, true)
-		Models.place("lamp", at(20.4, z), folder, true)
+		Models.place("lamp", at(26.8, z), folder, true)
 	end
 	Models.place("kiosk", at(16, 10, 180), folder, true)
 
@@ -713,21 +716,28 @@ function World.decorate(crates: { Part })
 	end
 
 	-- Props.
-	Models.place("generator", at(-18, 22), folder, true)
+	Models.place("generator", at(westX + 12, southZ - 8), folder, true)
 	Models.place("tanks", at(31.5, -24, 90), folder, true)
-	Models.place("console", at(1, -31.5, 180), folder, true)
-	Models.place("console", at(9, -31.5, 180), folder, true)
-	for _, b in { { 30.5, -31, 0 }, { 27.8, -31.5, 40 }, { 30.8, -28, 110 } } do
+	Models.place("console", at(1, northZ + 3.5, 180), folder, true)
+	Models.place("console", at(9, northZ + 3.5, 180), folder, true)
+	for _, b in { { 30.5, northZ + 4, 0 }, { 27.8, northZ + 3.5, 40 }, { 30.8, northZ + 7, 110 } } do
 		Models.place("barrel", at(b[1], b[2], b[3]), folder, true)
 	end
-	for _, c in { { -27, 30, 0 }, { -24, 31, 25 }, { 12, -29, 10 }, { 24, 31, -15 } } do
+	for _, c in
+		{
+			{ westX + 21, southZ - 5, 0 },
+			{ westX + 24, southZ - 4, 25 },
+			{ 16, northZ + 5, 10 },
+			{ 30, southZ - 4, -15 },
+		}
+	do
 		Models.place("canister", at(c[1], c[2], c[3]), folder, true)
 	end
 	Models.place("case", at(19, -8, 20), folder, true)
 	Models.place("case_lid", up(at(19, -8, 20), 2.2), folder)
-	Models.place("toolbox", at(7, -3, 200), folder, true)
-	Models.place("spool", at(-30.5, 9), folder, true)
-	for _, c in { { 10, -17 }, { -3, 13 }, { -22, 13 }, { 21, -11 } } do
+	Models.place("toolbox", at(sx + 19, sz + 6, 200), folder, true)
+	Models.place("spool", at(westX + 5, -4), folder, true)
+	for _, c in { { sx + 22, sz - 10 }, { sx + 9, sz + 21 }, { sx - 10, sz + 21 }, { 21, -11 } } do
 		Models.place("cone", at(c[1], c[2]), folder)
 	end
 

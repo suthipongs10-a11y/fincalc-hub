@@ -172,7 +172,8 @@ local function buildIncubator(parent: Instance)
 	title.Anchored = true
 	title.CanCollide = false
 	title.Size = Vector3.new(22, 3, 0.4)
-	title.Position = Vector3.new(14, 11.5, 33.6)
+	local south = Config.BASE.cz + Config.BASE.sz / 2
+	title.Position = Vector3.new(14, 11.5, south - 1.4)
 	title.Color = Color3.fromRGB(14, 16, 22)
 	title.Parent = parent
 	local gui = Instance.new("SurfaceGui")
@@ -196,7 +197,7 @@ local function buildIncubator(parent: Instance)
 		pad.Name = "IncubatorPad"
 		pad.Anchored = true
 		pad.Size = Vector3.new(5, 1.2, 5)
-		pad.Position = Vector3.new(x, 0.6, 29.5)
+		pad.Position = Vector3.new(x, 0.6, south - 5.5)
 		pad.Color = Color3.fromRGB(38, 42, 52)
 		pad.Material = Enum.Material.Metal
 		pad.Parent = parent
@@ -205,7 +206,7 @@ local function buildIncubator(parent: Instance)
 		glow.Anchored = true
 		glow.CanCollide = false
 		glow.Size = Vector3.new(4, 0.2, 4)
-		glow.Position = Vector3.new(x, 1.25, 29.5)
+		glow.Position = Vector3.new(x, 1.25, south - 5.5)
 		glow.Color = Color3.fromRGB(255, 120, 220)
 		glow.Material = Enum.Material.Neon
 		glow.Parent = parent
