@@ -27,6 +27,14 @@ _Last updated: 2026-12-12_
   Unknown until the owner looks: whether the skin texture came through the import.
   A display specimen stands on a pedestal in the base.
 
+- **Prop models uploaded in version 11, not yet seen by the owner** (owner asked for the ship,
+  supply crate and decorations after seeing the crawler pipeline): escape ship, supply crate,
+  oxygen tanks, control console, barrel, life-support generator, cargo container. Built by
+  `art/models.py`, asset IDs in `src/server/Models.luau`, placed by `World.decorate`.
+  The block ship and block crates remain as the fallback if a model fails to load.
+  Unknown until the owner looks: whether the hex colors in part names survive the import,
+  model orientation, and prop positions.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

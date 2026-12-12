@@ -83,7 +83,7 @@ local crates: { Part } = {}
 
 local function setCrateOpen(crate: Part, open: boolean)
 	crate:SetAttribute("Open", open)
-	crate.Transparency = if open then 0.8 else 0
+	crate.Transparency = if crate:GetAttribute("Hidden") then 1 elseif open then 0.8 else 0
 	crate.CanCollide = not open
 	for _, child in crate:GetChildren() do
 		if child:IsA("BasePart") then
@@ -126,6 +126,8 @@ for _, pos in world.cratePositions do
 	end)
 	table.insert(crates, crate)
 end
+
+task.spawn(World.decorate, crates)
 
 local function refillCrates()
 	for _, crate in crates do

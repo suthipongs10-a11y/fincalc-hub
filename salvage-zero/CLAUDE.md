@@ -21,6 +21,9 @@ nothing to do with FinCalc Hub or the other games here. Read this file +
 
 ## 3D models
 
+- Props live in `art/models.py` (part names carry color and material:
+  `<Label>_<RRGGBB>[_Neon|_Metal|_Shiny]`); the game side is `src/server/Models.luau`
+  (asset IDs, sizes) and `World.decorate` (placement). The crawler has its own script.
 - Each model is a Python script in `art/` (`pip install trimesh numpy pillow scipy`) that
   writes `art/build/<name>.glb`: Y up, front is -Z, feet on Y = 0, parts named so the game
   can color them (Body, Legs, Eyes, Glow, Bone). A part may carry a texture instead.

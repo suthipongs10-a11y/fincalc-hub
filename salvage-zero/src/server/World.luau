@@ -3,6 +3,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Models = require(script.Parent.Models)
 
 local World = {}
 
@@ -14,6 +15,7 @@ local LAMP_DAY = Color3.fromRGB(190, 210, 230)
 local LAMP_NIGHT = Color3.fromRGB(255, 70, 55)
 
 local folder: Folder
+local shipModel: Model
 local lamps: { { strip: Part, light: PointLight } } = {}
 local rng = Random.new(7)
 
@@ -250,6 +252,7 @@ local function buildShip(): Part
 	local model = Instance.new("Model")
 	model.Name = "Ship"
 	model.Parent = folder
+	shipModel = model
 	local white = Color3.fromRGB(196, 202, 212)
 	local grey = Color3.fromRGB(74, 80, 92)
 	local orange = Color3.fromRGB(255, 120, 40)
@@ -508,6 +511,80 @@ function World.build()
 	end
 
 	return { shipBody = buildShip(), cratePositions = cratePositions }
+end
+
+-- Swaps the block placeholders for the 3D models and adds props. Yields while
+-- the models load, so run it in its own thread after World.build.
+function World.decorate(crates: { Part })
+	local function at(x: number, z: number, yaw: number?): CFrame
+		return CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+	end
+
+	-- Escape ship: keep the pad and an invisible body (prompt, label, collision).
+	if Models.place("ship", at(-18, -12) + Vector3.new(0, 0.2, 0), shipModel) then
+		for _, child in shipModel:GetChildren() do
+			if child:IsA("BasePart") and child.Name ~= "Body" and child.Name ~= "Pad" and child.Name ~= "PadLine" then
+				child:Destroy()
+			end
+		end
+		local body = shipModel:FindFirstChild("Body") :: Part
+		body.Transparency = 1
+		body.Size = Vector3.new(7, 6, 30)
+		body.Position = Vector3.new(-18, 5.2, -12)
+	end
+
+	-- Supply crates: the crate part stays as an invisible hit box.
+	local crateTemplate = Models.get("crate")
+	if crateTemplate then
+		for _, crate in crates do
+			for _, child in crate:GetChildren() do
+				if child:IsA("BasePart") then
+					child:Destroy()
+				end
+			end
+			local copy = crateTemplate:Clone()
+			copy:PivotTo(CFrame.new(crate.Position.X, 0, crate.Position.Z))
+			local open = crate:GetAttribute("Open") == true
+			for _, mesh in copy:GetChildren() do
+				if mesh:IsA("BasePart") then
+					mesh.Transparency = if open then 0.8 else 0
+					mesh.Parent = crate
+				end
+			end
+			copy:Destroy()
+			crate:SetAttribute("Hidden", true)
+			crate.Transparency = 1
+		end
+	end
+
+	-- Base props.
+	Models.place("generator", at(-18, 22), folder, true)
+	Models.place("tanks", at(31.5, 22, 90), folder, true)
+	Models.place("tanks", at(31.5, -13, 90), folder, true)
+	Models.place("console", at(1, -31.5, 180), folder, true)
+	Models.place("console", at(9, -31.5, 180), folder, true)
+	for _, b in { { 30.5, -31, 0 }, { 27.8, -31.5, 40 }, { 30.8, -28, 110 } } do
+		Models.place("barrel", at(b[1], b[2], b[3]), folder, true)
+	end
+
+	-- Warehouse props.
+	local wh = Config.WAREHOUSE
+	local west, east = wh.cx - wh.sx / 2, wh.cx + wh.sx / 2
+	Models.place("container", at(west + 6, -22), folder, true)
+	Models.place("container", at(west + 6, 22, 180), folder, true)
+	for _, b in
+		{
+			{ west + 4, -36, 0 },
+			{ west + 6.6, -37, 70 },
+			{ west + 4, 36, 20 },
+			{ east - 4, -36, 0 },
+			{ east - 6, -33.5, 150 },
+			{ east - 4, 36, 60 },
+			{ east - 6.5, 36.5, 200 },
+		}
+	do
+		Models.place("barrel", at(b[1], b[2], b[3]), folder, true)
+	end
 end
 
 -- Station lamps: white by day, dim red emergency light at night.
