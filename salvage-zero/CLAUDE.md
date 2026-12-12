@@ -19,6 +19,15 @@ nothing to do with FinCalc Hub or the other games here. Read this file +
 - Tools: `cargo install rojo --locked`, `cargo install stylua --locked --features luau`.
   GitHub release downloads are blocked in the cloud session, so install from crates.io.
 
+## 3D models
+
+- Build with a Python script in `art/` (`pip install trimesh numpy`) into `art/build/*.glb`,
+  with named parts (the game colors parts by name).
+- Upload: `POST https://apis.roblox.com/assets/v1/assets` (multipart: `request` JSON with
+  `assetType: "Model"` and `creationContext.creator.userId: "12098859213"`, plus
+  `fileContent=@file.glb;type=model/gltf-binary`), then poll `assets/v1/operations/{id}`
+  for the `assetId`. Load it in game with `InsertService:LoadAsset(id)` on the server.
+
 ## Rules
 
 - Mobile first: every action must work with touch (ProximityPrompt or HUD

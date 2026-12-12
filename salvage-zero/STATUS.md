@@ -19,6 +19,13 @@ _Last updated: 2026-12-12_
   metal crates, bigger ship with landing pad, planet and moon, bloom and color grading.
   Fixes from the owner's screenshots: map too dark by day; ship label showed through walls.
 
+- **3D model pipeline works (version 8 uploaded, not yet seen by the owner):** models are
+  built from code with `art/*.py` (trimesh → GLB), uploaded with the Open Cloud Assets API
+  (`assetType: Model`, creator user `12098859213`; the API key has `asset:write`), and loaded
+  at runtime with `InsertService:LoadAsset`. First model: the crawler (asset `100719675920821`),
+  used for night creatures, with a display specimen in the base. Unknown until the owner
+  looks: whether the import kept part names (colors), orientation and scale.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.
