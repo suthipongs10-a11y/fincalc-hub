@@ -145,6 +145,6 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 34
+Config.BUILD = 35
 
 return Config
