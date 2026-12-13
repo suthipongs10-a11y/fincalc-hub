@@ -400,6 +400,10 @@ local HELP = {
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
 		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน ฟักชนิดเดิมซ้ำ = เลเวลขึ้น อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
+		string.format(
+			"8. ประตูผนังตะวันออกของโกดัง: จ่าย %d scrap เปิดห้องพยาบาล มีจุดรักษาฟรี ตู้โคลนเพิ่มชีวิตทีม และกล่องยา",
+			Config.MEDBAY_COST
+		),
 	}, "\n"),
 	en = table.concat({
 		string.format(
@@ -425,6 +429,10 @@ local HELP = {
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
 		"7. Eggs hatch into pets that zap aliens for you; hatching the same kind again levels it up. Upgrade blade and armor at the purple stall",
+		string.format(
+			"8. The door in the Cargo Bay's east wall: pay %d scrap to open the Medical Bay - free healing, a clone vat for team lives, medical crates",
+			Config.MEDBAY_COST
+		),
 	}, "\n"),
 }
 

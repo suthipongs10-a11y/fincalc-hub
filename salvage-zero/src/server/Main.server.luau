@@ -121,10 +121,10 @@ local function setCrateOpen(crate: Part, open: boolean)
 	end
 end
 
-for _, pos in world.cratePositions do
+local function lootCrate(pos: Vector3, med: boolean)
 	local crate = World.makeCrate(pos)
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Supply Crate"
+	prompt.ObjectText = if med then "Medical Crate" else "Supply Crate"
 	prompt.ActionText = "Open"
 	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 11
@@ -144,17 +144,25 @@ for _, pos in world.cratePositions do
 		end
 		add("Scrap", scrap)
 		local text = "+" .. scrap .. " Scrap"
-		if math.random() < Config.CRATE_FOOD_CHANCE * crowd then
+		-- a medical crate always holds food or oxygen
+		local roll = math.random()
+		if (med and roll < 0.5) or (not med and math.random() < Config.CRATE_FOOD_CHANCE * crowd) then
 			add("Food", 1)
 			text ..= "  +1 Food"
 		end
-		if math.random() < Config.CRATE_O2_CHANCE * crowd then
+		if (med and roll >= 0.5) or (not med and math.random() < Config.CRATE_O2_CHANCE * crowd) then
 			add("Canisters", 1)
 			text ..= "  +1 O2"
 		end
 		toast(player, text)
 	end)
 	table.insert(crates, crate)
+end
+for _, pos in world.cratePositions do
+	lootCrate(pos, false)
+end
+for _, pos in world.medCratePositions do
+	lootCrate(pos, true)
 end
 
 task.spawn(World.decorate, crates)
@@ -198,6 +206,62 @@ local TRADER = Vector3.new(26.5, 3, 20)
 promptSpot(TRADER, "Trader", "Trade").Triggered:Connect(function(player)
 	shopRemote:FireClient(player)
 end)
+
+-- Medical Bay: the team unlocks the door once per run; inside, each player can heal
+-- once a day and the team can grow one clone (a life) a day.
+local medPrompt = promptSpot(World.MED_DOOR, "Medical Bay", "Unlock (" .. Config.MEDBAY_COST .. " scrap)")
+local function setMedOpen(open: boolean)
+	state:SetAttribute("MedOpen", open)
+	medPrompt.Enabled = not open
+	World.setMedDoor(open)
+end
+medPrompt.Triggered:Connect(function(player)
+	if state:GetAttribute("MedOpen") then
+		return
+	end
+	if (state:GetAttribute("Scrap") :: number) < Config.MEDBAY_COST then
+		toast(player, "Need " .. Config.MEDBAY_COST .. " scrap to unlock the Medical Bay")
+		return
+	end
+	add("Scrap", -Config.MEDBAY_COST)
+	setMedOpen(true)
+	toast(nil, player.DisplayName .. " unlocked the MEDICAL BAY: free healing, a clone vat and medical crates")
+end)
+
+local healedOn: { [Player]: number } = {}
+promptSpot(World.MED_STATION, "Med Station", "Heal").Triggered:Connect(function(player)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not (hum and hum.Health > 0) then
+		return
+	end
+	local today = state:GetAttribute("Day") :: number
+	if healedOn[player] == today then
+		toast(player, "The med station is recharging: one heal each per day")
+		return
+	end
+	healedOn[player] = today
+	hum.Health = hum.MaxHealth
+	toast(player, "Fully healed")
+end)
+
+local clonedOn = 0
+promptSpot(World.MED_VAT, "Clone Vat", "Grow a clone: +1 life (" .. Config.CLONE_COST .. " scrap)").Triggered:Connect(
+	function(player)
+		local today = state:GetAttribute("Day") :: number
+		if clonedOn == today then
+			toast(player, "The vat needs a day to grow the next clone")
+			return
+		end
+		if (state:GetAttribute("Scrap") :: number) < Config.CLONE_COST then
+			toast(player, "Need " .. Config.CLONE_COST .. " scrap")
+			return
+		end
+		clonedOn = today
+		add("Scrap", -Config.CLONE_COST)
+		add("Lives", 1)
+		toast(nil, player.DisplayName .. " grew a clone: +1 team life")
+	end
+)
 
 local function refillCrates()
 	for _, crate in crates do
@@ -645,6 +709,9 @@ while true do
 	state:SetAttribute("Ship", 0)
 	state:SetAttribute("Launch", 0)
 	state:SetAttribute("Lives", Config.START_LIVES)
+	setMedOpen(false)
+	clonedOn = 0
+	healedOn = {}
 	state:SetAttribute("WeaponLevel", 0)
 	state:SetAttribute("ArmorLevel", 0)
 	Eggs.refreshStats()
@@ -663,6 +730,14 @@ while true do
 		toast(nil, "DAY " .. day .. " of " .. Config.TOTAL_DAYS .. " - loot, repair, get ready")
 		task.wait(2.5)
 		Eggs.spawnDaily(day, Events.startDay(day))
+		if day == 2 and not state:GetAttribute("MedOpen") then
+			task.delay(
+				9,
+				toast,
+				nil,
+				"TIP: the door in the Cargo Bay's east wall opens the Medical Bay (" .. Config.MEDBAY_COST .. " scrap)"
+			)
+		end
 		if not runPhase("Day", Config.DAY_LENGTH) then
 			break
 		end

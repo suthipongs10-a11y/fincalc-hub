@@ -690,6 +690,135 @@ function World.inSecretRoom(pos: Vector3): boolean
 end
 
 -- Returns { shipBody = Part, cratePositions = { Vector3 } }
+-- Zone 3, the Medical Bay: east of the Cargo Bay, behind a door that the team
+-- unlocks with scrap. A med station (heal), a clone vat (team life) and med crates.
+local MED = Config.MEDBAY
+local MED_WEST = MED.cx - MED.sx / 2 -- the Cargo Bay's east wall
+World.MED_DOOR = Vector3.new(MED_WEST - 4, 4, 0) -- where to stand to unlock it
+World.MED_STATION = Vector3.new(MED.cx - 16, 3, -14)
+World.MED_VAT = Vector3.new(MED.cx + 16, 3, -14)
+local medDoor: { { part: Part, closed: Vector3 } } = {}
+
+local function buildMedBay(): { Vector3 }
+	local wall = Color3.fromRGB(196, 202, 206)
+	local white = Color3.fromRGB(236, 238, 240)
+	local green = Color3.fromRGB(90, 255, 150)
+	local red = Color3.fromRGB(255, 70, 60)
+	part({
+		Name = "Floor",
+		Size = Vector3.new(MED.sx, 1, MED.sz),
+		Position = Vector3.new(MED.cx, -0.5, MED.cz),
+		Color = Color3.fromRGB(150, 158, 164),
+		Material = Enum.Material.DiamondPlate,
+	})
+	wallX(MED.cx, MED.cz - MED.sz / 2, MED.sx, wall, green)
+	wallX(MED.cx, MED.cz + MED.sz / 2, MED.sx, wall, green)
+	wallZ(MED.cx + MED.sx / 2, MED.cz, MED.sz, wall, green, false)
+	for _, x in { MED.cx - 18, MED.cx + 18 } do
+		lampBeam(x, MED.cz, MED.sz, { -15, 15 })
+	end
+	sign("ZONE 3  -  MEDICAL BAY", Vector3.new(MED_WEST - 1.8, 15, 0), Enum.NormalId.Left, green)
+	sign("ZONE 3  -  MEDICAL BAY", Vector3.new(MED_WEST + 1.8, 15, 0), Enum.NormalId.Right, green)
+
+	-- The door: its own parts, it sinks into the floor when unlocked.
+	local function doorPart(props)
+		local p = part(props)
+		table.insert(medDoor, { part = p, closed = p.Position })
+		return p
+	end
+	doorPart({
+		Name = "MedDoor",
+		Size = Vector3.new(WALL_T + 0.4, DOOR_H, Config.DOOR_WIDTH),
+		Position = Vector3.new(MED_WEST, DOOR_H / 2, 0),
+		Color = Color3.fromRGB(70, 76, 86),
+	})
+	doorPart({
+		Name = "MedDoorStripe",
+		Size = Vector3.new(WALL_T + 0.8, 1, Config.DOOR_WIDTH - 2),
+		Position = Vector3.new(MED_WEST, 6.5, 0),
+		Color = red,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	for _, z in { -2.2, 2.2 } do
+		doorPart({
+			Name = "MedDoorCross",
+			Size = if z < 0 then Vector3.new(WALL_T + 0.8, 3.2, 1) else Vector3.new(WALL_T + 0.8, 1, 3.2),
+			Position = Vector3.new(MED_WEST, 3.2, 0),
+			Color = white,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+	end
+
+	-- Med station: a pad with a green cross and a light post.
+	local s = World.MED_STATION
+	part({ Name = "MedPad", Size = Vector3.new(9, 0.6, 9), Position = Vector3.new(s.X, 0.3, s.Z), Color = white })
+	neon({ Name = "MedCross", Size = Vector3.new(6, 0.2, 1.8), Position = Vector3.new(s.X, 0.7, s.Z), Color = green })
+	neon({ Name = "MedCross", Size = Vector3.new(1.8, 0.2, 6), Position = Vector3.new(s.X, 0.7, s.Z), Color = green })
+	part({ Name = "MedPost", Size = Vector3.new(1, 9, 1), Position = Vector3.new(s.X, 4.5, s.Z - 5.5), Color = DARK })
+	local lamp = neon({
+		Name = "MedLamp",
+		Size = Vector3.new(3, 1, 1.4),
+		Position = Vector3.new(s.X, 9, s.Z - 5.5),
+		Color = green,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = green
+	light.Range = 22
+	light.Parent = lamp
+
+	-- Clone vat: a glass tank with a glowing core.
+	local v = World.MED_VAT
+	part({ Name = "VatBase", Size = Vector3.new(7, 1.4, 7), Position = Vector3.new(v.X, 0.7, v.Z), Color = DARK })
+	part({
+		Name = "VatGlass",
+		Size = Vector3.new(5.4, 9, 5.4),
+		Position = Vector3.new(v.X, 5.9, v.Z),
+		Color = Color3.fromRGB(120, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.55,
+	})
+	neon({
+		Name = "VatCore",
+		Size = Vector3.new(1.6, 5, 1.6),
+		Position = Vector3.new(v.X, 5.5, v.Z),
+		Color = Color3.fromRGB(90, 220, 255),
+	})
+	part({ Name = "VatCap", Size = Vector3.new(7, 1.2, 7), Position = Vector3.new(v.X, 11, v.Z), Color = ORANGE })
+
+	-- Beds along the south wall.
+	for _, x in { MED.cx - 24, MED.cx - 8, MED.cx + 8, MED.cx + 24 } do
+		local z = MED.cz + MED.sz / 2 - 7
+		part({ Name = "Bed", Size = Vector3.new(5, 1.6, 10), Position = Vector3.new(x, 0.8, z), Color = white })
+		part({
+			Name = "Pillow",
+			Size = Vector3.new(3.6, 0.6, 2.4),
+			Position = Vector3.new(x, 1.9, z + 3.2),
+			Color = Color3.fromRGB(120, 200, 190),
+			Material = Enum.Material.SmoothPlastic,
+		})
+	end
+
+	local spots = {}
+	for _, x in { MED.cx - 20, MED.cx, MED.cx + 20 } do
+		for _, z in { 4, 16 } do
+			table.insert(spots, Vector3.new(x, 2, z))
+		end
+	end
+	return spots
+end
+
+function World.setMedDoor(open: boolean)
+	for _, d in medDoor do
+		if d.part.Name == "MedDoor" then
+			d.part.CanCollide = not open
+		end
+		local goal = if open then d.closed - Vector3.new(0, DOOR_H + 1.5, 0) else d.closed
+		TweenService:Create(d.part, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Position = goal }):Play()
+	end
+end
+
 function World.build()
 	folder = Instance.new("Folder")
 	folder.Name = "Station"
@@ -704,8 +833,9 @@ function World.build()
 	room(base, Color3.fromRGB(84, 80, 78), Color3.fromRGB(114, 110, 106), cyan, false, true, true)
 	bandColor = nil
 	local whWall = Color3.fromRGB(100, 94, 86)
-	room(wh, Color3.fromRGB(78, 72, 66), whWall, amber, true, false, false, World.SECRET)
+	room(wh, Color3.fromRGB(78, 72, 66), whWall, amber, true, true, false, World.SECRET)
 	buildSecretRoom(whWall)
+	local medCratePositions = buildMedBay()
 
 	for _, dx in { -40, -14, 12, 38 } do
 		lampBeam(base.cx + dx, base.cz, base.sz, { -30, 0, 30 })
@@ -807,7 +937,7 @@ function World.build()
 		end
 	end
 
-	return { shipBody = buildShip(), cratePositions = cratePositions }
+	return { shipBody = buildShip(), cratePositions = cratePositions, medCratePositions = medCratePositions }
 end
 
 local function poseLid(lid, angle: number)
@@ -954,7 +1084,7 @@ function World.decorate(crates: { Part })
 			{ west + 5, 23, 0, teal },
 			{ east - 4.5, -24, 0, rust },
 			{ east - 4.5, -24, 6.1, red },
-			{ east - 4.5, -8, 0, teal },
+			{ west + 5, 23, 6.1, rust }, -- (the east wall's middle is the Medical Bay door)
 			{ east - 4.5, 24, 0, red },
 			{ east - 4.5, 24, 6.1, rust },
 		}

@@ -194,6 +194,10 @@ local function room(p: Vector3): string?
 		return "base"
 	elseif inside(p, w, 3) then
 		return "warehouse"
+	elseif inside(p, Config.MEDBAY, 3) then
+		return "medbay"
+	elseif math.abs(p.Z) < 4 and p.X >= w.cx and p.X < Config.MEDBAY.cx then
+		return "corridor" -- the doorway between the Cargo Bay and the Medical Bay
 	elseif math.abs(p.Z) < 4 and p.X > b.cx and p.X < w.cx then
 		return "corridor"
 	end

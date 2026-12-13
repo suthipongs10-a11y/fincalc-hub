@@ -3,6 +3,31 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 53: Zone 3, the Medical Bay (cloud session, UNTESTED)
+
+Written by reading, never run. The owner's friend found the game hard; the owner chose not
+to tune yet. New zone east of the Cargo Bay (`Config.MEDBAY`, x 175-245), sharing its east wall.
+- Door in the middle of the Cargo Bay's east wall (`MedDoor`, red stripe). Prompt "Unlock
+  (40 scrap)" at `World.MED_DOOR`; the door sinks into the floor; `GameState.MedOpen`.
+  Closed again on a new run.
+- Inside: Med Station (full heal, each player once a day), Clone Vat (+1 team life for 50
+  scrap, once a day), 6 medical crates (scrap + always 1 food or 1 O2), four beds.
+- `Config.DOOR_PLANES` gained 175 and `Creatures.room` knows "medbay", so aliens follow
+  players in through the door. One cargo stack moved off the east wall's middle.
+- Day 2 tip toast if the door is still locked; help text line 8.
+
+**Test order for the PC session (Sonnet):**
+1. Smoke: no errors at start; the east wall of the Cargo Bay has a closed door with a sign
+   above it; nothing blocks the doorway (cargo stacks, crates, pillars).
+2. Unlock with under 40 scrap (toast, stays shut) and with 40+ (scrap -40, door sinks, can
+   walk through, prompt gone). The 6 medical crates open and give food or O2 every time.
+3. Med Station: heals to full once, second press the same day is refused, works again next day.
+4. Clone Vat: -50 scrap, `Lives` +1, refused a second time the same day and without scrap.
+5. Night with the player inside the Medical Bay: aliens spawn in the room or walk in through
+   the door (not through walls), and can be hit.
+6. New run: door closed, prompt back, crates refilled.
+7. One full 10-day bot run: is the day of 100% later or earlier than before, lives used.
+
 ## 2026-12-13 — Build 52: wording when knocked out with no lives (cloud session, untested)
 
 From the PC test of build 49: alone with 0 lives the toast and objective no longer promise a

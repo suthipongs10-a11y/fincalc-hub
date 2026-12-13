@@ -148,7 +148,11 @@ Config.SECRET_SCRAP = 40
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
 Config.BASE = { cx = -20, cz = 0, sx = 110, sz = 96 } -- east wall stays at X = 35
 Config.WAREHOUSE = { cx = 125, cz = 0, sx = 100, sz = 80 }
-Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
+Config.DOOR_PLANES = { 35, 75, 175 } -- X of the walls that have a door
+-- Zone 3, behind a locked door in the Cargo Bay's east wall (shares that wall).
+Config.MEDBAY = { cx = 210, cz = 0, sx = 70, sz = 60 }
+Config.MEDBAY_COST = 40 -- scrap to unlock the door, once per run
+Config.CLONE_COST = 50 -- scrap for +1 team life at the clone vat, once a day
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
@@ -157,6 +161,6 @@ Config.HEALTH_PER_EXTRA_PLAYER = 0.25 -- creature and boss health
 Config.CRATE_PER_EXTRA_PLAYER = 0.5 -- crate scrap and food/O2 chance
 Config.RANK_START_SCRAP_MAX = 40 -- most starting scrap the whole team's ranks can add
 
-Config.BUILD = 52
+Config.BUILD = 53
 
 return Config
