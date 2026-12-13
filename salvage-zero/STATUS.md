@@ -2,6 +2,33 @@
 
 _Last updated: 2026-12-12_
 
+## Direction agreed with the owner (2026-12-13)
+
+The owner asked what Roblox players prefer and agreed to **favor things to do over prettier
+objects** ("เราจะทำไปตามแนวทางที่คุณแนะนำ"). The current art level is enough. Priorities, in order:
+
+1. **Fix what is broken first.** Builds 16-20 were never seen running; check them in Studio
+   (creature kinds, sounds, knockback, shop panel, upgrades, boss night, daily events).
+2. **Deeper eggs and pets** (the main hook): more kinds, special rare variants, pets that
+   help in a fight.
+3. **Shorter runs:** 30 days is about 2 hours. Aim for 15-20 minutes a run, or let players
+   leave and rejoin mid-run. The owner has not yet chosen which.
+4. **Permanent progress across runs** beyond pets (coins or permanent upgrades).
+5. **Multiplayer:** never tested with more than one player; no 4-player cap is set.
+
+Features should link into one loop (loot -> upgrade -> survive longer -> better eggs), not
+sit side by side. The cover image and icon should still look good (use the concept art).
+
+## Two sessions work on this branch
+
+- **Cloud session** (owner's phone): can publish to Roblox (API key is on the cloud
+  environment only), cannot run the game.
+- **PC session** (Claude Code on the owner's Windows PC, `Roblox_Studio` MCP connected
+  2026-12-13): can run the game in Studio and read the console, cannot publish.
+- Use one at a time. Before starting: `git pull`. When done: commit and push. Do not publish
+  from Studio and do not hand-edit the place: the next upload from code overwrites it.
+  While Studio has the place open, cloud uploads fail ("Server is busy").
+
 ## Done
 
 - Pipeline: Rojo build + Open Cloud upload works; owner tests on iPhone.
