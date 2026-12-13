@@ -11,6 +11,24 @@ Studio opened on the published place: all 10 scripts equal `src/` by checksum, n
    (HP 100/100, `Down` 0, O2 100, `Lives` 3, day 1 running). No errors or warnings in the
    first 36 s. HUD shows "SHIP 0%   LIVES 3" and "build 49".
 
+2. **Knocked out, alone: PASS (seen).** Health set to 0 four times with scrap set to 100.
+
+   | Knock-out | Lives | Scrap | Back after | After |
+   |---|---|---|---|---|
+   | 1 (day 1) | 3 -> 2 | 100 -> 75 | 8.8 s | HP 100, O2 100 (was 20), hunger 99 (was 20), at the base |
+   | 2 (day 1) | 2 -> 1 | 100 -> 75 | 8.8 s | same |
+   | 3 (night 1) | 1 -> 0 | 100 -> 75 | 8.9 s | HP 100, hunger 99 |
+   | 4 (night 1) | 0 | 100 (not taken) | - | `Outcome` = "LOSE" after 8.4 s |
+
+   Toasts "You were knocked out! Back in 8 s", "... is back at the base: -1 life (n left), the
+   team dropped 25 scrap", "The whole crew is down and no lives are left"; objective "YOU ARE
+   DOWN! ..." and "LIVES n" in the HUD. No green beam alone (as written). No errors.
+   **For the cloud session (wording, not changed):** alone with 0 lives the toast and the
+   objective still say "Back in 8 s" / "Wait for a revive, or back at the base in 8 s",
+   but what happens after 8 s is the loss of the run.
+3. **Run end: PASS (seen).** New character 16.3 s after the LOSE, one character model,
+   `Lives` 3, `Down` 0, no `DownBeacon`, scrap 0, day 1 of a new run, "+1 XP".
+
 ## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
 
 Written by reading, never run. `Players.CharacterAutoLoads` is now false: `Main.server.luau`
