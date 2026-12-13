@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 49 (2026-12-13)
+
+One player: spawn, knock-outs, shared lives, dawn revive, run end, boss +1 life and the
+trader/pet leftovers all pass; no script errors in about 3 h of bot play. Not tested: two
+players. To watch: Repair presses sometimes did nothing for the bot (cause unknown). Details
+in the top entry of `REPORT.md`. Studio is closed.
+
 ## Direction agreed with the owner (2026-12-13)
 
 The owner asked what Roblox players prefer and agreed to **favor things to do over prettier

@@ -31,13 +31,46 @@ Studio opened on the published place: all 10 scripts equal `src/` by checksum, n
    **Down at dawn: PASS (seen).** Knocked out with 4 s of night 1 left (`Lives` 3, scrap 100):
    up again after 4.6 s at dawn, `Lives` 3, scrap 100, HP 100 - free, and no second
    charge 9 s later.
-4. **Boss gives +1 life: NOT YET TESTED.** Needs night 5 of the full run.
-5. **Full 10-day bot run: STARTED, NOT FINISHED** (session usage limit). Only day 1 read:
-   day 1 ship 6%, no knock-outs, min O2 53, min hunger 59; night 1 damage 35, min HP 64,
-   `Lives` 3. No errors. The play session and bot were left running in Studio: read
-   `ServerStorage.BotStats` (now also records `LIVES=` and `BOSSHEALTH=0` lines).
+4. **Boss gives +1 life: PASS (seen).** 13 boss kills (night 5 and night 10) over 9 runs,
+   each one raised `Lives` by 1 (seen 0 -> 1, 2 -> 3, 3 -> 4, 4 -> 5). Back to 3 on a new run.
+5. **Full 10-day bot runs: done, 8 finished runs in one server (about 3 h 15 min)** plus a
+   9th stopped on day 8. No script errors or warnings, no bot errors.
+
+   | Run | Result | Ship 100% | Knock-outs | Lives at end | Lowest HP / O2 / food | Note |
+   |---|---|---|---|---|---|---|
+   | 1 | lose | day 10, not launched | 2 | 3 | 12 / 25 / 5 | some crate presses failed |
+   | 2 | lose | no (23%) | 2 | 3 | 0 / 0 / 0 | crate presses failed (91 give-ups) |
+   | 3 | lose | no (30%) | 4 | 1 | 5 / 25 / 0 | crate presses failed (93 give-ups) |
+   | 4 | win | day 8 | 0 | 4 | 9 / 25 / 39 | |
+   | 5 | lose | no (32%) | 0 | 5 | 14 / 0 / 28 | 164 repair presses did nothing |
+   | 6 | win | day 8 | 1 | 3 | 17 / 0 / 37 | 192 repair presses did nothing until day 7 |
+   | 7 | win | day 8 | 0 | 4 | 28 / 29 / 39 | |
+   | 8 | win | day 6 | 1 | 3 | 20 / 26 / 39 | pets and rank carried over |
+   | 9 | stopped | 93% on day 7 | 0 | 4 | 10 / 43 / 39 | |
+
+   - **Balance:** when the bot's presses worked, the ship was done on day 6-8 and lives never
+     ran low. Runs 2, 3, 5 were lost because presses failed, so they say little about balance.
+     Run 8 won on day 6, earlier than the day 8-10 target.
+   - 4 of the 5 daytime knock-outs were on meteor-shower days (the bot does not dodge).
+   - Progress carried over: XP 110 after 8 runs, rank-up toasts, starting scrap 20 at rank 6,
+     pet bonus for 3 kinds; 5 of 6 kinds after 8 runs (Starwisp never hatched).
+   - **Open question, not reproduced:** in runs 5 and 6 pressing Repair often did nothing
+     (scrap over 100, ship unchanged, no toast). Afterwards the prompt showed from all 24
+     test positions around the ship, so it is not hidden by the hull. The bot presses from
+     code (`InputHoldBegin`), so this may be only the bot. Run 1 also never logged a launch
+     press although the ship was at 100%. **Owner: tell us if Repair or LAUNCH ever does
+     nothing on the phone.**
 6. **Two players: NOT TESTED** - the owner has to start it by hand (the MCP cannot).
-7. **Trader/pet leftovers: NOT TESTED** (6-kind bonus, blade offer, ship leaving at dusk).
+7. **Trader and pet leftovers: PASS (seen)**, with a temporary Studio-only patch (trader every
+   day, short days, five pet kinds given, only the Star egg), removed afterwards.
+   - Blade upgrade from the trader: scrap 100 -> 80, `WeaponLevel` 0 -> 1, pod sold.
+   - At dusk the ship climbed (y 10 -> 55 -> 82 -> 95), then ship and pods were gone,
+     `TraderUp` false, toast "The trader ship has left".
+   - 6th kind hatched: toast "All 6 kinds ... zaps twice as fast"; time between pet zaps
+     went from 1.58 s to 0.78 s.
+
+No game code was changed (only the bot's logger in `tools/bot/` now records lives). Studio
+scripts equal `src/` again and Studio is closed. Nothing was uploaded.
 
 ## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
 
