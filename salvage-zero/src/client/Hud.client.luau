@@ -322,7 +322,7 @@ local function refreshPets()
 		local info = Pets.info[id]
 		if owned[id] then
 			ui.name.Text = info.name
-			ui.detail.Text = info.perk
+			ui.detail.Text = info.perk .. " + zaps aliens (" .. (Config.PET_DAMAGE[info.rarity] or 0) .. ")"
 			ui.card.BackgroundColor3 = info.color:Lerp(Color3.fromRGB(20, 22, 30), 0.55)
 			if equipped == id then
 				ui.status.Text = "EQUIPPED"
@@ -346,25 +346,79 @@ end
 local thai = string.sub(LocalizationService.RobloxLocaleId, 1, 2) == "th"
 local HELP = {
 	th = table.concat({
-		"เป้าหมาย: ซ่อมยานให้ถึง 100% แล้วกด LAUNCH ก่อนหมดวันที่ 30",
-		"1. กลางวัน: ออกประตูไป Cargo Bay เดินชิดกล่องสีส้มแล้วแตะปุ่ม Open ได้ scrap อาหาร และถัง O2",
-		"2. SHIP ไม่ขึ้นเอง: กลับฐาน เดินไปที่ยาน แตะ Repair (10 scrap = 1%)",
-		"3. O2 ลดเมื่ออยู่นอกฐาน กลับฐานเพื่อเติม หรือกดปุ่ม O2 เพื่อใช้ถัง",
-		"4. FOOD ลดตลอดเวลา กดปุ่ม EAT เพื่อกิน",
-		"5. กลางคืน: เอเลี่ยนบุก เข้าใกล้แล้วกด HIT ฆ่าได้ scrap",
-		"6. ไข่ในโกดัง: กดเก็บ ไข่จะไปตู้ฟักในฐาน รอดครบคืนจะฟักเป็นสัตว์เลี้ยง (ปุ่ม PETS)",
-		"7. ซุ้มสีม่วงในฐาน: ใช้ scrap ซื้ออาหาร ถัง O2 และยา",
+		string.format(
+			"เป้าหมาย: ซ่อมยานให้ถึง 100%% กด LAUNCH แล้วป้องกันยาน %d วินาทีจนบินออก ภายใน %d วัน",
+			Config.LAUNCH_TIME,
+			Config.TOTAL_DAYS
+		),
+		"1. กลางวัน: ไป Cargo Bay เปิดกล่องสีส้มเพื่อเก็บ scrap",
+		"2. ทุกวันมีเหตุการณ์ (ดูป้ายสีเหลือง): ฝนอุกกาบาต หุ่นยามคลั่ง ผู้รอดชีวิต เสบียงตก ออกซิเจนรั่ว ไข่เต็มโกดัง",
+		string.format(
+			"3. กลับฐาน แตะยานเพื่อ Repair (%d scrap = %d%%) ถึง 100%% กด LAUNCH",
+			Config.REPAIR_COST,
+			Config.REPAIR_STEP
+		),
+		"4. O2 ลดเร็วนอกฐาน กลับฐานหรือกด O2 / FOOD ลดตลอด กด EAT ซื้อเพิ่มได้ที่ซุ้มสีม่วง",
+		string.format("5. กลางคืน: เอเลี่ยนโผล่รอบตัวเป็นระลอก กด HIT สู้ บอสมาคืนที่ %d และ %d", Config.BOSS_EVERY, Config.BOSS_EVERY * 2),
+		string.format(
+			"6. เลือดฟื้นเฉพาะในฐานตอนกลางวัน (หรือซื้อยา) ถ้าล้ม ทีมเสีย scrap %d%%",
+			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
+		),
+		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
 	}, "\n"),
 	en = table.concat({
-		"GOAL: repair the ship to 100% and press LAUNCH before day 30 ends",
-		"1. Day: go through the door to the Cargo Bay and open orange crates for scrap, food and O2",
-		"2. SHIP does not rise by itself: back in the base, walk to the ship and tap Repair (10 scrap = 1%)",
-		"3. O2 drains outside the base. Return to refill, or press O2 to use a canister",
-		"4. FOOD always drains. Press EAT",
-		"5. Night: aliens attack. Get close and press HIT. Kills give scrap",
-		"6. Eggs in the Cargo Bay: take one and it goes to the incubator. Survive the nights to hatch a pet (PETS)",
-		"7. Purple stall in the base: spend scrap on food, O2 and medkits",
+		string.format(
+			"GOAL: repair the ship to 100%%, press LAUNCH and defend it for %d s until it takes off - within %d days",
+			Config.LAUNCH_TIME,
+			Config.TOTAL_DAYS
+		),
+		"1. Day: go to the Cargo Bay and open orange crates for scrap",
+		"2. Something happens every day (yellow banner): meteors, a rogue robot, a survivor, a supply drop, an oxygen leak, an egg rush",
+		string.format(
+			"3. In the base tap the ship to Repair (%d scrap = %d%%). At 100%% press LAUNCH",
+			Config.REPAIR_COST,
+			Config.REPAIR_STEP
+		),
+		"4. O2 drains fast outside the base: go back or press O2. FOOD always drains: press EAT. Buy more at the purple stall",
+		string.format(
+			"5. Night: aliens crawl out around you in waves. Press HIT. Bosses on nights %d and %d",
+			Config.BOSS_EVERY,
+			Config.BOSS_EVERY * 2
+		),
+		string.format(
+			"6. Health only heals in the base by day (or with a medkit). If you are knocked out the team drops %d%% of its scrap",
+			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
+		),
+		"7. Eggs hatch into pets that zap aliens for you. Upgrade blade and armor at the purple stall",
 	}, "\n"),
+}
+
+-- Daily events: banner title and what to do, in both languages.
+local EVENT_TEXT = {
+	meteors = {
+		en = { "METEOR SHOWER", "Dodge the red circles! Collect the glowing chunks for scrap" },
+		th = { "ฝนอุกกาบาต", "หลบวงสีแดง! แล้วเก็บก้อนอุกกาบาตเรืองแสงเพื่อรับ scrap" },
+	},
+	robot = {
+		en = { "ROGUE ROBOT", "A security robot went wild in the Cargo Bay. Destroy it with HIT" },
+		th = { "หุ่นยามคลั่ง", "หุ่นยามในโกดังคลั่ง กด HIT ทำลายมันรับ scrap ก้อนโต" },
+	},
+	survivor = {
+		en = { "SURVIVOR", "Someone calls for help in the Cargo Bay. Tap Help and lead them to the base" },
+		th = { "ผู้รอดชีวิตปริศนา", "มีคนขอความช่วยเหลือในโกดัง แตะ Help แล้วพาเขากลับฐาน" },
+	},
+	supply = {
+		en = { "SUPPLY DROP", "A supply case landed in the Cargo Bay. Open it for " .. Config.SUPPLY_SCRAP .. " scrap" },
+		th = { "เสบียงตก", "กล่องเสบียงตกในโกดัง เปิดรับ " .. Config.SUPPLY_SCRAP .. " scrap" },
+	},
+	leak = {
+		en = { "OXYGEN LEAK", "The base is losing air. Seal the red vent on the south wall" },
+		th = { "ออกซิเจนรั่ว", "ฐานกำลังเสียอากาศ ไปปิดช่องสีแดงที่ผนังด้านใต้" },
+	},
+	eggs = {
+		en = { "EGG RUSH", "Four eggs in the Cargo Bay today. Take them to the incubator" },
+		th = { "ไข่เต็มโกดัง", "วันนี้มีไข่ 4 ใบในโกดัง เก็บไปตู้ฟัก" },
+	},
 }
 local helpButton = Instance.new("TextButton")
 helpButton.Position = UDim2.new(0, 10, 0, 234)
@@ -465,6 +519,63 @@ bossFill.BackgroundColor3 = Color3.fromRGB(255, 170, 40)
 bossFill.Parent = bossBack
 corner(bossFill, 6)
 label({ Parent = bossBack, Size = UDim2.new(1, 0, 1, -2), Text = "BOSS", ZIndex = 2 })
+
+-- Event banner: shown for a few seconds when the day's events start.
+local banner = Instance.new("Frame")
+banner.AnchorPoint = Vector2.new(0.5, 0)
+banner.Position = UDim2.new(0.5, 0, 0, 126)
+banner.Size = UDim2.new(0.62, 0, 0, 74)
+banner.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
+banner.BackgroundTransparency = 0.05
+banner.Visible = false
+banner.ZIndex = 4
+banner.Parent = gui
+corner(banner, 12)
+local bannerTitle = label({
+	Parent = banner,
+	Position = UDim2.fromOffset(10, 4),
+	Size = UDim2.new(1, -20, 0, 34),
+	TextColor3 = Color3.fromRGB(30, 20, 10),
+	TextStrokeTransparency = 1,
+	ZIndex = 5,
+})
+local bannerText = label({
+	Parent = banner,
+	Position = UDim2.fromOffset(10, 40),
+	Size = UDim2.new(1, -20, 0, 28),
+	TextColor3 = Color3.fromRGB(30, 20, 10),
+	TextStrokeTransparency = 1,
+	Font = Enum.Font.GothamMedium,
+	ZIndex = 5,
+})
+local bannerId = 0
+local function showEvents()
+	local list = state:GetAttribute("Events") or ""
+	if list == "" then
+		banner.Visible = false
+		return
+	end
+	local titles, texts = {}, {}
+	for id in string.gmatch(list, "[^,]+") do
+		local t = EVENT_TEXT[id]
+		if t then
+			local lang = if thai then t.th else t.en
+			table.insert(titles, lang[1])
+			table.insert(texts, lang[2])
+		end
+	end
+	bannerTitle.Text = (if thai then "เหตุการณ์: " else "EVENT: ") .. table.concat(titles, " + ")
+	bannerText.Text = table.concat(texts, "  /  ")
+	banner.Visible = true
+	bannerId += 1
+	local id = bannerId
+	task.delay(7, function()
+		if bannerId == id then
+			banner.Visible = false
+		end
+	end)
+end
+state:GetAttributeChangedSignal("Events"):Connect(showEvents)
 
 -- What to do right now, under the clock.
 local objective = label({
@@ -582,30 +693,41 @@ while true do
 		bossFill.Size = UDim2.fromScale(math.clamp((state:GetAttribute("BossHealth") or 0) / bossMax, 0, 1), 1)
 	end
 
+	local function say(th: string, en: string)
+		objective.Text = if thai then th else en
+	end
+	local survivor = state:GetAttribute("Survivor") or ""
+	local launch = state:GetAttribute("Launch") or 0
 	if state:GetAttribute("Outcome") ~= "" then
 		objective.Text = ""
+	elseif launch > 0 then
+		say("ป้องกันยาน! บินออกใน " .. launch .. " วินาที", "DEFEND THE SHIP! Lift-off in " .. launch .. " s")
 	elseif state:GetAttribute("Leak") then
-		objective.Text = if thai
-			then "ออกซิเจนรั่ว: หาช่องสีแดงที่ผนังด้านใต้ของฐานแล้วกด Seal"
-			else "OXYGEN LEAK: find the red vent on the base's south wall and Seal it"
+		say("ออกซิเจนรั่ว: ไปปิดช่องสีแดงที่ผนังด้านใต้ของฐาน", "OXYGEN LEAK: Seal the red vent on the base's south wall")
 	elseif night then
-		objective.Text = if thai
-			then "กลางคืน: เข้าใกล้เอเลี่ยนแล้วกด HIT"
-			else "NIGHT: get close to the aliens and press HIT"
+		say("กลางคืน: เอเลี่ยนบุกเป็นระลอก อยู่ด้วยกันแล้วกด HIT", "NIGHT: aliens attack in waves - stick together and press HIT")
+	elseif state:GetAttribute("RobotAlive") then
+		say("หุ่นยามคลั่งในโกดัง: กด HIT ทำลายมัน", "ROGUE ROBOT in the Cargo Bay: destroy it with HIT")
+	elseif survivor == "following" then
+		say("พาผู้รอดชีวิตเข้าฐานให้ได้", "Lead the survivor into the base")
+	elseif survivor == "waiting" then
+		say("ผู้รอดชีวิตรออยู่ในโกดัง: แตะ Help", "A survivor waits in the Cargo Bay: tap Help")
+	elseif state:GetAttribute("MeteorsActive") then
+		say("ฝนอุกกาบาต! หลบวงสีแดง", "METEOR SHOWER! Dodge the red circles")
+	elseif (state:GetAttribute("Chunks") or 0) > 0 then
+		say(
+			"เก็บก้อนอุกกาบาตเรืองแสง (" .. state:GetAttribute("Chunks") .. " ก้อน)",
+			"Collect the glowing meteor chunks (" .. state:GetAttribute("Chunks") .. " left)"
+		)
+	elseif state:GetAttribute("SupplyUp") then
+		say("เสบียงตกในโกดัง: ไปเปิดเลย", "A supply drop is in the Cargo Bay: open it")
 	elseif state:GetAttribute("Ship") >= 100 then
-		objective.Text = if thai
-			then "ยานพร้อมแล้ว: ไปที่ยานแล้วกด LAUNCH"
-			else "SHIP READY: go to the ship and LAUNCH"
+		say("ยานพร้อม: กด LAUNCH แล้วป้องกันยาน", "SHIP READY: press LAUNCH and defend it")
 	elseif state:GetAttribute("Scrap") >= Config.REPAIR_COST then
-		objective.Text = if thai
-			then "มี scrap พอแล้ว: กลับฐานไปซ่อมยาน"
-			else "You have scrap: go back to the base and repair the ship"
+		say("มี scrap แล้ว: กลับฐานไปซ่อมยานหรือซื้อของ", "You have scrap: repair the ship or shop in the base")
 	else
-		objective.Text = if thai
-			then "ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap"
-			else "Go to the Cargo Bay and open orange crates for scrap"
+		say("ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap", "Go to the Cargo Bay and open orange crates for scrap")
 	end
-
 	local result = state:GetAttribute("Outcome")
 	outcome.Visible = result ~= ""
 	if result == "WIN" then

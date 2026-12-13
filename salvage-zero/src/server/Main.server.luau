@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local World = require(script.Parent.World)
 local Creatures = require(script.Parent.Creatures)
 local Eggs = require(script.Parent.Eggs)
+local Events = require(script.Parent.Events)
 
 -- Shared state, replicated to clients through attributes.
 local state = Instance.new("Folder")
@@ -19,8 +20,8 @@ for name, value in
 		Phase = "Day",
 		TimeLeft = Config.DAY_LENGTH,
 		Scrap = 0,
-		Food = 2,
-		Canisters = 1,
+		Food = Config.START_FOOD,
+		Canisters = Config.START_CANISTERS,
 		Ship = 0,
 		Outcome = "",
 		LastError = "",
@@ -28,7 +29,7 @@ for name, value in
 		ArmorLevel = 0,
 		BossHealth = 0,
 		BossMax = 0,
-		Leak = false,
+		Launch = 0, -- seconds left of the launch countdown (0 = not launching)
 	}
 do
 	state:SetAttribute(name, value)
@@ -72,7 +73,18 @@ Lighting.ClockTime = 0
 Lighting.Brightness = 0
 Lighting.GlobalShadows = false
 Lighting.FogEnd = 100000
-Players.RespawnTime = 6
+Players.RespawnTime = Config.RESPAWN_TIME
+
+-- No free health regeneration: an empty script named Health replaces Roblox's
+-- default one. Healing comes from the base by day, dawn, and medkits.
+do
+	local starter = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterCharacterScripts")
+	if starter and not starter:FindFirstChild("Health") then
+		local blank = Instance.new("Script")
+		blank.Name = "Health"
+		blank.Parent = starter
+	end
+end
 
 local world = World.build()
 
@@ -121,17 +133,17 @@ for _, pos in world.cratePositions do
 			return
 		end
 		setCrateOpen(crate, true)
-		local scrap = math.random(4, 9)
+		local scrap = math.random(Config.CRATE_SCRAP_MIN, Config.CRATE_SCRAP_MAX)
 		if Eggs.perk(player) == "star" then
 			scrap = math.floor(scrap * 1.5)
 		end
 		add("Scrap", scrap)
 		local text = "+" .. scrap .. " Scrap"
-		if math.random() < 0.35 then
+		if math.random() < Config.CRATE_FOOD_CHANCE then
 			add("Food", 1)
 			text ..= "  +1 Food"
 		end
-		if math.random() < 0.3 then
+		if math.random() < Config.CRATE_O2_CHANCE then
 			add("Canisters", 1)
 			text ..= "  +1 O2"
 		end
@@ -180,92 +192,6 @@ promptSpot(TRADER, "Trader", "Trade").Triggered:Connect(function(player)
 	shopRemote:FireClient(player)
 end)
 
----------------------------------------------------------------- daily events
--- Supply drop: a glowing case near the spawn pad, gone at nightfall.
-local supply = World.part({
-	Name = "SupplyDrop",
-	Size = Vector3.new(5, 4, 5),
-	Position = Vector3.new(8, -20, 30),
-	Color = Color3.fromRGB(255, 190, 60),
-	Material = Enum.Material.Neon,
-	CanCollide = false,
-})
-local supplyPrompt = Instance.new("ProximityPrompt")
-supplyPrompt.ObjectText = "Supply Drop"
-supplyPrompt.ActionText = "Open"
-supplyPrompt.HoldDuration = 0
-supplyPrompt.MaxActivationDistance = 12
-supplyPrompt.RequiresLineOfSight = false
-supplyPrompt.Enabled = false
-supplyPrompt.Parent = supply
-
-local function setSupply(shown: boolean)
-	supply.Position = Vector3.new(8, if shown then 2 else -20, 30)
-	supply.CanCollide = shown
-	supplyPrompt.Enabled = shown
-end
-supplyPrompt.Triggered:Connect(function(player)
-	if not supplyPrompt.Enabled then
-		return
-	end
-	setSupply(false)
-	add("Scrap", Config.SUPPLY_SCRAP)
-	add("Food", 1)
-	toast(nil, player.DisplayName .. " opened the supply drop: +" .. Config.SUPPLY_SCRAP .. " Scrap  +1 Food")
-end)
-
--- Oxygen leak: a red vent on the base's south wall; the base stops refilling
--- oxygen (and slowly loses it) until someone seals it.
-local leak = World.part({
-	Name = "LeakVent",
-	Size = Vector3.new(4, 4, 1),
-	Position = Vector3.new(-30, -20, Config.BASE.cz + Config.BASE.sz / 2 - 1.6),
-	Color = Color3.fromRGB(255, 60, 50),
-	Material = Enum.Material.Neon,
-	CanCollide = false,
-})
-local leakPrompt = Instance.new("ProximityPrompt")
-leakPrompt.ObjectText = "Oxygen Leak"
-leakPrompt.ActionText = "Seal"
-leakPrompt.HoldDuration = 0
-leakPrompt.MaxActivationDistance = 12
-leakPrompt.RequiresLineOfSight = false
-leakPrompt.Enabled = false
-leakPrompt.Parent = leak
-
-local function setLeak(on: boolean)
-	state:SetAttribute("Leak", on)
-	leak.Position = Vector3.new(leak.Position.X, if on then 4 else -20, leak.Position.Z)
-	leakPrompt.Enabled = on
-end
-leakPrompt.Triggered:Connect(function(player)
-	if state:GetAttribute("Leak") then
-		setLeak(false)
-		toast(nil, player.DisplayName .. " sealed the oxygen leak")
-	end
-end)
-
--- Rolls the day's event. Returns how many eggs to spawn (nil = the usual number).
-local function rollEvent(day: number): number?
-	setSupply(false)
-	setLeak(false)
-	if day < 2 then
-		return nil
-	end
-	local r = math.random()
-	if r < Config.EVENT_SUPPLY then
-		setSupply(true)
-		toast(nil, "EVENT: a supply drop landed in the base")
-	elseif r < Config.EVENT_SUPPLY + Config.EVENT_LEAK then
-		setLeak(true)
-		toast(nil, "EVENT: OXYGEN LEAK - seal the red vent in the base")
-	elseif r < Config.EVENT_SUPPLY + Config.EVENT_LEAK + Config.EVENT_EGGS then
-		toast(nil, "EVENT: egg rush - four eggs in the Cargo Bay today")
-		return 4
-	end
-	return nil
-end
-
 local function refillCrates()
 	for _, crate in crates do
 		setCrateOpen(crate, false)
@@ -280,19 +206,47 @@ local shipLabel = (world.shipBody:FindFirstChild("Status") :: BillboardGui):Find
 
 local function refreshShip()
 	local progress = state:GetAttribute("Ship") :: number
-	shipLabel.Text = if progress >= 100 then "SHIP READY" else "SHIP " .. progress .. "%"
+	local launch = state:GetAttribute("Launch") :: number
+	shipLabel.Text = if launch > 0
+		then "LAUNCH IN " .. launch
+		elseif progress >= 100 then "SHIP READY"
+		else "SHIP " .. progress .. "%"
 	shipPrompt.ActionText = if progress >= 100 then "LAUNCH" else "Repair (" .. Config.REPAIR_COST .. " scrap)"
+	shipPrompt.Enabled = launch == 0
 end
 state:GetAttributeChangedSignal("Ship"):Connect(refreshShip)
+state:GetAttributeChangedSignal("Launch"):Connect(refreshShip)
 refreshShip()
 
+-- LAUNCH: the engines need LAUNCH_TIME seconds to warm up, and the aliens swarm
+-- the team meanwhile. Survive the countdown to escape.
+local function startLaunch()
+	state:SetAttribute("Launch", Config.LAUNCH_TIME)
+	toast(nil, "ENGINES WARMING UP - defend the ship for " .. Config.LAUNCH_TIME .. " seconds!")
+	Creatures.setSiege(true)
+	task.spawn(function()
+		for t = Config.LAUNCH_TIME, 1, -1 do
+			state:SetAttribute("Launch", t)
+			task.wait(1)
+			if state:GetAttribute("Outcome") ~= "" then
+				break
+			end
+		end
+		Creatures.setSiege(false)
+		state:SetAttribute("Launch", 0)
+		if state:GetAttribute("Outcome") == "" then
+			state:SetAttribute("Outcome", "WIN")
+		end
+	end)
+end
+
 shipPrompt.Triggered:Connect(function(player)
-	if state:GetAttribute("Outcome") ~= "" then
+	if state:GetAttribute("Outcome") ~= "" or (state:GetAttribute("Launch") :: number) > 0 then
 		return
 	end
 	local progress = state:GetAttribute("Ship") :: number
 	if progress >= 100 then
-		state:SetAttribute("Outcome", "WIN")
+		startLaunch()
 		return
 	end
 	if (state:GetAttribute("Scrap") :: number) < Config.REPAIR_COST then
@@ -308,21 +262,47 @@ shipPrompt.Triggered:Connect(function(player)
 end)
 
 ---------------------------------------------------------------- players
-local function onCharacter(player: Player)
-	player:SetAttribute("Oxygen", 100)
-	player:SetAttribute("Hunger", 100)
+-- Dying costs the team part of its scrap (shown to everyone), and a longer wait.
+local function onDied(player: Player)
+	if state:GetAttribute("Outcome") ~= "" then
+		return
+	end
+	local scrap = state:GetAttribute("Scrap") :: number
+	local lost = math.floor(scrap * Config.DEATH_SCRAP_FRACTION)
+	add("Scrap", -lost)
+	toast(
+		nil,
+		player.DisplayName
+			.. " was knocked out! The team dropped "
+			.. lost
+			.. " scrap. Back in "
+			.. Config.RESPAWN_TIME
+			.. " s"
+	)
 end
 
-Players.PlayerAdded:Connect(function(player)
-	player.CharacterAdded:Connect(function()
-		onCharacter(player)
+local function onCharacter(player: Player, char: Model)
+	player:SetAttribute("Oxygen", 100)
+	player:SetAttribute("Hunger", 100)
+	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
+	if hum then
+		hum.Died:Connect(function()
+			onDied(player)
+		end)
+	end
+end
+
+local function watch(player: Player)
+	player.CharacterAdded:Connect(function(char)
+		onCharacter(player, char)
 	end)
-end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+Players.PlayerAdded:Connect(watch)
 for _, player in Players:GetPlayers() do
-	player.CharacterAdded:Connect(function()
-		onCharacter(player)
-	end)
-	onCharacter(player)
+	watch(player)
 end
 
 local lastAttack: { [Player]: number } = {}
@@ -330,11 +310,20 @@ Players.PlayerRemoving:Connect(function(player)
 	lastAttack[player] = nil
 end)
 
-Eggs.init(workspace, toast)
-
-Creatures.init(function(scrap: number)
+Creatures.init(function(scrap: number, kind: string)
 	add("Scrap", scrap)
+	Events.onKilled(kind, scrap)
 end)
+
+Eggs.init(workspace, toast, Creatures)
+
+Events.init({
+	state = state,
+	add = add,
+	toast = toast,
+	World = World,
+	Creatures = Creatures,
+})
 
 actionRemote.OnServerEvent:Connect(function(player, action, value)
 	local char = player.Character
@@ -345,14 +334,14 @@ actionRemote.OnServerEvent:Connect(function(player, action, value)
 	end
 	if action == "Eat" then
 		if (state:GetAttribute("Food") :: number) < 1 then
-			toast(player, "No food left")
+			toast(player, "No food left - buy some at the trader")
 			return
 		end
 		add("Food", -1)
 		player:SetAttribute("Hunger", math.min(100, (player:GetAttribute("Hunger") or 0) + Config.FOOD_RESTORE))
 	elseif action == "Oxygen" then
 		if (state:GetAttribute("Canisters") :: number) < 1 then
-			toast(player, "No O2 canisters left")
+			toast(player, "No O2 canisters left - buy some at the trader")
 			return
 		end
 		add("Canisters", -1)
@@ -421,11 +410,15 @@ task.spawn(function()
 				local perk = Eggs.perk(player)
 				local oxygen = player:GetAttribute("Oxygen") or 100
 				local hunger = player:GetAttribute("Hunger") or 100
-				if World.inBase((root :: BasePart).Position) then
+				local inBase = World.inBase((root :: BasePart).Position)
+				if inBase then
 					if state:GetAttribute("Leak") then
 						oxygen -= Config.OXYGEN_DRAIN * 0.5
 					else
 						oxygen += if night then Config.OXYGEN_REFILL_NIGHT else Config.OXYGEN_REFILL_DAY
+					end
+					if not night then
+						hum.Health = math.min(hum.MaxHealth, hum.Health + Config.REGEN_IN_BASE_DAY)
 					end
 				else
 					oxygen -= Config.OXYGEN_DRAIN * (if perk == "frost" then 0.75 else 1)
@@ -459,30 +452,43 @@ local function runPhase(name: string, length: number): boolean
 	return true
 end
 
+local function healAll(fraction: number)
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * fraction)
+		end
+	end
+end
+
 while true do
 	state:SetAttribute("Outcome", "")
 	state:SetAttribute("Scrap", 0)
-	state:SetAttribute("Food", 2)
-	state:SetAttribute("Canisters", 1)
+	state:SetAttribute("Food", Config.START_FOOD)
+	state:SetAttribute("Canisters", Config.START_CANISTERS)
 	state:SetAttribute("Ship", 0)
+	state:SetAttribute("Launch", 0)
 	state:SetAttribute("WeaponLevel", 0)
 	state:SetAttribute("ArmorLevel", 0)
 	Eggs.refreshStats()
 	Eggs.reset()
+	Events.reset()
 
 	for day = 1, Config.TOTAL_DAYS do
 		state:SetAttribute("Day", day)
+		Creatures.setDay(day)
 		refillCrates()
 		setLights(false)
-		toast(nil, "DAY " .. day .. " - explore and repair the ship")
+		toast(nil, "DAY " .. day .. " of " .. Config.TOTAL_DAYS .. " - loot, repair, get ready")
 		task.wait(2.5)
-		Eggs.spawnDaily(day, rollEvent(day))
+		Eggs.spawnDaily(day, Events.startDay(day))
 		if not runPhase("Day", Config.DAY_LENGTH) then
 			break
 		end
 
+		Events.endDay()
 		setLights(true)
-		setSupply(false)
 		toast(
 			nil,
 			if day % Config.BOSS_EVERY == 0
@@ -491,13 +497,23 @@ while true do
 		)
 		Creatures.start(day)
 		local survived = runPhase("Night", Config.NIGHT_LENGTH)
+		if survived and day == Config.TOTAL_DAYS and (state:GetAttribute("Launch") :: number) > 0 then
+			-- last night is over but the engines are almost ready: let the countdown finish
+			while (state:GetAttribute("Launch") :: number) > 0 and state:GetAttribute("Outcome") == "" do
+				task.wait(0.5)
+			end
+		end
 		Creatures.clear()
-		if not survived then
+		if state:GetAttribute("Outcome") ~= "" then
 			break
 		end
 		Eggs.onDawn()
+		healAll(Config.DAWN_HEAL)
 	end
 
+	Creatures.setSiege(false)
+	Creatures.clear()
+	Creatures.removeKind("robot")
 	if state:GetAttribute("Outcome") == "" then
 		state:SetAttribute("Outcome", "LOSE")
 	end

@@ -1,32 +1,63 @@
 -- Tuning values shared by server and client.
 local Config = {}
 
-Config.TOTAL_DAYS = 30
-Config.DAY_LENGTH = 150 -- seconds
-Config.NIGHT_LENGTH = 90
+-- One run: 10 days, about 20 minutes.
+Config.TOTAL_DAYS = 10
+Config.DAY_LENGTH = 75 -- seconds
+Config.NIGHT_LENGTH = 60
 
 -- Survival (per second)
-Config.OXYGEN_DRAIN = 0.6 -- outside the base
-Config.OXYGEN_REFILL_DAY = 5 -- inside the base
-Config.OXYGEN_REFILL_NIGHT = 2
+Config.OXYGEN_DRAIN = 1.3 -- outside the base: a full Cargo Bay run empties most of the tank
+Config.OXYGEN_REFILL_DAY = 8 -- inside the base
+Config.OXYGEN_REFILL_NIGHT = 3
 Config.OXYGEN_DAMAGE = 5 -- health lost per second at 0 oxygen
-Config.HUNGER_DRAIN = 0.25
-Config.HUNGER_DAMAGE = 2
+Config.HUNGER_DRAIN = 0.45
+Config.HUNGER_DAMAGE = 3
 Config.FOOD_RESTORE = 40
 Config.CANISTER_RESTORE = 50
+Config.START_FOOD = 2
+Config.START_CANISTERS = 1
+
+-- Health: no free regeneration. Slow healing in the base by day, part heal at dawn.
+Config.REGEN_IN_BASE_DAY = 1 -- health per second
+Config.DAWN_HEAL = 0.3 -- fraction of max health healed at dawn
+
+-- Death: the team drops part of its scrap and the player waits longer to respawn.
+Config.DEATH_SCRAP_FRACTION = 0.25
+Config.RESPAWN_TIME = 8
+
+-- Supply crates in the Cargo Bay (12, refilled every morning).
+Config.CRATE_SCRAP_MIN = 4
+Config.CRATE_SCRAP_MAX = 9
+Config.CRATE_FOOD_CHANCE = 0.1
+Config.CRATE_O2_CHANCE = 0.1
 
 -- Ship
-Config.REPAIR_COST = 10 -- scrap per repair step
+Config.REPAIR_COST = 12 -- scrap per repair step
 Config.REPAIR_STEP = 1 -- percent per step
+Config.LAUNCH_TIME = 40 -- seconds the team must defend the ship after pressing LAUNCH
 
 -- Combat
 Config.ATTACK_RANGE = 11
 Config.ATTACK_DAMAGE = 20
 Config.ATTACK_COOLDOWN = 0.45
 Config.CREATURE_HEALTH = 40
-Config.CREATURE_DAMAGE = 10
+Config.CREATURE_HEALTH_PER_DAY = 6
+Config.CREATURE_DAMAGE = 7
+Config.CREATURE_DAMAGE_PER_DAY = 0.7
 Config.CREATURE_HIT_RANGE = 5
+Config.CREATURE_HIT_COOLDOWN = 1.2 -- each creature hits at most this often
+Config.CREATURE_SPEED = 11
+Config.CREATURE_SPEED_PER_DAY = 0.3
 Config.CREATURE_SCRAP = 2
+
+-- Night waves: aliens crawl out of the vents near the players.
+Config.WAVE_EVERY = 12 -- seconds between waves
+Config.WAVE_SIZE = 2 -- aliens in a wave on night 1
+Config.WAVE_SIZE_PER_DAY = 0.6
+Config.WAVE_PER_EXTRA_PLAYER = 0.5 -- wave size multiplier added per extra player
+Config.MAX_ALIVE = 5 -- plus one per day
+Config.SPAWN_DISTANCE = { 22, 32 } -- studs from the player
 
 -- Creature kinds: multipliers on the base numbers above. `from` = first day it appears.
 Config.CREATURE_KINDS = {
@@ -34,8 +65,15 @@ Config.CREATURE_KINDS = {
 	runner = { scale = 0.6, health = 0.5, speed = 1.55, damage = 0.6, scrap = 1, from = 1 },
 	brute = { scale = 1.4, health = 3, speed = 0.62, damage = 2, scrap = 3, from = 3 },
 	-- never rolled: one arrives on every BOSS_EVERY-th night
-	boss = { scale = 1.8, reach = 1.5, health = 12, speed = 0.8, damage = 1.8, scrap = 15, from = 999 },
+	boss = { scale = 1.8, reach = 1.5, health = 12, speed = 0.8, damage = 2.2, scrap = 15, from = 999 },
+	-- daytime event: a rogue security robot in the Cargo Bay
+	robot = { scale = 1, reach = 1.3, health = 6, speed = 0.55, damage = 2, scrap = 20, from = 999 },
 }
+
+-- Pets fight: the equipped pet zaps the nearest alien near its owner.
+Config.PET_RANGE = 18
+Config.PET_ATTACK_EVERY = 1.5
+Config.PET_DAMAGE = { Common = 10, Rare = 16, Epic = 24, Legendary = 34 }
 
 -- Trader stall in the base: prices in scrap.
 Config.SHOP = {
@@ -48,13 +86,19 @@ Config.SHOP = {
 }
 Config.WEAPON_BONUS = 8 -- damage per WeaponLevel
 Config.ARMOR_BONUS = 20 -- max health per ArmorLevel
-Config.BOSS_EVERY = 5 -- nights
+Config.BOSS_EVERY = 5 -- nights (5 and 10)
 
--- Daily events (rolled each morning from day 2): chances, the rest is a quiet day.
-Config.EVENT_SUPPLY = 0.3 -- supply drop in the base
-Config.EVENT_LEAK = 0.25 -- oxygen leak in the base until someone seals it
-Config.EVENT_EGGS = 0.2 -- four eggs instead of two
+-- Daily events: one every day from day 1, two a day from EVENT_DOUBLE_FROM.
+-- Picked from a shuffled list so the same event does not repeat day after day.
+Config.EVENTS = { "meteors", "robot", "survivor", "supply", "leak", "eggs" }
+Config.EVENT_DOUBLE_FROM = 6
 Config.SUPPLY_SCRAP = 25
+Config.METEOR_COUNT = 14 -- meteors in one shower
+Config.METEOR_DAMAGE = 30
+Config.METEOR_RADIUS = 7
+Config.METEOR_WARNING = 2 -- seconds the red circle shows before impact
+Config.METEOR_CHUNK_SCRAP = 6 -- each crater leaves a chunk to collect
+Config.SURVIVOR_REWARD = 35 -- scrap when the survivor reaches the base
 Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is one everybody already owns
 
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
@@ -64,6 +108,6 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 29
+Config.BUILD = 30
 
 return Config

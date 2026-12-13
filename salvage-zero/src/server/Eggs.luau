@@ -428,8 +428,56 @@ function Eggs.reset()
 	end
 end
 
-function Eggs.init(parent: Instance, toastFn: (Player?, string) -> ())
+-- Pets fight: every few seconds the equipped pet zaps the nearest alien near its
+-- owner, for damage by rarity. A thin beam shows the shot.
+local function zap(from: Vector3, to: Vector3, color: Color3)
+	local length = (to - from).Magnitude
+	local beam = Instance.new("Part")
+	beam.Name = "PetZap"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CastShadow = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = color
+	beam.Size = Vector3.new(0.35, 0.35, length)
+	beam.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
+	beam.Parent = workspace
+	game:GetService("Debris"):AddItem(beam, 0.15)
+end
+
+local function petAttacks(creatures: any)
+	local nextShot: { [Player]: number } = {}
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		for player, model in petModels do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local id = Eggs.perk(player)
+			if id and model.Parent and hum and root and hum.Health > 0 and now >= (nextShot[player] or 0) then
+				local target = creatures.nearest(root.Position, Config.PET_RANGE)
+				if target then
+					nextShot[player] = now + Config.PET_ATTACK_EVERY
+					local info = Pets.info[id]
+					local from = model:GetPivot().Position + Vector3.new(0, 1.5, 0)
+					zap(from, target:GetPivot().Position, info.color)
+					creatures.damage(target, Config.PET_DAMAGE[info.rarity] or 10, from, false)
+				end
+			end
+		end
+		for player in nextShot do
+			if not player.Parent then
+				nextShot[player] = nil
+			end
+		end
+	end
+end
+
+function Eggs.init(parent: Instance, toastFn: (Player?, string) -> (), creatures: any)
 	toast = toastFn
+	task.spawn(petAttacks, creatures)
 	eggFolder = Instance.new("Folder")
 	eggFolder.Name = "Eggs"
 	eggFolder.Parent = workspace
