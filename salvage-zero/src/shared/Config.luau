@@ -32,9 +32,9 @@ Config.CREATURE_SCRAP = 2
 Config.CREATURE_KINDS = {
 	crawler = { scale = 1, health = 1, speed = 1, damage = 1, scrap = 1, from = 1 },
 	runner = { scale = 0.6, health = 0.5, speed = 1.55, damage = 0.6, scrap = 1, from = 1 },
-	brute = { scale = 1.6, health = 3, speed = 0.62, damage = 2, scrap = 3, from = 3 },
+	brute = { scale = 1.4, health = 3, speed = 0.62, damage = 2, scrap = 3, from = 3 },
 	-- never rolled: one arrives on every BOSS_EVERY-th night
-	boss = { scale = 2.6, reach = 1.7, health = 12, speed = 0.8, damage = 1.8, scrap = 15, from = 999 },
+	boss = { scale = 1.8, reach = 1.5, health = 12, speed = 0.8, damage = 1.8, scrap = 15, from = 999 },
 }
 
 -- Trader stall in the base: prices in scrap.
@@ -55,6 +55,7 @@ Config.EVENT_SUPPLY = 0.3 -- supply drop in the base
 Config.EVENT_LEAK = 0.25 -- oxygen leak in the base until someone seals it
 Config.EVENT_EGGS = 0.2 -- four eggs instead of two
 Config.SUPPLY_SCRAP = 25
+Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is one everybody already owns
 
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
 Config.BASE = { cx = -20, cz = 0, sx = 110, sz = 96 } -- east wall stays at X = 35
@@ -63,6 +64,6 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 20
+Config.BUILD = 29
 
 return Config

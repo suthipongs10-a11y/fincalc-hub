@@ -435,9 +435,14 @@ local function refreshHelp()
 end
 refreshHelp()
 helpButton.Activated:Connect(function()
+	shopPanel.Visible = false
+	petsPanel.Visible = false
 	helpPanel.Visible = not helpPanel.Visible
 end)
 helpClose.Activated:Connect(function()
+	helpPanel.Visible = false
+end)
+shopRemote.OnClientEvent:Connect(function()
 	helpPanel.Visible = false
 end)
 helpLanguage.Activated:Connect(function()

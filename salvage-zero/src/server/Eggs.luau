@@ -372,6 +372,20 @@ function Eggs.onDawn()
 				local id = slot.id
 				local info = Pets.info[id]
 				clearSlot(slot)
+				local anyNew = false
+				for _, player in Players:GetPlayers() do
+					local save = saves[player]
+					if save and not save.owned[id] then
+						anyNew = true
+					end
+				end
+				if not anyNew then
+					-- nobody gains a pet: pay the team instead
+					local state = game:GetService("ReplicatedStorage"):FindFirstChild("GameState")
+					if state then
+						state:SetAttribute("Scrap", (state:GetAttribute("Scrap") or 0) + Config.DUPLICATE_SCRAP)
+					end
+				end
 				for _, player in Players:GetPlayers() do
 					local save = saves[player]
 					if save then
@@ -391,7 +405,12 @@ function Eggs.onDawn()
 							info.egg
 								.. " hatched! "
 								.. info.name
-								.. (if isNew then " joined your collection" else " (already owned)")
+								.. (
+									if isNew
+										then " joined your collection"
+										elseif anyNew then " (already owned)"
+										else " (already owned): +" .. Config.DUPLICATE_SCRAP .. " scrap"
+								)
 						)
 					end
 				end
@@ -422,7 +441,9 @@ function Eggs.init(parent: Instance, toastFn: (Player?, string) -> ())
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore("SZPets_v1")
 	end)
-	if ok then
+	if ok and RunService:IsStudio() then
+		-- Studio play tests have no DataStore access: pets last for the session only
+	elseif ok then
 		store = result
 	else
 		warn("Pet saving is unavailable: " .. tostring(result))

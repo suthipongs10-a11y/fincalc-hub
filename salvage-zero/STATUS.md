@@ -166,6 +166,9 @@ sit side by side. The cover image and icon should still look good (use the conce
   65 s into 150 s (86 s idle on day 2); duplicate eggs hatch into nothing.
   Still untested: sounds and layout on an iPhone, more than one player.
 
+- **Build 29 (cloud session, untested):** fixes for the Studio test findings, listed in
+  `REPORT.md`. The balance findings are waiting for the owner's decision.
+
 ## Not built yet (from the owner's design)
 
 - Zones 3–7 (hospital, secret lab, robot factory, alien nest, station core) and unlocking.

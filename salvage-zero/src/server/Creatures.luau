@@ -262,6 +262,12 @@ local function spawnOne(forced: string?)
 					local name = string.lower(d.Name)
 					if string.find(name, "glow") or string.find(name, "eye") then
 						d.Color = glow
+					elseif kindName == "boss" and not string.find(name, "bone") then
+						-- gold body and legs (drops the purple skin texture)
+						d.TextureID = ""
+						d.Color = if string.find(name, "leg")
+							then Color3.fromRGB(120, 82, 22)
+							else Color3.fromRGB(190, 136, 34)
 					end
 				end
 			end
@@ -291,6 +297,7 @@ local function spawnOne(forced: string?)
 		bossState(health, health)
 	end
 	model:SetAttribute("StunUntil", 0)
+	model:SetAttribute("Angle", math.random() * math.pi * 2)
 
 	local flash = Instance.new("Highlight")
 	flash.Name = "Flash"
@@ -343,7 +350,15 @@ function Creatures.init(killedCallback: (scrap: number) -> ())
 			end
 			if best then
 				local target = Vector3.new(best.Position.X, pos.Y, best.Position.Z)
-				local delta = nextPoint(pos, target) - pos
+				-- Once nothing is in the way, stand a little off the player, each creature on
+				-- its own side, so they surround instead of piling onto one spot.
+				local goal = nextPoint(pos, target)
+				if goal == target then
+					local angle = creature:GetAttribute("Angle") or 0
+					local stand = 3.2 * (creature:GetAttribute("Reach") or 1)
+					goal = target + Vector3.new(math.cos(angle), 0, math.sin(angle)) * stand
+				end
+				local delta = goal - pos
 				local speed = baseSpeed * (creature:GetAttribute("Speed") or 1)
 				if delta.Magnitude > 0.5 and now >= (creature:GetAttribute("StunUntil") or 0) then
 					local newPos = pos + delta.Unit * math.min(speed * dt, delta.Magnitude)

@@ -3,6 +3,24 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 29: fixes for the build 20 test findings (cloud session)
+
+**Not tested:** written and published from the cloud session, which cannot run the game.
+Only `stylua --check src` passed. Everything below is unseen until the next Studio test.
+
+- HOW TO PLAY panel no longer covers the trader panel: opening one closes the others.
+- Creatures stop about 3 studs off the player, each on its own side (random `Angle`), so they
+  surround instead of piling onto the player's spot.
+- Boss scale 2.6 -> 1.8 (fits the doors), reach 1.5; brute 1.6 -> 1.4 to keep them apart.
+- Boss body and legs are gold now (the purple skin texture is dropped for the boss).
+- A hatched pet that every player already owns pays the team 20 scrap (`DUPLICATE_SCRAP`).
+- Pet saving is skipped in Studio, so the DataStore errors no longer fill the red line.
+- Version numbers jumped from 20 to 28: Studio saves during the PC tests took 21-27.
+  `Config.BUILD` is 29 to match the published version.
+
+**Not changed (owner's decisions, see section 2 and 3 below):** idle second half of the day,
+harmless nights, free death, surplus food and oxygen, the 30-day limit never mattering.
+
 ## 2026-12-13 10:46 — Build 20: bot play test (2 days and 2 nights, then night 5 boss)
 
 **How it was tested:** PC session, Roblox Studio play test driven by code through the Studio
