@@ -55,7 +55,13 @@ live build 34: **the cloud session must upload it** (set `Config.BUILD` to the n
   level 2, 6 = level 3, zap damage x1.5 / x2. Owning 3 kinds gives +10 max health, all 6 kinds
   makes the pet zap twice as fast. Seen working in Studio; saving the new format could not be
   run there (no DataStore in Studio) and must be checked on the live game.
-- Next: `NEXT.md` tasks 6-7 (permanent progress, multiplayer).
+- **Crew rank (also not uploaded):** every run pays XP (1 per day reached, +10 for a win),
+  kept on the account; each rank above 1 gives the team +4 starting scrap. Seen working in
+  Studio for a lost run; saving could not be run in Studio.
+- **Not done: multiplayer test and the 4-player cap.** The PC session's tools start only a
+  one-player test. Someone has to start a 2-4 player test by hand in Studio (Test tab,
+  Clients and Servers), and set the server size to 4 in the place settings on the Roblox site.
+- Next: upload (cloud session), owner's phone run, then `NEXT.md` task 7.
 
 ## Done
 

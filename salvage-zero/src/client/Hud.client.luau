@@ -499,6 +499,15 @@ helpButton.TextColor3 = Color3.new(1, 1, 1)
 helpButton.TextScaled = true
 helpButton.Parent = gui
 corner(helpButton, 10)
+
+-- Crew rank (permanent): a small line under the buttons.
+local rankLabel = label({
+	Position = UDim2.new(0, 10, 0, 272),
+	Size = UDim2.fromOffset(190, 20),
+	TextColor3 = Color3.fromRGB(255, 214, 110),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "",
+})
 do
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 7)
@@ -715,6 +724,20 @@ local TOAST_TH = {
 	},
 	{ "^EVENT: .*$", "" }, -- the event banner already says it in Thai
 	{ "^The incubator is full$", "ตู้ฟักไข่เต็มแล้ว" },
+	{
+		"^Crew rank bonus: the team starts with %+(%d+) scrap$",
+		"โบนัสแรงก์: ทีมเริ่มรอบด้วย +%1 Scrap",
+	},
+	{ "^(.+)'s crew rank adds %+(%d+) scrap$", "แรงก์ของ %1 เพิ่ม +%2 Scrap" },
+	{
+		"^Run over: %+(%d+) XP %(rank (%d+), top rank%)$",
+		"จบรอบ: +%1 XP (แรงก์ %2 สูงสุดแล้ว)",
+	},
+	{ "^Run over: %+(%d+) XP %(rank (%d+), (%d+)/(%d+)%)$", "จบรอบ: +%1 XP (แรงก์ %2, %3/%4)" },
+	{
+		"^RANK UP! Rank (%d+): your team starts every run with %+(%d+) scrap$",
+		"แรงก์ขึ้น! แรงก์ %1: ทีมเริ่มทุกรอบด้วย +%2 Scrap",
+	},
 	{ "^(.+) bought (.+) from the trader ship$", "%1 ซื้อ %2 จากยานพ่อค้า" },
 	{ "^The trader ship has left$", "ยานพ่อค้าออกเดินทางแล้ว" },
 	{ "^The ship is already repaired$", "ยานซ่อมครบแล้ว" },
@@ -974,6 +997,12 @@ while true do
 			"ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap",
 			"Go to the Cargo Bay and open orange crates for scrap"
 		)
+	end
+	do
+		local rank, into, need = Config.rank(player:GetAttribute("XP") or 0)
+		rankLabel.Text = (if thai then "แรงก์ " else "RANK ")
+			.. rank
+			.. (if need then "  " .. into .. "/" .. need .. " XP" else "  MAX")
 	end
 	local result = state:GetAttribute("Outcome")
 	outcome.Visible = result ~= ""

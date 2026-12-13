@@ -10,6 +10,7 @@ local World = require(script.Parent.World)
 local Creatures = require(script.Parent.Creatures)
 local Eggs = require(script.Parent.Eggs)
 local Events = require(script.Parent.Events)
+local Progress = require(script.Parent.Progress)
 
 -- Shared state, replicated to clients through attributes.
 local state = Instance.new("Folder")
@@ -341,6 +342,7 @@ Creatures.init(function(scrap: number, kind: string)
 end)
 
 Eggs.init(workspace, toast, Creatures)
+Progress.init(state, toast)
 
 Events.init({
 	state = state,
@@ -500,6 +502,7 @@ while true do
 	Eggs.refreshStats()
 	Eggs.reset()
 	Events.reset()
+	Progress.startRun()
 
 	for day = 1, Config.TOTAL_DAYS do
 		state:SetAttribute("Day", day)
@@ -546,6 +549,7 @@ while true do
 	if state:GetAttribute("Outcome") == "" then
 		state:SetAttribute("Outcome", "LOSE")
 	end
+	Progress.finishRun(state:GetAttribute("Day") :: number, state:GetAttribute("Outcome") == "WIN")
 	task.wait(15)
 	for _, player in Players:GetPlayers() do
 		player:LoadCharacter()

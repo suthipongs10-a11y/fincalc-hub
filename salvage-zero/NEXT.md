@@ -25,10 +25,14 @@ Studio but have not been through a full 10-day run (top two entries of `REPORT.m
 5. Done: pet levels from duplicate hatches and two collection goals. After the upload, check on
    the live game that a pet's level is still there after leaving and rejoining (the save format
    gained a `copies` field; Studio cannot run DataStores).
-6. **Permanent progress across runs:** something kept after a win or loss (DataStore; skip
-   in Studio as `Eggs.luau` does).
-7. **Multiplayer:** test with 2-4 players (Studio: Test tab, Clients and Servers), cap the server
-   at 4. The alien cap now grows with the player count; it has never run with 2+ players.
+6. Done: crew rank (`Progress.luau`): XP every run, +4 starting scrap per rank above 1. After the
+   upload, check on the live game that the rank is still there after leaving and rejoining.
+7. **Multiplayer (still open):** test with 2-4 players, cap the server at 4. The Studio MCP can
+   only start a one-player test, so the owner has to start it by hand (Studio: Test tab, Clients
+   and Servers, 2 players) or play with a friend on the live game; the cap is the place's server
+   size on the Roblox site (or Open Cloud from the cloud session). Never run with 2+ players:
+   the alien cap that grows with the player count, a hatch shared by players with different
+   copy counts, crew-rank bonuses adding up.
 
 ## Testing with the bot (PC session)
 The bot and the server logger are not in the repo; `REPORT.md` describes what they do. Two things

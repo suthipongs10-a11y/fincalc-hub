@@ -3,6 +3,35 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 (PC session, late night) — Crew rank: permanent progress across runs (not uploaded)
+
+**What changed.** New `src/server/Progress.luau`. Every run, won or lost, pays XP to the players
+who are there at the end: 1 per day reached plus 10 for a win (`Config.XP_PER_DAY`, `XP_WIN`).
+XP is saved to the account (DataStore `SZProgress_v1`, skipped in Studio) and is never spent.
+Rank thresholds are `Config.RANK_XP` (rank 2 at 10 XP, rank 10 at 320). Each rank above 1 adds
+4 scrap to the start of every run the player is in (`RANK_START_SCRAP`; rank 10 = 36 scrap).
+A player who joins on the first morning still brings the bonus, once per run. The HUD shows
+"RANK 2  0/15 XP" under the How-to-play button.
+
+**How it was tested.** Studio, one player, two play sessions with 8 s days and 4 s nights (Studio
+copy of `Config` only; removed afterwards, Studio scripts equal `src/` by checksum). The run was
+left to end as a loss on night 10. No script errors, console empty. Nothing published.
+
+**Seen:**
+- End of run: toast "Run over: +10 XP (rank 2, 0/15)", 4 s later "RANK UP! Rank 2: your team
+  starts every run with +4 scrap"; player attributes XP 10, Runs 1, Wins 0.
+- Next run: scrap started at 4, toast "Crew rank bonus: the team starts with +4 scrap" 6.5 s
+  after "DAY 1" (in the first try the three toasts replaced each other at once; they are now
+  spaced, seen in the second session).
+- Rank line on the HUD (screenshot).
+
+**Not seen:** XP after a win (+10), saving and loading on a live server (no DataStore in
+Studio), two players' bonuses adding up, a player joining on the first morning, Thai texts.
+
+**Multiplayer (NEXT.md task 7) was not done.** The Studio MCP can only start a one-player play
+test; the "Clients and Servers" test with 2-4 players has to be started by hand in Studio, and
+the server size (4) is a setting of the place on the Roblox site, not something in `src/`.
+
 ## 2026-12-13 (PC session, late night) — Pet levels and collection bonuses (not uploaded)
 
 **What changed.** Hatching a kind of pet again is no longer wasted: every hatch is one more copy.

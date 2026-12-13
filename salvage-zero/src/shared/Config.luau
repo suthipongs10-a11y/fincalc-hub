@@ -103,6 +103,25 @@ Config.METEOR_RADIUS = 7
 Config.METEOR_WARNING = 2 -- seconds the red circle shows before impact
 Config.METEOR_CHUNK_SCRAP = 5 -- each crater leaves a chunk to collect (at 6 a shower paid 84, twice any other event)
 Config.SURVIVOR_REWARD = 35 -- scrap when the survivor reaches the base
+-- Crew rank: permanent, kept on the account. XP comes at the end of every run.
+Config.XP_PER_DAY = 1 -- per day reached (1-10)
+Config.XP_WIN = 10 -- extra for escaping
+Config.RANK_XP = { 0, 10, 25, 45, 70, 100, 140, 190, 250, 320 } -- total XP for rank 1, 2, ...
+Config.RANK_START_SCRAP = 4 -- scrap a run starts with, per rank above 1, per player
+
+-- Returns the rank for an XP total, the XP into that rank and the XP the next rank
+-- needs from there (nil at the top rank).
+function Config.rank(xp: number): (number, number, number?)
+	local rank = 1
+	for n, need in Config.RANK_XP do
+		if xp >= need then
+			rank = n
+		end
+	end
+	local nextAt = Config.RANK_XP[rank + 1]
+	return rank, xp - Config.RANK_XP[rank], if nextAt then nextAt - Config.RANK_XP[rank] else nil
+end
+
 Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is at its top level for everybody
 Config.EGG_SALVAGE_SCRAP = 8 -- team scrap for an egg taken while the incubator is full
 
