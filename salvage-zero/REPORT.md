@@ -31,6 +31,13 @@ Studio opened on the published place: all 10 scripts equal `src/` by checksum, n
    **Down at dawn: PASS (seen).** Knocked out with 4 s of night 1 left (`Lives` 3, scrap 100):
    up again after 4.6 s at dawn, `Lives` 3, scrap 100, HP 100 - free, and no second
    charge 9 s later.
+4. **Boss gives +1 life: NOT YET TESTED.** Needs night 5 of the full run.
+5. **Full 10-day bot run: STARTED, NOT FINISHED** (session usage limit). Only day 1 read:
+   day 1 ship 6%, no knock-outs, min O2 53, min hunger 59; night 1 damage 35, min HP 64,
+   `Lives` 3. No errors. The play session and bot were left running in Studio: read
+   `ServerStorage.BotStats` (now also records `LIVES=` and `BOSSHEALTH=0` lines).
+6. **Two players: NOT TESTED** - the owner has to start it by hand (the MCP cannot).
+7. **Trader/pet leftovers: NOT TESTED** (6-kind bonus, blade offer, ship leaving at dusk).
 
 ## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
 
