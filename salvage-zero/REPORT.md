@@ -3,6 +3,42 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 66, aliens and walls (Studio, one player)
+
+The place's 11 scripts matched `src/`; no console errors. **Outer walls and corners: PASS. The
+wall between the Cargo Bay and the Medical Bay: FAIL for brute and boss.**
+
+How: (a) aliens with the game's own movement, 12 surround directions each for crawler, brute
+and boss, player held 2 studs inside the floor edge, one spot at a time; (b) real nights 2-6.
+
+1. **Outer walls and corners: PASS.** Base south and east walls, three base corners, Cargo Bay
+   south wall and corner, Medical Bay corner: every alien stayed at least 2.2 studs inside the
+   floor edge, also while walking. Real nights 2 (base corner) and 3 (base south wall):
+   crawler, runner, brute, none closer than 2.0.
+2. **Surround in the open: PASS.** 12 of 12 around the player: crawler 2.7-3.5 studs, brute
+   4.1-4.9, boss 4.4-5.2. By a wall, the aliens whose spot is refused walk onto the player
+   (5 of 12 at a wall, 8 of 12 in a corner), so they overlap there.
+3. **Shared wall x = 175: FAIL (brute, boss).** Player at (173, -13) or (177, -13). The spot
+   4.5-4.8 studs away is more than 1.5 studs inside the *other* room, so it passes the check.
+   The alien walks through the solid wall, is then routed back to the door, and jitters on the
+   wall plane at about (175, -2.6), inside the closed door: one brute crossed x = 175 53 times
+   in 8 s. It is 10.7 studs from the player, past its hit range (5 x reach = 7 to 7.5) but
+   inside the player's HIT range, so the player can kill it safely. Real night 5: brutes were
+   on that plane in 214 of 415 samples. Crawlers are fine. The player has to be within about
+   1-3 studs of the wall.
+   ![](shots/b66-01-boss-stuck-in-medical-door.png)
+   (Posed with a test boss; the real night 5 boss was removed by my own test setup.)
+4. **Found on the way (older than build 66): aliens spawn in the next room.** With the player
+   within 3 studs of a wall, `spawnPointNear` gets `room(at) = nil` and accepts any room. Night
+   6, player at (173, -20): 9 of 25 aliens first appeared in the **locked** Medical Bay.
+
+### For the cloud session (both one line, not changed here, untested ideas)
+- `step`: take the side spot only if it is in the player's room:
+  `room(side, 1.5) == room(target, 0)`.
+- `spawnPointNear`: `local here = room(at, 0)`.
+
+**Not tested:** turrets and the live game this time.
+
 ## 2026-12-13 — Build 66: aliens no longer stand inside a wall (cloud session, untested)
 
 From the build 63 test: with the player against a wall, an alien's "surround" spot

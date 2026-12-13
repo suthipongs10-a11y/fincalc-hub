@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 66 (2026-12-13)
+
+Aliens stay out of the outer walls and still surround in the open. Brutes and bosses still go
+through the wall between the Cargo Bay and the Medical Bay and get stuck in the door; aliens
+also spawn in the locked Medical Bay when the player stands by a wall. Two one-line ideas in
+the top entry of `REPORT.md`. Studio is closed.
+
 ## PC test of build 63 (2026-12-13)
 
 Turrets now shoot aliens next to a wall and still do not shoot into another room or the
