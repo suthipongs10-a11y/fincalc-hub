@@ -13,7 +13,8 @@ Studio but have not been through a full 10-day run (top two entries of `REPORT.m
 ## Tasks, in order
 0. **Cloud session: upload `src/`** (set `Config.BUILD`), then ask the owner to play one run on
    the phone and report: the day the ship reached 100%, knock-outs, whether oxygen felt fair,
-   whether the toast covers anything, whether toasts are Thai, whether the trader ship and the
+   whether the toast covers anything, whether toasts are Thai, whether the PETS panel shows
+   levels and keeps them after rejoining, whether the trader ship and the
    hidden door (purple seam, south wall of the Cargo Bay) were found. If the owner cannot reach
    100% by day 10, lower `REPAIR_COST` (10) to 8 or 9; if the win comes before day 7, lower
    `SECRET_SCRAP` (40) or raise the trader prices.
@@ -21,7 +22,9 @@ Studio but have not been through a full 10-day run (top two entries of `REPORT.m
    second player can show.
 4. Done: trader ship and secret room events. Left over: one full 10-day bot run with all 8
    events in the pool (PC session), to see the win day again.
-5. **Deeper eggs/pets:** pet levels or merging duplicates, a reason to collect all six.
+5. Done: pet levels from duplicate hatches and two collection goals. After the upload, check on
+   the live game that a pet's level is still there after leaving and rejoining (the save format
+   gained a `copies` field; Studio cannot run DataStores).
 6. **Permanent progress across runs:** something kept after a win or loss (DataStore; skip
    in Studio as `Eggs.luau` does).
 7. **Multiplayer:** test with 2-4 players (Studio: Test tab, Clients and Servers), cap the server

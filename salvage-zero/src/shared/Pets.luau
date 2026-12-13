@@ -61,6 +61,27 @@ Pets.info = {
 	},
 }
 
+-- Pet levels: every hatch of a kind is one more copy of it. LEVEL_COPIES[n] copies make
+-- level n; LEVEL_DAMAGE[n] multiplies the pet's zap damage.
+Pets.LEVEL_COPIES = { 1, 3, 6 }
+Pets.LEVEL_DAMAGE = { 1, 1.5, 2 }
+Pets.MAX_COPIES = Pets.LEVEL_COPIES[#Pets.LEVEL_COPIES]
+
+function Pets.level(copies: number): number
+	local level = 0
+	for n, need in Pets.LEVEL_COPIES do
+		if copies >= need then
+			level = n
+		end
+	end
+	return level
+end
+
+-- Copies needed for the level after this one, or nil at the top level.
+function Pets.nextAt(copies: number): number?
+	return Pets.LEVEL_COPIES[Pets.level(copies) + 1]
+end
+
 Pets.rarityColor = {
 	Common = Color3.fromRGB(190, 200, 210),
 	Rare = Color3.fromRGB(90, 170, 255),

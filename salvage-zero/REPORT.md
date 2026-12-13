@@ -3,6 +3,37 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 (PC session, late night) — Pet levels and collection bonuses (not uploaded)
+
+**What changed.** Hatching a kind of pet again is no longer wasted: every hatch is one more copy.
+1 copy = level 1, 3 copies = level 2, 6 copies = level 3 (`Pets.LEVEL_COPIES`); the pet's zap
+damage is x1 / x1.5 / x2 (`Pets.LEVEL_DAMAGE`). A hatch at the top level pays the team 20 scrap as
+before. Collection goals, kept on the account: 3 kinds owned = +10 max health; all 6 kinds = the
+pet zaps twice as fast (`Config.COLLECTION_*`). The PETS panel shows level, copies to the next
+level, the zap damage at that level and the two goals. The save keeps the old `owned` list and
+adds `copies`; an old save loads as 1 copy of each pet.
+
+**How it was tested.** Studio play test, one player, 8 days with 40 s days and 6 s nights and a
+changed egg pool (Studio copy only; removed afterwards, Studio scripts equal `src/` by checksum).
+A client script fetched the eggs each day. No script errors, console empty. Nothing published.
+Studio has no DataStore, so loading and saving the new save format was **not** run.
+
+**Seen** (toasts and player attributes):
+- First hatch: "joined your collection". Third kind: "3 kinds of pet collected: +10 max health
+  for good", and max health went 100 -> 110.
+- Same kind again: "Mossling: 2/3 copies to level 2", then "grew to level 2", "4/6", "5/6",
+  "grew to level 3", then "(top level): +20 scrap" and the scrap arrived.
+- PETS panel (screenshot): "Mossling Lv 2, Common 5/6 to Lv 3, zaps aliens (15)", other pets
+  "Lv 1, 1/3 to Lv 2", goals "[DONE] +10 max health  [5/6] zaps twice as fast". The goals line
+  first overlapped the title; it now has its own line (seen in a second screenshot).
+
+**Not seen:** the higher zap damage on an alien (only the number on the card), the all-6-kinds
+bonus (no Star Egg came), the Thai toast texts on screen, saving/loading on a live server,
+two players hatching the same egg with different copy counts.
+
+**Guess:** a level 3 Common pet zaps for 20, the same as a level 1 Epic for 24: levels make
+common pets useful but do not replace rarity.
+
 ## 2026-12-13 (PC session, night) — Two new events: trader ship and secret room (not uploaded)
 
 **How it was tested.** Studio play test through the Studio MCP, one player. For the test only, the

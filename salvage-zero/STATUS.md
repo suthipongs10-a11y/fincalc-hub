@@ -51,7 +51,11 @@ live build 34: **the cloud session must upload it** (set `Config.BUILD` to the n
   opens onto a hidden cache (+40 scrap and a rare egg). Both seen working in Studio with one
   player, no errors; no full 10-day run with them in the pool yet (second entry of `REPORT.md`
   from the top is the balance run, the top entry is this).
-- Next: `NEXT.md` tasks 5-7 (deeper pets, permanent progress, multiplayer).
+- **Pet levels (also not uploaded):** hatching the same kind again adds a copy; 3 copies =
+  level 2, 6 = level 3, zap damage x1.5 / x2. Owning 3 kinds gives +10 max health, all 6 kinds
+  makes the pet zap twice as fast. Seen working in Studio; saving the new format could not be
+  run there (no DataStore in Studio) and must be checked on the live game.
+- Next: `NEXT.md` tasks 6-7 (permanent progress, multiplayer).
 
 ## Done
 

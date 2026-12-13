@@ -166,11 +166,20 @@ petsPanel.Parent = gui
 corner(petsPanel, 14)
 label({
 	Parent = petsPanel,
-	Size = UDim2.new(1, -70, 0.12, 0),
+	Size = UDim2.new(1, -70, 0.1, 0),
 	Position = UDim2.fromOffset(14, 6),
 	Text = "ALIEN PETS",
 	ZIndex = 6,
 	TextXAlignment = Enum.TextXAlignment.Left,
+})
+-- collection goals on their own line under the title: what 3 kinds and all kinds give
+local petsBonus = label({
+	Parent = petsPanel,
+	Size = UDim2.new(1, -28, 0.055, 0),
+	Position = UDim2.new(0, 14, 0.115, 0),
+	ZIndex = 6,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(200, 208, 220),
 })
 local closeButton = Instance.new("TextButton")
 closeButton.AnchorPoint = Vector2.new(1, 0)
@@ -186,8 +195,8 @@ closeButton.Parent = petsPanel
 corner(closeButton, 20)
 
 local grid = Instance.new("Frame")
-grid.Position = UDim2.new(0, 12, 0.16, 0)
-grid.Size = UDim2.new(1, -24, 0.82, -8)
+grid.Position = UDim2.new(0, 12, 0.185, 0)
+grid.Size = UDim2.new(1, -24, 0.795, -8)
 grid.BackgroundTransparency = 1
 grid.ZIndex = 6
 grid.Parent = petsPanel
@@ -197,7 +206,10 @@ layout.CellPadding = UDim2.fromOffset(10, 10)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = grid
 
-local petCards: { [string]: { card: TextButton, name: TextLabel, detail: TextLabel, status: TextLabel } } = {}
+local petCards: {
+	[string]: { card: TextButton, name: TextLabel, rarity: TextLabel, detail: TextLabel, status: TextLabel },
+} =
+	{}
 for index, id in Pets.order do
 	local info = Pets.info[id]
 	local card = Instance.new("TextButton")
@@ -214,7 +226,7 @@ for index, id in Pets.order do
 	stroke.Parent = card
 	local name =
 		label({ Parent = card, Position = UDim2.fromScale(0.05, 0.05), Size = UDim2.fromScale(0.9, 0.24), ZIndex = 7 })
-	label({
+	local rarity = label({
 		Parent = card,
 		Position = UDim2.fromScale(0.05, 0.3),
 		Size = UDim2.fromScale(0.9, 0.15),
@@ -231,7 +243,7 @@ for index, id in Pets.order do
 	})
 	local status =
 		label({ Parent = card, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.19), ZIndex = 7 })
-	petCards[id] = { card = card, name = name, detail = detail, status = status }
+	petCards[id] = { card = card, name = name, rarity = rarity, detail = detail, status = status }
 	card.Activated:Connect(function()
 		actionRemote:FireServer("EquipPet", id)
 	end)
@@ -316,13 +328,31 @@ local function refreshPets()
 		owned[id] = true
 		count += 1
 	end
+	local copies = {}
+	for id, n in string.gmatch(player:GetAttribute("PetCopies") or "", "(%w+):(%d+)") do
+		copies[id] = tonumber(n)
+	end
 	local equipped = player:GetAttribute("Pet") or ""
 	petsButton.Text = "PETS " .. count .. "/" .. #Pets.order
+	local function goal(need: number, text: string): string
+		return (if count >= need then "[DONE] " else "[" .. count .. "/" .. need .. "] ") .. text
+	end
+	petsBonus.Text = goal(Config.COLLECTION_HEALTH_KINDS, "+" .. Config.COLLECTION_HEALTH .. " max health")
+		.. "    "
+		.. goal(#Pets.order, "zaps twice as fast")
 	for id, ui in petCards do
 		local info = Pets.info[id]
 		if owned[id] then
-			ui.name.Text = info.name
-			ui.detail.Text = info.perk .. " + zaps aliens (" .. (Config.PET_DAMAGE[info.rarity] or 0) .. ")"
+			local have = copies[id] or 1
+			local level = math.max(1, Pets.level(have))
+			local nextAt = Pets.nextAt(have)
+			ui.name.Text = info.name .. "  Lv " .. level
+			ui.rarity.Text = info.rarity
+				.. (if nextAt then "  " .. have .. "/" .. nextAt .. " to Lv " .. (level + 1) else "  MAX")
+			ui.detail.Text = info.perk
+				.. " + zaps aliens ("
+				.. math.floor((Config.PET_DAMAGE[info.rarity] or 0) * Pets.LEVEL_DAMAGE[level])
+				.. ")"
 			ui.card.BackgroundColor3 = info.color:Lerp(Color3.fromRGB(20, 22, 30), 0.55)
 			if equipped == id then
 				ui.status.Text = "EQUIPPED"
@@ -333,6 +363,7 @@ local function refreshPets()
 			end
 		else
 			ui.name.Text = "???"
+			ui.rarity.Text = info.rarity
 			ui.detail.Text = "Hatch a " .. info.egg
 			ui.card.BackgroundColor3 = Color3.fromRGB(34, 38, 52)
 			ui.status.Text = "LOCKED"
@@ -368,7 +399,7 @@ local HELP = {
 			"6. เลือดฟื้นเฉพาะในฐานตอนกลางวัน (หรือซื้อยา) ถ้าล้ม ทีมเสีย scrap %d%%",
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
-		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
+		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน ฟักชนิดเดิมซ้ำ = เลเวลขึ้น อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
 	}, "\n"),
 	en = table.concat({
 		string.format(
@@ -393,7 +424,7 @@ local HELP = {
 			"6. Health only heals in the base by day (or with a medkit). If you are knocked out the team drops %d%% of its scrap",
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
-		"7. Eggs hatch into pets that zap aliens for you. Upgrade blade and armor at the purple stall",
+		"7. Eggs hatch into pets that zap aliens for you; hatching the same kind again levels it up. Upgrade blade and armor at the purple stall",
 	}, "\n"),
 }
 
@@ -646,6 +677,30 @@ local TOAST_TH = {
 		"%1 ฟักแล้ว! %2 (มีอยู่แล้ว): +%3 scrap",
 	},
 	{ "^(.+) hatched! (.+) %(already owned%)$", "%1 ฟักแล้ว! %2 (มีอยู่แล้ว)" },
+	{
+		"^(.+) hatched! (.+) %(top level%): %+(%d+) scrap$",
+		"%1 ฟักแล้ว! %2 เลเวลสูงสุดแล้ว: +%3 Scrap",
+	},
+	{
+		"^(.+) hatched! (.+) %(top level%)$",
+		"%1 ฟักแล้ว! %2 เลเวลสูงสุดแล้ว",
+	},
+	{
+		"^(.+) hatched! (.+) grew to level (%d+)$",
+		"%1 ฟักแล้ว! %2 ขึ้นเป็นเลเวล %3",
+	},
+	{
+		"^(.+) hatched! (.+): (%d+)/(%d+) copies to level (%d+)$",
+		"%1 ฟักแล้ว! %2: สะสม %3/%4 ตัวเพื่อขึ้นเลเวล %5",
+	},
+	{
+		"^(%d+) kinds of pet collected: %+(%d+) max health for good$",
+		"สะสมสัตว์เลี้ยงครบ %1 ชนิด: พลังชีวิตสูงสุด +%2 ถาวร",
+	},
+	{
+		"^All (%d+) kinds of pet collected: your pet zaps twice as fast$",
+		"สะสมสัตว์เลี้ยงครบ %1 ชนิด: สัตว์เลี้ยงยิงเร็วขึ้น 2 เท่า",
+	},
 	{
 		"^(.+) is leading the survivor home %- get to the base!$",
 		"%1 กำลังพาผู้รอดชีวิตกลับ - รีบเข้าฐาน!",

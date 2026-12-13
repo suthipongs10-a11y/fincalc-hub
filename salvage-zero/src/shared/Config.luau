@@ -74,6 +74,10 @@ Config.CREATURE_KINDS = {
 Config.PET_RANGE = 18
 Config.PET_ATTACK_EVERY = 1.5
 Config.PET_DAMAGE = { Common = 10, Rare = 16, Epic = 24, Legendary = 34 }
+-- Collection bonuses (kept on the account, like the pets). Pet levels are in Pets.luau.
+Config.COLLECTION_HEALTH_KINDS = 3 -- this many kinds owned:
+Config.COLLECTION_HEALTH = 10 -- + max health
+Config.COLLECTION_FULL_ZAP = 0.5 -- all kinds owned: time between zaps is multiplied by this
 
 -- Trader stall in the base: prices in scrap.
 Config.SHOP = {
@@ -99,7 +103,7 @@ Config.METEOR_RADIUS = 7
 Config.METEOR_WARNING = 2 -- seconds the red circle shows before impact
 Config.METEOR_CHUNK_SCRAP = 5 -- each crater leaves a chunk to collect (at 6 a shower paid 84, twice any other event)
 Config.SURVIVOR_REWARD = 35 -- scrap when the survivor reaches the base
-Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is one everybody already owns
+Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is at its top level for everybody
 Config.EGG_SALVAGE_SCRAP = 8 -- team scrap for an egg taken while the incubator is full
 
 -- Trader ship: hovers in the hangar for one day (not before TRADER_FROM_DAY) with three

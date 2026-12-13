@@ -10,7 +10,8 @@ local Models = require(script.Parent.Models)
 
 local Eggs = {}
 
-type Save = { owned: { [string]: boolean }, equipped: string? }
+-- owned[id] = copies hatched so far (see Pets.LEVEL_COPIES)
+type Save = { owned: { [string]: number }, equipped: string? }
 type Slot = { pad: Part, label: TextLabel, id: string?, nightsLeft: number, model: Instance? }
 
 local SLOT_COUNT = 3
@@ -31,13 +32,24 @@ local function publish(player: Player)
 		return
 	end
 	local owned = {}
+	local copies = {}
 	for _, id in Pets.order do
 		if save.owned[id] then
 			table.insert(owned, id)
+			table.insert(copies, id .. ":" .. save.owned[id])
 		end
 	end
 	player:SetAttribute("Pets", table.concat(owned, ","))
+	player:SetAttribute("PetCopies", table.concat(copies, ","))
 	player:SetAttribute("Pet", save.equipped or "")
+end
+
+local function kinds(save: Save): number
+	local count = 0
+	for _ in save.owned do
+		count += 1
+	end
+	return count
 end
 
 local function persist(player: Player)
@@ -45,11 +57,14 @@ local function persist(player: Player)
 	if not (store and save) then
 		return
 	end
+	-- "owned" (a list) is what builds before pet levels read; "copies" carries the counts
 	local owned = {}
-	for id in save.owned do
+	local copies = {}
+	for id, count in save.owned do
 		table.insert(owned, id)
+		copies[id] = count
 	end
-	local payload = { owned = owned, equipped = save.equipped }
+	local payload = { owned = owned, copies = copies, equipped = save.equipped }
 	task.spawn(function()
 		local ok, err = pcall(function()
 			(store :: DataStore):SetAsync("u" .. player.UserId, payload)
@@ -69,7 +84,14 @@ local function load(player: Player)
 		if ok and type(result) == "table" then
 			for _, id in result.owned or {} do
 				if Pets.info[id] then
-					save.owned[id] = true
+					save.owned[id] = 1
+				end
+			end
+			if type(result.copies) == "table" then
+				for id, count in result.copies do
+					if Pets.info[id] and type(count) == "number" then
+						save.owned[id] = math.clamp(math.floor(count), 1, Pets.MAX_COPIES)
+					end
 				end
 			end
 			if result.equipped and save.owned[result.equipped] then
@@ -94,7 +116,9 @@ local function applyStats(player: Player)
 	hum.WalkSpeed = if perk == "void" then 19.2 else 16
 	local state = game:GetService("ReplicatedStorage"):FindFirstChild("GameState")
 	local armor = if state then (state:GetAttribute("ArmorLevel") or 0) else 0
-	local maxHealth = (if perk == "crystal" then 130 else 100) + armor * Config.ARMOR_BONUS
+	local save = saves[player]
+	local collection = if save and kinds(save) >= Config.COLLECTION_HEALTH_KINDS then Config.COLLECTION_HEALTH else 0
+	local maxHealth = (if perk == "crystal" then 130 else 100) + armor * Config.ARMOR_BONUS + collection
 	if hum.MaxHealth ~= maxHealth then
 		local wasFull = hum.Health >= hum.MaxHealth
 		hum.MaxHealth = maxHealth
@@ -406,15 +430,16 @@ function Eggs.onDawn()
 				local id = slot.id
 				local info = Pets.info[id]
 				clearSlot(slot)
-				local anyNew = false
+				-- every hatch is one more copy of that pet for each player, up to its top level
+				local anyGain = false
 				for _, player in Players:GetPlayers() do
 					local save = saves[player]
-					if save and not save.owned[id] then
-						anyNew = true
+					if save and (save.owned[id] or 0) < Pets.MAX_COPIES then
+						anyGain = true
 					end
 				end
-				if not anyNew then
-					-- nobody gains a pet: pay the team instead
+				if not anyGain then
+					-- nobody gains anything: pay the team instead
 					local state = game:GetService("ReplicatedStorage"):FindFirstChild("GameState")
 					if state then
 						state:SetAttribute("Scrap", (state:GetAttribute("Scrap") or 0) + Config.DUPLICATE_SCRAP)
@@ -423,8 +448,10 @@ function Eggs.onDawn()
 				for _, player in Players:GetPlayers() do
 					local save = saves[player]
 					if save then
-						local isNew = not save.owned[id]
-						save.owned[id] = true
+						local before = save.owned[id] or 0
+						local kindsBefore = kinds(save)
+						local after = math.min(Pets.MAX_COPIES, before + 1)
+						save.owned[id] = after
 						local equipNow = save.equipped == nil
 						if equipNow then
 							save.equipped = id
@@ -433,19 +460,39 @@ function Eggs.onDawn()
 						persist(player)
 						if equipNow then
 							task.spawn(refreshPet, player)
+						else
+							applyStats(player)
 						end
-						toast(
-							player,
-							info.egg
-								.. " hatched! "
-								.. info.name
-								.. (
-									if isNew
-										then " joined your collection"
-										elseif anyNew then " (already owned)"
-										else " (already owned): +" .. Config.DUPLICATE_SCRAP .. " scrap"
-								)
-						)
+						local what: string
+						if before == 0 then
+							what = " joined your collection"
+						elseif after == before then
+							what = if anyGain
+								then " (top level)"
+								else " (top level): +" .. Config.DUPLICATE_SCRAP .. " scrap"
+						elseif Pets.level(after) > Pets.level(before) then
+							what = " grew to level " .. Pets.level(after)
+						else
+							what = ": "
+								.. after
+								.. "/"
+								.. (Pets.nextAt(after) :: number)
+								.. " copies to level "
+								.. (Pets.level(after) + 1)
+						end
+						toast(player, info.egg .. " hatched! " .. info.name .. what)
+						local kindsNow = kinds(save)
+						if kindsNow > kindsBefore and kindsNow == Config.COLLECTION_HEALTH_KINDS then
+							toast(
+								player,
+								kindsNow
+									.. " kinds of pet collected: +"
+									.. Config.COLLECTION_HEALTH
+									.. " max health for good"
+							)
+						elseif kindsNow > kindsBefore and kindsNow == #Pets.order then
+							toast(player, "All " .. kindsNow .. " kinds of pet collected: your pet zaps twice as fast")
+						end
 					end
 				end
 			else
@@ -493,11 +540,19 @@ local function petAttacks(creatures: any)
 			if id and model.Parent and hum and root and hum.Health > 0 and now >= (nextShot[player] or 0) then
 				local target = creatures.nearest(root.Position, Config.PET_RANGE)
 				if target then
-					nextShot[player] = now + Config.PET_ATTACK_EVERY
+					local save = saves[player]
+					local full = save ~= nil and kinds(save) >= #Pets.order
+					nextShot[player] = now + Config.PET_ATTACK_EVERY * (if full then Config.COLLECTION_FULL_ZAP else 1)
 					local info = Pets.info[id]
+					local level = math.max(1, Pets.level(if save then save.owned[id] or 1 else 1))
 					local from = model:GetPivot().Position + Vector3.new(0, 1.5, 0)
 					zap(from, target:GetPivot().Position, info.color)
-					creatures.damage(target, Config.PET_DAMAGE[info.rarity] or 10, from, false)
+					creatures.damage(
+						target,
+						(Config.PET_DAMAGE[info.rarity] or 10) * Pets.LEVEL_DAMAGE[level],
+						from,
+						false
+					)
 				end
 			end
 		end
