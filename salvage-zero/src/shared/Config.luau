@@ -161,6 +161,6 @@ Config.HEALTH_PER_EXTRA_PLAYER = 0.25 -- creature and boss health
 Config.CRATE_PER_EXTRA_PLAYER = 0.5 -- crate scrap and food/O2 chance
 Config.RANK_START_SCRAP_MAX = 40 -- most starting scrap the whole team's ranks can add
 
-Config.BUILD = 53
+Config.BUILD = 54
 
 return Config

@@ -203,9 +203,31 @@ end)
 
 -- Trader stall in the base.
 local TRADER = Vector3.new(26.5, 3, 20)
-promptSpot(TRADER, "Trader", "Trade").Triggered:Connect(function(player)
+local traderPrompt = promptSpot(TRADER, "Trader", "Trade")
+traderPrompt.Triggered:Connect(function(player)
 	shopRemote:FireClient(player)
 end)
+-- A floating SHOP label, seen through walls, so the stall can be found from anywhere.
+do
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(120, 44)
+	board.StudsOffset = Vector3.new(0, 9, 0)
+	board.AlwaysOnTop = true
+	board.MaxDistance = 260
+	board.Parent = traderPrompt.Parent
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(120, 60, 200)
+	text.BackgroundTransparency = 0.25
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.Text = "SHOP"
+	text.Parent = board
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, 10)
+	round.Parent = text
+end
 
 -- Medical Bay: the team unlocks the door once per run; inside, each player can heal
 -- once a day and the team can grow one clone (a life) a day.
