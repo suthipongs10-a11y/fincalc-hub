@@ -307,6 +307,7 @@ local function clearDown(player: Player)
 	end
 	down[player] = nil
 	player:SetAttribute("Down", 0)
+	player:SetAttribute("DownLast", false)
 end
 
 -- New character at the base, or where the player fell (a revive: half health,
@@ -371,7 +372,12 @@ local function onDied(player: Player, char: Model)
 		entry.beacon = beacon
 		toast(nil, player.DisplayName .. " is down! Revive them at the green beam within " .. window .. " s")
 	else
-		toast(player, "You were knocked out! Back in " .. window .. " s")
+		toast(
+			player,
+			if (state:GetAttribute("Lives") :: number) > 0
+				then "You were knocked out! Back in " .. window .. " s"
+				else "You were knocked out with no lives left!"
+		)
 	end
 
 	local waited = 0
@@ -413,6 +419,8 @@ local function onDied(player: Player, char: Model)
 			player:SetAttribute("Down", -1)
 		else
 			player:SetAttribute("Down", math.ceil(window - waited))
+			-- the HUD warns when this countdown ends the run instead of a respawn
+			player:SetAttribute("DownLast", state:GetAttribute("Lives") == 0 and not anyoneStanding())
 		end
 		task.wait(0.25)
 		waited += 0.25

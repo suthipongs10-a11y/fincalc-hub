@@ -938,6 +938,13 @@ while true do
 	local downFor = player:GetAttribute("Down") or 0
 	if state:GetAttribute("Outcome") ~= "" then
 		objective.Text = ""
+	elseif downFor > 0 and player:GetAttribute("DownLast") then
+		say(
+			"ชีวิตทีมหมด! ถ้าไม่มีใครชุบใน "
+				.. downFor
+				.. " วินาที ภารกิจล้มเหลว",
+			"NO LIVES LEFT! The run is lost in " .. downFor .. " s unless someone revives you"
+		)
 	elseif downFor > 0 then
 		say(
 			"คุณล้ม! รอเพื่อนชุบ หรือกลับฐานใน "

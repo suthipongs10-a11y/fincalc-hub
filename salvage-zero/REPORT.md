@@ -3,6 +3,13 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 52: wording when knocked out with no lives (cloud session, untested)
+
+From the PC test of build 49: alone with 0 lives the toast and objective no longer promise a
+respawn ("NO LIVES LEFT! The run is lost in n s unless someone revives you"; new player
+attribute `DownLast`). No balance change: bot wins on day 6-8, but the owner has not finished
+a run on a phone yet. Open: Repair/LAUNCH presses that did nothing for the bot (not reproduced).
+
 ## 2026-12-13 — PC test of build 49 (Studio, one player)
 
 Studio opened on the published place: all 10 scripts equal `src/` by checksum, nothing synced.
