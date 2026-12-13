@@ -3,6 +3,19 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
+
+Written by reading, never run. `Players.CharacterAutoLoads` is now false: `Main.server.luau`
+spawns every character itself (`respawn`), so a mistake here means nobody spawns at all.
+- Knocked out with teammates: a green beam (`DownBeacon`) marks the spot for `REVIVE_WINDOW`
+  (20 s). A teammate taps Revive: up on the spot, half health, free.
+- Not revived (or alone, after `RESPAWN_TIME` 8 s): back at the base, team loses 1 of its
+  `Lives` (start 3, +1 per boss killed) and 25% of its scrap.
+- No lives left: the player stays down (`Down` attribute = -1) until a teammate revives or
+  dawn (free). No lives and nobody standing: `Outcome = "LOSE"`.
+- HUD: "SHIP x%   LIVES n", objective line while down, help text line 6.
+- The 30 s death-penalty cooldown from build 48 is gone (lives replace it).
+
 ## 2026-12-13 — Build 48: multiplayer fixes from a code review (cloud session, UNTESTED)
 
 The game has never run with 2+ players. A read-only review looked for bugs that need 2-4

@@ -30,6 +30,7 @@ for name, value in
 		ArmorLevel = 0,
 		BossHealth = 0,
 		BossMax = 0,
+		Lives = Config.START_LIVES, -- shared by the team
 		Launch = 0, -- seconds left of the launch countdown (0 = not launching)
 	}
 do
@@ -289,56 +290,182 @@ shipPrompt.Triggered:Connect(function(player)
 end)
 
 ---------------------------------------------------------------- players
--- Dying costs the team part of its scrap (shown to everyone), and a longer wait.
-local lastPenalty: { [number]: number } = {} -- by UserId
-local function onDied(player: Player)
-	if state:GetAttribute("Outcome") ~= "" then
+-- Knocked out: the player lies where they fell. A teammate can revive them there
+-- (free). Otherwise they come back at the base after a wait, which costs the team
+-- one shared life and part of its scrap. With no lives left a fallen player waits
+-- for a teammate or for dawn; if nobody is standing then, the run is lost.
+Players.CharacterAutoLoads = false
+
+type Down = { pos: Vector3, beacon: Part?, revivedBy: Player? }
+local down: { [Player]: Down } = {}
+local reviving: { [Player]: boolean } = {}
+
+local function clearDown(player: Player)
+	local entry = down[player]
+	if entry and entry.beacon then
+		entry.beacon:Destroy()
+	end
+	down[player] = nil
+	player:SetAttribute("Down", 0)
+end
+
+-- New character at the base, or where the player fell (a revive: half health,
+-- oxygen and hunger are kept).
+local function respawn(player: Player, at: Vector3?)
+	if not player.Parent then
 		return
 	end
-	-- one player falling again and again must not empty the team's scrap
-	local now = os.clock()
-	if now - (lastPenalty[player.UserId] or -math.huge) < Config.DEATH_PENALTY_COOLDOWN then
-		toast(nil, player.DisplayName .. " was knocked out! Back in " .. Config.RESPAWN_TIME .. " s")
+	reviving[player] = at ~= nil
+	local ok, err = pcall(function()
+		player:LoadCharacter()
+	end)
+	if not ok then
+		warn("Respawn failed: " .. tostring(err))
 		return
 	end
-	lastPenalty[player.UserId] = now
-	local scrap = state:GetAttribute("Scrap") :: number
-	local lost = math.floor(scrap * Config.DEATH_SCRAP_FRACTION)
-	add("Scrap", -lost)
-	toast(
-		nil,
-		player.DisplayName
-			.. " was knocked out! The team dropped "
-			.. lost
-			.. " scrap. Back in "
-			.. Config.RESPAWN_TIME
-			.. " s"
-	)
+	local char = player.Character
+	if at and char then
+		char:PivotTo(CFrame.new(at + Vector3.new(0, 1, 0)))
+		task.wait(0.8) -- after Eggs has set the max health
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			hum.Health = hum.MaxHealth * Config.REVIVE_HEALTH
+		end
+	end
+end
+
+local function onDied(player: Player, char: Model)
+	if down[player] or state:GetAttribute("Outcome") ~= "" then
+		return -- (after the run ends everybody gets a new character anyway)
+	end
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pos = if root then Vector3.new(root.Position.X, 3, root.Position.Z) else Vector3.new(Config.BASE.cx, 3, 0)
+	local entry: Down = { pos = pos }
+	down[player] = entry
+	local others = #Players:GetPlayers() > 1
+	local window = if others then Config.REVIVE_WINDOW else Config.RESPAWN_TIME
+	if others then
+		local beacon = World.part({
+			Name = "DownBeacon",
+			Size = Vector3.new(1.2, 12, 1.2),
+			Position = pos + Vector3.new(0, 4, 0),
+			Color = Color3.fromRGB(90, 255, 140),
+			Material = Enum.Material.Neon,
+			Transparency = 0.35,
+			CanCollide = false,
+			CanQuery = false,
+		})
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ObjectText = player.DisplayName
+		prompt.ActionText = "Revive"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = beacon
+		prompt.Triggered:Connect(function(helper)
+			local hum = helper.Character and helper.Character:FindFirstChildOfClass("Humanoid")
+			if helper ~= player and hum and hum.Health > 0 then
+				entry.revivedBy = helper
+			end
+		end)
+		entry.beacon = beacon
+		toast(nil, player.DisplayName .. " is down! Revive them at the green beam within " .. window .. " s")
+	else
+		toast(player, "You were knocked out! Back in " .. window .. " s")
+	end
+
+	local waited = 0
+	while down[player] == entry and player.Parent do
+		if state:GetAttribute("Outcome") ~= "" then
+			break
+		end
+		local helper = entry.revivedBy
+		if helper then
+			clearDown(player)
+			toast(nil, helper.DisplayName .. " revived " .. player.DisplayName)
+			respawn(player, pos)
+			return
+		end
+		if waited >= window then
+			local lives = state:GetAttribute("Lives") :: number
+			if lives > 0 then
+				local lost = math.floor((state:GetAttribute("Scrap") :: number) * Config.DEATH_SCRAP_FRACTION)
+				state:SetAttribute("Lives", lives - 1)
+				add("Scrap", -lost)
+				clearDown(player)
+				toast(
+					nil,
+					player.DisplayName
+						.. " is back at the base: -1 life ("
+						.. (lives - 1)
+						.. " left), the team dropped "
+						.. lost
+						.. " scrap"
+				)
+				respawn(player, nil)
+				return
+			elseif not anyoneStanding() then
+				toast(nil, "The whole crew is down and no lives are left")
+				state:SetAttribute("Outcome", "LOSE")
+				break
+			end
+			-- no lives left: wait for a teammate or for dawn
+			player:SetAttribute("Down", -1)
+		else
+			player:SetAttribute("Down", math.ceil(window - waited))
+		end
+		task.wait(0.25)
+		waited += 0.25
+	end
+	if down[player] == entry then
+		clearDown(player)
+	end
+end
+
+-- Dawn: everyone still down gets up at the base, free.
+local function reviveAll()
+	for player in down do
+		clearDown(player)
+		task.spawn(respawn, player, nil)
+	end
 end
 
 local function onCharacter(player: Player, char: Model)
-	player:SetAttribute("Oxygen", 100)
-	player:SetAttribute("Hunger", 100)
+	if reviving[player] then
+		player:SetAttribute("Oxygen", math.max(30, player:GetAttribute("Oxygen") or 0))
+		player:SetAttribute("Hunger", math.max(30, player:GetAttribute("Hunger") or 0))
+	else
+		player:SetAttribute("Oxygen", 100)
+		player:SetAttribute("Hunger", 100)
+	end
+	reviving[player] = nil
 	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
 	if hum then
 		hum.Died:Connect(function()
-			onDied(player)
+			onDied(player, char)
 		end)
 	end
 end
 
 local function watch(player: Player)
+	player:SetAttribute("Down", 0)
 	player.CharacterAdded:Connect(function(char)
 		onCharacter(player, char)
 	end)
 	if player.Character then
 		task.spawn(onCharacter, player, player.Character)
+	else
+		task.spawn(respawn, player, nil)
 	end
 end
 Players.PlayerAdded:Connect(watch)
 for _, player in Players:GetPlayers() do
 	watch(player)
 end
+Players.PlayerRemoving:Connect(function(player)
+	clearDown(player)
+	reviving[player] = nil
+end)
 
 local lastAttack: { [Player]: number } = {}
 Players.PlayerRemoving:Connect(function(player)
@@ -347,6 +474,9 @@ end)
 
 Creatures.init(function(scrap: number, kind: string)
 	add("Scrap", scrap)
+	if kind == "boss" then
+		add("Lives", Config.BOSS_LIFE)
+	end
 	Events.onKilled(kind, scrap)
 end)
 
@@ -506,6 +636,7 @@ while true do
 	state:SetAttribute("Canisters", Config.START_CANISTERS)
 	state:SetAttribute("Ship", 0)
 	state:SetAttribute("Launch", 0)
+	state:SetAttribute("Lives", Config.START_LIVES)
 	state:SetAttribute("WeaponLevel", 0)
 	state:SetAttribute("ArmorLevel", 0)
 	Eggs.refreshStats()
@@ -550,6 +681,7 @@ while true do
 		end
 		Eggs.onDawn()
 		healAll(Config.DAWN_HEAL)
+		reviveAll()
 	end
 
 	Creatures.setSiege(false)
@@ -561,6 +693,8 @@ while true do
 	Progress.finishRun(state:GetAttribute("Day") :: number, state:GetAttribute("Outcome") == "WIN")
 	task.wait(15)
 	for _, player in Players:GetPlayers() do
-		player:LoadCharacter()
+		clearDown(player)
+		task.spawn(respawn, player, nil)
 	end
+	task.wait(1)
 end

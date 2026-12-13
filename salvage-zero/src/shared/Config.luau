@@ -24,7 +24,14 @@ Config.DAWN_HEAL = 0.3 -- fraction of max health healed at dawn
 
 -- Death: the team drops part of its scrap and the player waits longer to respawn.
 Config.DEATH_SCRAP_FRACTION = 0.25
-Config.RESPAWN_TIME = 8
+Config.RESPAWN_TIME = 8 -- alone: seconds before coming back at the base
+-- Knocked out: a teammate can revive you where you fell (free). Coming back at the
+-- base instead costs one of the team's shared lives and the scrap above. With no
+-- lives left you wait for a teammate or for dawn; if nobody is standing, the run is lost.
+Config.START_LIVES = 3
+Config.BOSS_LIFE = 1 -- lives gained for killing a boss
+Config.REVIVE_WINDOW = 20 -- with teammates: seconds they have to revive you
+Config.REVIVE_HEALTH = 0.5 -- fraction of max health after a revive
 
 -- Supply crates in the Cargo Bay (12, refilled every morning).
 Config.CRATE_SCRAP_MIN = 4
@@ -148,9 +155,8 @@ Config.DOOR_WIDTH = 12
 -- More players (each extra one adds this fraction). One player is unchanged.
 Config.HEALTH_PER_EXTRA_PLAYER = 0.25 -- creature and boss health
 Config.CRATE_PER_EXTRA_PLAYER = 0.5 -- crate scrap and food/O2 chance
-Config.DEATH_PENALTY_COOLDOWN = 30 -- seconds before the same player can cost the team scrap again
 Config.RANK_START_SCRAP_MAX = 40 -- most starting scrap the whole team's ranks can add
 
-Config.BUILD = 48
+Config.BUILD = 49
 
 return Config

@@ -396,7 +396,7 @@ local HELP = {
 			Config.BOSS_EVERY * 2
 		),
 		string.format(
-			"6. เลือดฟื้นเฉพาะในฐานตอนกลางวัน (หรือซื้อยา) ถ้าล้ม ทีมเสีย scrap %d%%",
+			"6. เลือดฟื้นเฉพาะในฐานตอนกลางวัน (หรือซื้อยา) ถ้าล้ม เพื่อนชุบได้ที่ลำแสงเขียว ไม่งั้นเสีย 1 ชีวิตทีมและ scrap %d%% ชีวิตหมดแล้วล้มทั้งทีม = แพ้",
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
 		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน ฟักชนิดเดิมซ้ำ = เลเวลขึ้น อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
@@ -421,7 +421,7 @@ local HELP = {
 			Config.BOSS_EVERY * 2
 		),
 		string.format(
-			"6. Health only heals in the base by day (or with a medkit). If you are knocked out the team drops %d%% of its scrap",
+			"6. Health only heals in the base by day (or with a medkit). Knocked out: a teammate can revive you at the green beam, or it costs 1 team life and %d%% of the scrap. No lives and nobody standing = run lost",
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
 		),
 		"7. Eggs hatch into pets that zap aliens for you; hatching the same kind again levels it up. Upgrade blade and armor at the purple stall",
@@ -911,7 +911,7 @@ while true do
 	local food = state:GetAttribute("Food")
 	local canisters = state:GetAttribute("Canisters")
 	stockLabel.Text = string.format("SCRAP %d", state:GetAttribute("Scrap"))
-	shipLabel.Text = string.format("SHIP %d%%", state:GetAttribute("Ship"))
+	shipLabel.Text = string.format("SHIP %d%%   LIVES %d", state:GetAttribute("Ship"), state:GetAttribute("Lives") or 0)
 	eatButton.Text = "EAT\n" .. food
 	oxygenButton.Text = "O2\n" .. canisters
 
@@ -935,8 +935,21 @@ while true do
 	end
 	local survivor = state:GetAttribute("Survivor") or ""
 	local launch = state:GetAttribute("Launch") or 0
+	local downFor = player:GetAttribute("Down") or 0
 	if state:GetAttribute("Outcome") ~= "" then
 		objective.Text = ""
+	elseif downFor > 0 then
+		say(
+			"คุณล้ม! รอเพื่อนชุบ หรือกลับฐานใน "
+				.. downFor
+				.. " วินาที",
+			"YOU ARE DOWN! Wait for a revive, or back at the base in " .. downFor .. " s"
+		)
+	elseif downFor < 0 then
+		say(
+			"ชีวิตทีมหมด: รอเพื่อนมาชุบ หรือรอถึงเช้า",
+			"NO LIVES LEFT: wait for a teammate or for dawn"
+		)
 	elseif launch > 0 then
 		say(
 			"ป้องกันยาน! บินออกใน " .. launch .. " วินาที",

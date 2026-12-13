@@ -4,35 +4,40 @@ Read `CLAUDE.md`, `STATUS.md` and the top entries of `REPORT.md` first. Branch
 `claude/ecstatic-ritchie-f5v224`; `git pull` before starting, commit (`SZ: ...`) and push when
 done. Reply to the owner in Thai. Direction: things to do over prettier objects; no new 3D models.
 
-## State (2026-12-13 night)
-Build 34 is live. `src/` is newer and **not uploaded yet**: tuned numbers and fixes from three full
-bot runs in Studio, plus two new events (trader ship, secret room) that were function-tested in
-Studio but have not been through a full 10-day run (top two entries of `REPORT.md`). Runs 2 and 3
-(before the new events) were won on day 9 and day 8 with no knock-outs and no script errors.
+## Roles (owner's decision, 2026-12-13)
+- **Cloud session builds** new features and uploads.
+- **PC session tests only** (run it on Sonnet: `/model sonnet`): play tests in Studio, numbers
+  and bugs into `REPORT.md`, push. Fix only small, certain bugs (a typo, a nil error) and say
+  so in the report; leave features and design to the cloud session.
 
-## Tasks, in order
-0. **Cloud session: upload `src/`** (set `Config.BUILD`), then ask the owner to play one run on
-   the phone and report: the day the ship reached 100%, knock-outs, whether oxygen felt fair,
-   whether the toast covers anything, whether toasts are Thai, whether the PETS panel shows
-   levels and keeps them after rejoining, whether the trader ship and the
-   hidden door (purple seam, south wall of the Cargo Bay) were found. If the owner cannot reach
-   100% by day 10, lower `REPAIR_COST` (10) to 8 or 9; if the win comes before day 7, lower
-   `SECRET_SCRAP` (40) or raise the trader prices.
-1. Done: full 10-day test. 2. Done: tuning (first pass). 3. Done, except what only a phone or a
-   second player can show.
-4. Done: trader ship and secret room events; a full 10-day bot run with all 8 events was won on
-   day 9 (run 5 in `REPORT.md`).
-5. Done: pet levels from duplicate hatches and two collection goals. After the upload, check on
-   the live game that a pet's level is still there after leaving and rejoining (the save format
-   gained a `copies` field; Studio cannot run DataStores).
-6. Done: crew rank (`Progress.luau`): XP every run, +4 starting scrap per rank above 1. After the
-   upload, check on the live game that the rank is still there after leaving and rejoining.
-7. **Multiplayer (still open):** test with 2-4 players, cap the server at 4. The Studio MCP can
-   only start a one-player test, so the owner has to start it by hand (Studio: Test tab, Clients
-   and Servers, 2 players) or play with a friend on the live game; the cap is the place's server
-   size on the Roblox site (or Open Cloud from the cloud session). Never run with 2+ players:
-   the alien cap that grows with the player count, a hatch shared by players with different
-   copy counts, crew-rank bonuses adding up.
+## State (2026-12-13 late)
+Build 49 is live. Builds 48 and 49 were written by reading and have **never been run**:
+multiplayer fixes (48) and knocked out / revive / shared team lives (49). See the top two
+entries of `REPORT.md`. The owner played build 47 alone on a phone: it works and is more fun.
+
+## Test order for the PC session
+1. **Smoke test build 49 first** (`git pull`, sync `src/` into Studio as before, play): does
+   the player spawn at all (`CharacterAutoLoads` is false now)? Any script error in the first
+   30 s? If nobody spawns, report at once: that is the most important finding.
+2. **Knocked out, alone:** kill the player (set health to 0). Expect: toast, objective line
+   "YOU ARE DOWN", back at the base after 8 s, `Lives` 3 -> 2, scrap -25%, oxygen and hunger
+   100. Repeat until `Lives` is 0, then once more: expect `Outcome = "LOSE"` after 8 s.
+3. **Dawn and run end:** a player down with 0 lives while... (alone this is a loss, so only
+   check that after the 15 s end screen everyone gets a new character and a new run starts
+   with `Lives` 3 and no leftover `DownBeacon` in workspace).
+4. **Boss:** killing the boss on night 5 gives `Lives` +1.
+5. **Full 10-day bot run** with the bot in `tools/bot/` (adapt it if respawning broke it):
+   same table as run 5 (day of 100%, knock-outs, lowest health/oxygen/food, lives used).
+6. **Two players, if the owner starts it by hand** (Studio: Test tab, Clients and Servers,
+   2 players; the MCP cannot): one dies, a green beam appears, the other taps Revive, the
+   first stands up on the spot with half health and no life is used; not revived within 20 s
+   costs a life; health of aliens is 25% higher and crates give 50% more than with one player.
+7. Things run 5 could not check: pet-collection bonus for 6 kinds, blade upgrade from the
+   trader ship, the trader ship leaving at dusk.
+
+## Open work for the cloud session (after the test report)
+Tune from the report; XP by days actually present; toast queue; Thai for toasts and
+buttons; then new zones (Medical Bay, Research Lab, ...), weapons and gadgets, rank unlocks.
 
 ## Testing with the bot (PC session)
 The bot and the server logger are in `tools/bot/` (not built into the game): start a play test,
