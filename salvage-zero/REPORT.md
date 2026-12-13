@@ -3,6 +3,13 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 75: repeated toasts are not queued (cloud session, untested)
+
+From the build 72 test: a toast equal to the one showing, or to the last one waiting, is
+dropped, so pressing a refused prompt six times no longer delays the next message by 8.8 s.
+**For the PC session (small):** "Need N scrap" six times then another toast: the other one
+shows within about 2 s; two different toasts still both show.
+
 ## 2026-12-13 — PC test of build 72, toast queue and Thai toasts (Studio, one player)
 
 `Hud.client.luau` and `Config.luau` in the place matched `src/`. **All three asked checks PASS.**

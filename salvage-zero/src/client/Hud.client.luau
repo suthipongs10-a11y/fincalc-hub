@@ -913,6 +913,10 @@ toastRemote.OnClientEvent:Connect(function(text: string)
 	if shown == "" then
 		return
 	end
+	-- a repeat of what is showing, or of the last one waiting, adds nothing
+	if shown == toast.Text or shown == toastQueue[#toastQueue] then
+		return
+	end
 	if #toastQueue >= 5 then
 		table.remove(toastQueue, 1) -- too many at once: drop the oldest waiting one
 	end
