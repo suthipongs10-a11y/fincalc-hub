@@ -3,6 +3,26 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 57, turrets and blaster (Studio, one player)
+
+> **URGENT for the cloud session: the live build 57 has a broken HUD. Upload again.**
+> `Hud.client.luau:403 invalid argument #2 to 'format'` stops the HUD script while it loads:
+> the screen shows "Label" instead of the clock, scrap and objective, and HOW TO PLAY is
+> missing. Cause: help line 9 was pasted inside the `string.format` of line 8 (th and en).
+> **Fixed here** (the line moved out of the call) and pushed; not uploaded.
+
+1. **Smoke: FAIL on the published build, PASS with the fix (seen).** After the fix: no errors,
+   HUD normal, help line 9 shows and the panel still fits.
+   - Three sockets and the rack exist, none on the spawn pad (x 3..13, z 11..21) or on the
+     z = 0 walkway. SHOP label present (seen in the build 54 test).
+   - **Socket at (16, -14) sits inside the crane post** (`CranePost` at (16.6, -15), 1.4 x 12,
+     solid): the post goes through the pad and the gun. Not changed (where to move it is a
+     design choice).
+   - Minor: an egg spawn spot at (106, -10) touches the edge of the Cargo Bay socket
+     (106, -13); the egg has no collision.
+   - The rack prompt (30, 33) and the trader prompt (26.5, 20) are 14 studs apart, so their
+     ranges (11 and 12) overlap.
+
 ## 2026-12-13 — Build 57: turrets and blaster (cloud session, UNTESTED)
 
 Written by reading, never run. New module `src/server/Defenses.luau`; numbers in `Config.luau`.

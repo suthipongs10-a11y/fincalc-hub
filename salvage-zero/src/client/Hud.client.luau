@@ -402,9 +402,9 @@ local HELP = {
 		"7. ไข่ฟักเป็นสัตว์เลี้ยงที่ช่วยยิงเอเลี่ยน ฟักชนิดเดิมซ้ำ = เลเวลขึ้น อัปเกรดดาบและเกราะได้ที่ซุ้มสีม่วง",
 		string.format(
 			"8. ประตูผนังตะวันออกของโกดัง: จ่าย %d scrap เปิดห้องพยาบาล มีจุดรักษาฟรี ตู้โคลนเพิ่มชีวิตทีม และกล่องยา",
-			"9. ป้อมปืน: แตะแท่นวงเหลืองเพื่อสร้างและอัปเกรด (2 จุดในฐาน 1 จุดในโกดัง) / ชั้นวางปืนข้างร้านค้า: ซื้อ Blaster แล้วปุ่ม HIT ยิงไกลได้",
 			Config.MEDBAY_COST
 		),
+		"9. ป้อมปืน: แตะแท่นวงเหลืองเพื่อสร้างและอัปเกรด (2 จุดในฐาน 1 จุดในโกดัง) / ชั้นวางปืนข้างร้านค้า: ซื้อ Blaster แล้วปุ่ม HIT ยิงไกลได้",
 	}, "\n"),
 	en = table.concat({
 		string.format(
@@ -432,9 +432,9 @@ local HELP = {
 		"7. Eggs hatch into pets that zap aliens for you; hatching the same kind again levels it up. Upgrade blade and armor at the purple stall",
 		string.format(
 			"8. The door in the Cargo Bay's east wall: pay %d scrap to open the Medical Bay - free healing, a clone vat for team lives, medical crates",
-			"9. Turrets: tap a yellow-ringed socket to build and upgrade one (2 in the base, 1 in the Cargo Bay). Weapon rack next to the shop: buy the Blaster and HIT shoots far aliens",
 			Config.MEDBAY_COST
 		),
+		"9. Turrets: tap a yellow-ringed socket to build and upgrade one (2 in the base, 1 in the Cargo Bay). Weapon rack next to the shop: buy the Blaster and HIT shoots far aliens",
 	}, "\n"),
 }
 
