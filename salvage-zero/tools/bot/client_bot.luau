@@ -72,7 +72,7 @@ local function upkeep()
 		lastAtk = now action:FireServer("Attack")
 	end
 end
-local DOORS = { 35, 75 }
+local DOORS = { 35, 75, 175 }
 local function waypoint(pos, target)
 	local plane
 	for _, x in DOORS do
@@ -155,6 +155,9 @@ local function pickTarget(r)
 		if d:IsA("ProximityPrompt") and d.Enabled and not black[d] and d.Parent:IsA("BasePart") then
 			local p = d.Parent.Position
 			local hidden = d.ObjectText == "Hidden Cache" and not A("SecretOpen")
+			-- the Medical Bay has its own rules (medBay below); nothing past its door until it is open
+			local med = d.ObjectText == "Medical Bay" or d.ObjectText == "Med Station" or d.ObjectText == "Clone Vat"
+			if med or (p.X > 172 and not A("MedOpen")) then hidden = true end
 			if p.X > 75 and p.Y > -5 and not hidden then
 				if d.ObjectText == "Survivor" then
 					survivor = d
@@ -217,6 +220,38 @@ local function shop()
 	while A("ArmorLevel") < wantA and A("Scrap") >= 15 * (A("ArmorLevel") + 1) and n < 10 do buy("armor") n += 1 end
 end
 local idle = 0
+-- Medical Bay, like a sensible player: unlock from day 2, heal when hurt, buy a clone
+-- only when the team is below the starting lives.
+local healedDay, clonedDay = 0, 0
+local function medPrompt(name)
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.ObjectText == name then return d end
+	end
+end
+local function medBay(h)
+	local day, tl = A("Day"), A("TimeLeft")
+	if tl <= 35 or (player:GetAttribute("Oxygen") or 100) < 50 then return false end
+	local name
+	if not A("MedOpen") then
+		if day >= 2 and A("Scrap") >= 40 then name = "Medical Bay" end
+	elseif healedDay ~= day and h.Health < h.MaxHealth * 0.6 then
+		name = "Med Station"
+	elseif clonedDay ~= day and A("Lives") < 3 and A("Scrap") >= 50 then
+		name = "Clone Vat"
+	end
+	local pr = name and medPrompt(name)
+	if not (pr and pr.Enabled and not black[pr]) then return false end
+	local hp, scrap, lives = h.Health, A("Scrap"), A("Lives")
+	if not use(pr, 20) then
+		black[pr] = true
+		log("could not use " .. name)
+		return true
+	end
+	task.wait(0.3)
+	if name == "Med Station" then healedDay = day elseif name == "Clone Vat" then clonedDay = day end
+	log(string.format("medbay: %s hp %d->%d scrap %d->%d lives %d->%d open %s", name, hp, h.Health, scrap, A("Scrap"), lives, A("Lives"), tostring(A("MedOpen"))))
+	return true
+end
 local function dayStep()
 	local h, r = parts()
 	if not h then return end
@@ -234,6 +269,7 @@ local function dayStep()
 	local oxygen = player:GetAttribute("Oxygen") or 100
 	local needTime = math.max(0, r.Position.X - 35) / 16 + 6
 	local lowO2 = oxygen < 22 and A("Canisters") < 1
+	if not lowO2 and medBay(h) then return end
 	if tl > needTime and not lowO2 and h.Health >= h.MaxHealth * 0.3 then
 		local target, survivor = pickTarget(r)
 		local robot

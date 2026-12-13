@@ -3,6 +3,29 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 54, the Medical Bay (Studio, one player)
+
+Studio opened on the published place: all 10 scripts equal `src/` by checksum. No game code
+was changed.
+
+1. **Smoke: PASS (seen).** No script errors at start. The closed `MedDoor` is in the middle
+   of the Cargo Bay's east wall with the "ZONE 3 - MEDICAL BAY" sign above it; a box check of
+   the doorway found only wall, door posts and the door. (A supply crate stands on the same
+   line 14 studs in front of the door; you walk around it.) The build 54 SHOP label shows
+   above the stall.
+2. **Unlock and crates: PASS (seen).** Scrap 39: toast "Need 40 scrap...", stays shut.
+   Scrap 100 -> 60: door sank (y 5.8 -> -7.2, no collision), prompt gone, walked through.
+   Medical crates: 12 opened over two days, every one gave 1 food or 1 O2 (plus scrap).
+3. **Med Station: PASS (seen).** HP 30 -> 100; second press the same day refused (HP stayed
+   40); day 3: HP 31 -> 100.
+4. **Clone Vat: PASS (seen).** Scrap 49: "Need 50 scrap". Scrap 120 -> 70, `Lives` 3 -> 4.
+   Second press the same day refused. Next day works again (100 -> 50, `Lives` +1).
+5. **Night in the Medical Bay: PASS (seen).** Aliens spawned inside the room, others already
+   in the Cargo Bay walked in through the door (and followed the player out through it);
+   none crossed a wall or left the rooms; hits lowered their health.
+6. **New run: PASS (seen).** After a forced loss: `MedOpen` false, door back (y 5.8,
+   collides), unlock prompt back, 6 medical crates refilled.
+
 ## 2026-12-13 — Build 53: Zone 3, the Medical Bay (cloud session, UNTESTED)
 
 Written by reading, never run. The owner's friend found the game hard; the owner chose not
