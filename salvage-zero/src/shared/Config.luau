@@ -172,6 +172,6 @@ Config.BLASTER_COST = 60
 Config.BLASTER_RANGE = 40
 Config.BLASTER_DAMAGE = 14 -- plus half the blade bonus
 
-Config.BUILD = 66
+Config.BUILD = 69
 
 return Config

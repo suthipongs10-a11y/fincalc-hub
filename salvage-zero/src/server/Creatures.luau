@@ -265,7 +265,7 @@ end
 -- A spot in the same room as the player, a few strides away: aliens crawl out of
 -- the vents around the team instead of walking over from the Cargo Bay.
 local function spawnPointNear(at: Vector3): Vector3
-	local here = room(at)
+	local here = room(at, 0) -- no margin: a player against a wall is still in that room
 	local near, far = Config.SPAWN_DISTANCE[1], Config.SPAWN_DISTANCE[2]
 	for _ = 1, 16 do
 		local angle = math.random() * math.pi * 2
@@ -471,8 +471,10 @@ local function step(dt: number)
 				local angle = creature:GetAttribute("Angle") or 0
 				local stand = 3.2 * (creature:GetAttribute("Reach") or 1)
 				local side = target + Vector3.new(math.cos(angle), 0, math.sin(angle)) * stand
-				-- next to a wall that spot can be inside the wall: then go straight at the player
-				goal = if room(side, 1.5) ~= nil then side else target
+				-- next to a wall that spot can be inside the wall or in the next room: then go
+				-- straight at the player
+				local sideRoom = room(side, 1.5)
+				goal = if sideRoom ~= nil and sideRoom == room(target, 0) then side else target
 			end
 		else
 			-- nobody to chase (a robot with no one in its room): walk back home

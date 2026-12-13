@@ -3,6 +3,17 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 69: aliens stay in the player's room (cloud session, untested)
+
+Both one-line fixes proposed in the build 66 test, applied as written:
+- `step`: the surround spot is used only if it is in the player's own room
+  (`room(side, 1.5) == room(target, 0)`), so brutes and bosses no longer cross the shared
+  wall at x = 175 and jitter in the closed Medical Bay door.
+- `spawnPointNear`: `room(at, 0)`, so a player against a wall no longer makes aliens spawn
+  in the next room (the locked Medical Bay).
+**For the PC session:** repeat items 3 and 4 of the build 66 test (player at (173, -13) and
+(177, -13) with brute and boss; a night at (173, -20) counting where aliens first appear).
+
 ## 2026-12-13 — PC test of build 66, aliens and walls (Studio, one player)
 
 The place's 11 scripts matched `src/`; no console errors. **Outer walls and corners: PASS. The
