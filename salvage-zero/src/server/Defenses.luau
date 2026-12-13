@@ -180,6 +180,10 @@ local function turretLoop()
 			if t.level > 0 and model and now >= t.nextShot then
 				local from = Vector3.new(t.at.X, 3.6, t.at.Z)
 				local target = ctx.Creatures.nearest(from, Config.TURRET_RANGE)
+				-- no shooting through a wall: the target must be in the turret's room
+				if target and ctx.Creatures.room(target:GetPivot().Position) ~= ctx.Creatures.room(from) then
+					target = nil
+				end
 				if target then
 					t.nextShot = now + Config.TURRET_EVERY
 					local to = target:GetPivot().Position
@@ -258,6 +262,21 @@ function Defenses.init(context: Ctx)
 		Color = ORANGE,
 		CanCollide = false,
 	})
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(130, 36)
+	board.StudsOffset = Vector3.new(0, 5, 0)
+	board.AlwaysOnTop = true
+	board.MaxDistance = 90
+	board.Parent = rack
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(20, 90, 120)
+	text.BackgroundTransparency = 0.25
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.Text = "BLASTER"
+	text.Parent = board
 	rackPrompt = prompt(rack, "Weapon Rack", "Blaster: HIT shoots far aliens (" .. Config.BLASTER_COST .. " scrap)")
 	rackPrompt.Triggered:Connect(function(player)
 		if ctx.state:GetAttribute("Blaster") then

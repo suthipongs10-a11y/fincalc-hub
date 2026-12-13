@@ -3,6 +3,19 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 60: fixes from the build 57 screenshots (cloud session, untested)
+
+Version 59 was the PC session's HUD fix uploaded as-is (it still said "build 57").
+Build 60, from the screenshots in `shots/`:
+- Turret socket A moved out of the crane, from (16, -14) to (4, -28).
+- Trader stall turned to face the room (`stallCF` yaw 90 -> -90).
+- Turrets only shoot a target in their own room (`Creatures.room`), not through a wall.
+- "BLASTER" label over the weapon rack.
+Not changed: turret prices (owner: no tuning yet); the gantry beam end near the door sign.
+
+**For the PC session:** screenshots of the stall from the room (does the model now stick out
+past the east wall or cover the Trade prompt?), socket A at its new spot, the rack label.
+
 ## 2026-12-13 — PC test of build 57, turrets and blaster (Studio, one player)
 
 > **URGENT for the cloud session: the live build 57 has a broken HUD. Upload again.**

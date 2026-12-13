@@ -162,7 +162,7 @@ Config.CRATE_PER_EXTRA_PLAYER = 0.5 -- crate scrap and food/O2 chance
 Config.RANK_START_SCRAP_MAX = 40 -- most starting scrap the whole team's ranks can add
 
 -- Defenses, bought with scrap, for one run.
-Config.TURRET_SOCKETS = { { 16, -14 }, { -10, 26 }, { 106, -13 } } -- X, Z: two in the base, one in the Cargo Bay
+Config.TURRET_SOCKETS = { { 4, -28 }, { -10, 26 }, { 106, -13 } } -- X, Z: two in the base, one in the Cargo Bay
 Config.TURRET_COST = { 35, 50, 70 } -- build, then upgrade to level 2 and 3
 Config.TURRET_DAMAGE = { 10, 16, 24 } -- by level
 Config.TURRET_RANGE = 32
@@ -172,6 +172,6 @@ Config.BLASTER_COST = 60
 Config.BLASTER_RANGE = 40
 Config.BLASTER_DAMAGE = 14 -- plus half the blade bonus
 
-Config.BUILD = 57
+Config.BUILD = 60
 
 return Config

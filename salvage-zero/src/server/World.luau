@@ -1020,7 +1020,7 @@ function World.decorate(crates: { Part })
 	Models.place("lockers", at(westX + 3.2, 24, -90), folder, true)
 	Models.place("banner", up(at(westX + 1.5, 4, -90), 6), folder)
 	Models.place("banner", up(at(westX + 1.5, -24, -90), 6), folder)
-	local stallCF = at(30.4, 20, 90)
+	local stallCF = at(30.4, 20, -90) -- counter and trader face the room (it faced the wall until build 59)
 	Models.place("stall", stallCF, folder, true)
 	local bot = Models.place("trader_bot", stallCF, folder)
 
