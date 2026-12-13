@@ -50,6 +50,8 @@ local function prompt(parent: Instance, objectText: string, actionText: string, 
 	pr.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	pr.MaxActivationDistance = distance or 12
 	pr.RequiresLineOfSight = false
+	-- two things close together (a crate next to an egg) both show their button
+	pr.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	pr.Parent = parent
 	return pr
 end

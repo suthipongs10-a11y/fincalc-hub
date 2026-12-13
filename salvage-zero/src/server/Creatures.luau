@@ -397,7 +397,8 @@ local function spawnOne(forced: string?, at: Vector3?): Model
 end
 
 local function maxAlive(): number
-	return Config.MAX_ALIVE + dayNumber
+	local players = math.max(1, #aliveRoots())
+	return math.floor((Config.MAX_ALIVE + dayNumber) * (1 + (players - 1) * Config.WAVE_PER_EXTRA_PLAYER))
 end
 
 local function waveSize(): number

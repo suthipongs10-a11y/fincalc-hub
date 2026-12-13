@@ -303,6 +303,8 @@ local function spawnEgg(id: string, pos: Vector3)
 	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
+	-- two things close together (a crate next to an egg) both show their button
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = hit
 	holder.Parent = eggFolder
 
@@ -334,7 +336,13 @@ local function spawnEgg(id: string, pos: Vector3)
 					.. " to hatch it"
 			)
 		else
-			toast(player, "The incubator is full")
+			-- no free slot: the egg is broken down for scrap instead of lying there untakeable
+			holder:Destroy()
+			local state = game:GetService("ReplicatedStorage"):FindFirstChild("GameState")
+			if state then
+				state:SetAttribute("Scrap", (state:GetAttribute("Scrap") or 0) + Config.EGG_SALVAGE_SCRAP)
+			end
+			toast(player, "The incubator is full: egg salvaged for +" .. Config.EGG_SALVAGE_SCRAP .. " Scrap")
 		end
 	end)
 end

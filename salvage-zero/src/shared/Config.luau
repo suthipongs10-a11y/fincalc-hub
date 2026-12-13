@@ -1,13 +1,13 @@
 -- Tuning values shared by server and client.
 local Config = {}
 
--- One run: 10 days, about 20 minutes.
+-- One run: 10 days, about 25 minutes.
 Config.TOTAL_DAYS = 10
-Config.DAY_LENGTH = 75 -- seconds
+Config.DAY_LENGTH = 90 -- seconds (build 34 test: 75 s left a phone player no time for the event)
 Config.NIGHT_LENGTH = 60
 
 -- Survival (per second)
-Config.OXYGEN_DRAIN = 1.3 -- outside the base: a full Cargo Bay run empties most of the tank
+Config.OXYGEN_DRAIN = 1.1 -- outside the base: a 60 s Cargo Bay trip leaves about 35
 Config.OXYGEN_REFILL_DAY = 8 -- inside the base
 Config.OXYGEN_REFILL_NIGHT = 3
 Config.OXYGEN_DAMAGE = 5 -- health lost per second at 0 oxygen
@@ -30,10 +30,10 @@ Config.RESPAWN_TIME = 8
 Config.CRATE_SCRAP_MIN = 4
 Config.CRATE_SCRAP_MAX = 9
 Config.CRATE_FOOD_CHANCE = 0.1
-Config.CRATE_O2_CHANCE = 0.1
+Config.CRATE_O2_CHANCE = 0.05 -- at 0.1 the bot ended a run with 19 unused canisters
 
 -- Ship
-Config.REPAIR_COST = 12 -- scrap per repair step
+Config.REPAIR_COST = 10 -- scrap per repair step (at 12 the bot reached only 9% a day)
 Config.REPAIR_STEP = 1 -- percent per step
 Config.LAUNCH_TIME = 40 -- seconds the team must defend the ship after pressing LAUNCH
 
@@ -53,10 +53,10 @@ Config.CREATURE_SCRAP = 2
 
 -- Night waves: aliens crawl out of the vents near the players.
 Config.WAVE_EVERY = 12 -- seconds between waves
-Config.WAVE_SIZE = 2 -- aliens in a wave on night 1
+Config.WAVE_SIZE = 1.5 -- plus WAVE_SIZE_PER_DAY x day: 2 on night 1, 5 on night 5, 8 on night 10
 Config.WAVE_SIZE_PER_DAY = 0.6
 Config.WAVE_PER_EXTRA_PLAYER = 0.5 -- wave size multiplier added per extra player
-Config.MAX_ALIVE = 5 -- plus one per day
+Config.MAX_ALIVE = 5 -- plus one per day; grows with extra players like the wave size
 Config.SPAWN_DISTANCE = { 22, 32 } -- studs from the player
 
 -- Creature kinds: multipliers on the base numbers above. `from` = first day it appears.
@@ -91,15 +91,16 @@ Config.BOSS_EVERY = 5 -- nights (5 and 10)
 -- Daily events: one every day from day 1, two a day from EVENT_DOUBLE_FROM.
 -- Picked from a shuffled list so the same event does not repeat day after day.
 Config.EVENTS = { "meteors", "robot", "survivor", "supply", "leak", "eggs" }
-Config.EVENT_DOUBLE_FROM = 6
+Config.EVENT_DOUBLE_FROM = 4
 Config.SUPPLY_SCRAP = 25
 Config.METEOR_COUNT = 14 -- meteors in one shower
 Config.METEOR_DAMAGE = 30
 Config.METEOR_RADIUS = 7
 Config.METEOR_WARNING = 2 -- seconds the red circle shows before impact
-Config.METEOR_CHUNK_SCRAP = 6 -- each crater leaves a chunk to collect
+Config.METEOR_CHUNK_SCRAP = 5 -- each crater leaves a chunk to collect (at 6 a shower paid 84, twice any other event)
 Config.SURVIVOR_REWARD = 35 -- scrap when the survivor reaches the base
 Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is one everybody already owns
+Config.EGG_SALVAGE_SCRAP = 8 -- team scrap for an egg taken while the incubator is full
 
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
 Config.BASE = { cx = -20, cz = 0, sx = 110, sz = 96 } -- east wall stays at X = 35

@@ -548,7 +548,7 @@ label({ Parent = bossBack, Size = UDim2.new(1, 0, 1, -2), Text = "BOSS", ZIndex 
 local banner = Instance.new("Frame")
 banner.AnchorPoint = Vector2.new(0.5, 0)
 banner.Position = UDim2.new(0.5, 0, 0, 126)
-banner.Size = UDim2.new(0.62, 0, 0, 74)
+banner.Size = UDim2.new(1, -430, 0, 74) -- clear of the left panel and the O2 / EAT / HIT buttons
 banner.BackgroundColor3 = Color3.fromRGB(255, 196, 40)
 banner.BackgroundTransparency = 0.05
 banner.Visible = false
@@ -605,27 +605,128 @@ state:GetAttributeChangedSignal("Events"):Connect(showEvents)
 local objective = label({
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 50),
-	Size = UDim2.new(0.5, 0, 0, 20),
+	Size = UDim2.new(1, -430, 0, 20),
 	Text = "",
 	TextColor3 = Color3.fromRGB(150, 235, 255),
 })
 
--- Toast messages.
+-- Toast messages. The server sends English; a Thai player gets them translated here.
+-- Each rule is a Lua pattern and its replacement (%1, %2 = the captured numbers and names).
+local TOAST_TH = {
+	{ "^%+1 O2 canister$", "+1 ถังออกซิเจน" },
+	{ "^%+(%d+) Scrap %(meteor chunk%)$", "+%1 Scrap (ก้อนอุกกาบาต)" },
+	{
+		"^(.+) found a (.+)! Survive (%d+) nights? to hatch it$",
+		"%1 เจอ %2! รอดให้ครบ %3 คืนเพื่อฟักไข่",
+	},
+	{
+		"^The incubator is full: egg salvaged for %+(%d+) Scrap$",
+		"ตู้ฟักไข่เต็ม: แยกไข่เป็น +%1 Scrap",
+	},
+	{
+		"^(.+) hatched! (.+) joined your collection$",
+		"%1 ฟักแล้ว! ได้ %2 เข้าคอลเลกชัน",
+	},
+	{
+		"^(.+) hatched! (.+) %(already owned%): %+(%d+) scrap$",
+		"%1 ฟักแล้ว! %2 (มีอยู่แล้ว): +%3 scrap",
+	},
+	{ "^(.+) hatched! (.+) %(already owned%)$", "%1 ฟักแล้ว! %2 (มีอยู่แล้ว)" },
+	{
+		"^(.+) is leading the survivor home %- get to the base!$",
+		"%1 กำลังพาผู้รอดชีวิตกลับ - รีบเข้าฐาน!",
+	},
+	{
+		"^The survivor is safe! %+(%d+) Scrap  %+1 Food  %+1 O2 for the team$",
+		"ผู้รอดชีวิตปลอดภัย! ทีมได้ +%1 Scrap  +1 อาหาร  +1 O2",
+	},
+	{
+		"^The survivor was lost in the dark$",
+		"ผู้รอดชีวิตหายไปในความมืด",
+	},
+	{ "^EVENT: .*$", "" }, -- the event banner already says it in Thai
+	{
+		"^The rogue robot is down! %+(%d+) Scrap$",
+		"ทำลายหุ่นยามคลั่งแล้ว! +%1 Scrap",
+	},
+	{ "^BOSS DEFEATED! %+(%d+) Scrap$", "ล้มบอสแล้ว! +%1 Scrap" },
+	{
+		"^(.+) opened the supply drop: %+(%d+) Scrap  %+1 Food$",
+		"%1 เปิดกล่องเสบียง: +%2 Scrap  +1 อาหาร",
+	},
+	{ "^(.+) sealed the oxygen leak$", "%1 ปิดรอยรั่วออกซิเจนแล้ว" },
+	{
+		"^ENGINES WARMING UP %- defend the ship for (%d+) seconds!$",
+		"เครื่องยนต์กำลังอุ่น - ป้องกันยาน %1 วินาที!",
+	},
+	{
+		"^LAUNCH ABORTED.*$",
+		"ยกเลิกการบิน - ทั้งทีมล้มหมด กด LAUNCH เพื่อลองใหม่",
+	},
+	{ "^Need (%d+) scrap$", "ต้องใช้ %1 scrap" },
+	{ "^Ship repaired %+(%d+)%%$", "ซ่อมยาน +%1%%" },
+	{
+		"^(.+) was knocked out! The team dropped (%d+) scrap%. Back in (%d+) s$",
+		"%1 ล้มลง! ทีมทำ scrap หล่น %2 กลับมาใน %3 วินาที",
+	},
+	{
+		"^No food left %- buy some at the trader$",
+		"อาหารหมด - ซื้อได้ที่ร้านค้าในฐาน",
+	},
+	{
+		"^No O2 canisters left %- buy some at the trader$",
+		"ถัง O2 หมด - ซื้อได้ที่ร้านค้าในฐาน",
+	},
+	{ "^Too far from the trader$", "อยู่ไกลร้านค้าเกินไป" },
+	{ "^Already at the maximum level$", "อัปเกรดเต็มแล้ว" },
+	{ "^Bought (.+)$", "ซื้อ %1 แล้ว" },
+	{
+		"^DAY (%d+) of (%d+) %- loot, repair, get ready$",
+		"วันที่ %1 จาก %2 - หาของ ซ่อมยาน เตรียมตัว",
+	},
+	{ "^NIGHT (%d+) %- BOSS NIGHT$", "คืนที่ %1 - คืนบอส!" },
+	{ "^NIGHT (%d+) %- they are coming$", "คืนที่ %1 - พวกมันมาแล้ว" },
+}
+local function localize(text: string): string
+	if not thai then
+		return text
+	end
+	for _, rule in TOAST_TH do
+		local out, count = string.gsub(text, rule[1], rule[2])
+		if count > 0 then
+			return out
+		end
+	end
+	return text
+end
+
+-- Sits under the objective line and stays clear of the left panel and of the
+-- O2 / EAT / HIT buttons on the right (they are 184 px wide on every phone).
 local toast = label({
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 74),
-	Size = UDim2.new(0.7, 0, 0, 34),
+	Size = UDim2.new(1, -430, 0, 40),
 	Text = "",
 	TextColor3 = Color3.fromRGB(255, 235, 140),
+	TextWrapped = true,
+	BackgroundColor3 = Color3.fromRGB(15, 18, 26),
+	ZIndex = 6,
 })
+corner(toast, 8)
 local toastId = 0
 toastRemote.OnClientEvent:Connect(function(text: string)
+	local shown = localize(text)
+	if shown == "" then
+		return
+	end
 	toastId += 1
 	local id = toastId
-	toast.Text = text
+	toast.Text = shown
+	toast.BackgroundTransparency = 0.35
 	task.delay(3.5, function()
 		if toastId == id then
 			toast.Text = ""
+			toast.BackgroundTransparency = 1
 		end
 	end)
 end)

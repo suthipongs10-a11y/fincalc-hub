@@ -127,6 +127,8 @@ for _, pos in world.cratePositions do
 	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
+	-- two things close together (a crate next to an egg) both show their button
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = crate
 	prompt.Triggered:Connect(function(player)
 		if crate:GetAttribute("Open") then
@@ -170,6 +172,8 @@ local function promptSpot(pos: Vector3, objectText: string, actionText: string):
 	prompt.HoldDuration = 0 -- one tap: holding was easy to miss on a phone
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
+	-- two things close together (a crate next to an egg) both show their button
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = spot
 	return prompt
 end
@@ -498,6 +502,9 @@ while true do
 
 	for day = 1, Config.TOTAL_DAYS do
 		state:SetAttribute("Day", day)
+		-- the phase flips with the day number, so the HUD never shows "Day 2, Night"
+		state:SetAttribute("Phase", "Day")
+		state:SetAttribute("TimeLeft", Config.DAY_LENGTH)
 		Creatures.setDay(day)
 		refillCrates()
 		setLights(false)

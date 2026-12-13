@@ -29,12 +29,24 @@ sit side by side. The cover image and icon should still look good (use the conce
   from Studio and do not hand-edit the place: the next upload from code overwrites it.
   While Studio has the place open, cloud uploads fail ("Server is busy").
 
-## Latest (2026-12-13): version 33 uploaded, UNTESTED
+## Latest (2026-12-13 evening, PC session): build 34 tested for full runs, tuned, NOT uploaded
 
-The 10-day rework (see the top entry of `REPORT.md`) is live as build 33. Nothing in it has
-been seen running. Next: owner plays a run on the phone; PC session (limit resets Dec 16,
-11pm Bangkok) runs the bot test of a full run and tunes `Config.luau`. Older notes below
-that say 30 days / 150 s days describe earlier builds.
+Details and tables are in the top entry of `REPORT.md`. The code in `src/` is newer than the
+live build 34: **the cloud session must upload it** (set `Config.BUILD` to the new version).
+
+- **Seen in Studio (bot runs at real day lengths):** build 34 as uploaded reached only about 9%
+  ship a day (not winnable by day 10) and night 1 took 81 of 100 health. After tuning, two full
+  runs were won on day 9 and day 8 with 0 knock-outs and no script errors; every event type, the launch
+  countdown, launch abort, boss nights 5 and 10, the LOSE ending and the restart were seen working.
+- **Numbers now:** day 90 s, night 60 s (about 25 minutes a run), repair 10 scrap per 1%, oxygen
+  1.1/s outside, 2 aliens a wave on night 1 (late nights unchanged), two events a day from day 4,
+  crate O2 chance 5%, meteor chunk 5 scrap.
+- **Fixes:** toast with a backing that stays clear of the buttons, Thai toasts, a full incubator
+  turns an extra egg into 8 scrap, the alien cap grows with the player count, the HUD no longer
+  shows "Day 2, Night" at dawn, prompts that stand close together all show their button.
+- **Still unseen:** 2-4 players, the HUD on a real phone, anything on a Thai-language phone.
+- Next: `NEXT.md` tasks 4-7 (trader ship and secret room events, deeper pets, permanent
+  progress, multiplayer).
 
 ## Done
 
@@ -188,4 +200,4 @@ that say 30 days / 150 s days describe earlier builds.
 ## Pending decisions
 
 - UI language: English only, or English + Thai?
-- Balance: day length, repair cost and creature strength are first guesses.
+- Balance: tuned once from bot runs (see `REPORT.md`); needs the owner's feel on a phone.

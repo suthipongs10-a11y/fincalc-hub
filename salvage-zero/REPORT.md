@@ -3,6 +3,144 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 (PC session, evening) — Build 34: full 10-day bot runs, tuning, fixes
+
+**How it was tested.** Roblox Studio play test driven through the Studio MCP. A client-side bot
+walked with `Humanoid:MoveTo`, pressed the real ProximityPrompts (`InputHoldBegin`), pressed HIT
+when an alien was within 10.5 studs, ate under 40 hunger, used a canister under 25 oxygen, bought
+upgrades (blade to level `ceil(day/2)` max 4, armor to `day//2` max 3), bought a medkit at night
+under 35% health, repaired with the rest, pressed LAUNCH at 100%. It stands and fights in the base
+at night; it does not dodge meteors. A server script logged every phase. All days and nights ran
+at the real lengths except the end-game check (run 4). Nothing was published. The Studio place
+holds the same code as `src/` again (checksums compared after the last test).
+
+### Run 1 — build 34 as uploaded (75 s day, repair 12, O2 1.3/s). **Seen.**
+No script errors or warnings. The bot joined 53 s late, so day 1 was not looted. Data is good for
+days 1-7; day 6 and day 8 were lost to a bot fault (below), so the run was stopped on day 8.
+
+| Day | Events | Day scrap | Min O2 | Night damage taken | Night min HP | Medkits | Deaths | Ship % at dusk |
+|---|---|---|---|---|---|---|---|---|
+| 1 | ? | 0 (late) | 100 | 81 | 31 | 1 | 0 | 0 |
+| 2 | ? | 116 | 42 | 45 | 51 | 0 | 0 | 9 |
+| 3 | ? | 106 | 49 | 165 | 27 | 1 | 0 | 18 |
+| 4 | eggs | 50 | 23 | 192 | 35 | 2 | 0 | 26 |
+| 5 | meteors | 104 | 24 | 156 (boss) | 9 | 2 | 1 | 35 |
+| 6 | leak + ? | 0 (bot fault) | - | - | - | 2 | 0 | 35 |
+| 7 | survivor, supply | about 140 | - | - | - | - | 0 | 55 |
+
+- **About 9% ship a day at 12 scrap per 1%.** 55% at dusk on day 7: the ship would not have been
+  ready by day 10. This is the main balance fault of build 34.
+- **Night 1 nearly killed a full-health player** who stood and fought: 81 damage of 100, a medkit
+  was needed (3 aliens per wave).
+- **Boss night 5: knocked out 3 s into the night** with 8 aliens alive. The bot started the night
+  at 50 health after the meteor shower and was at the ship, not at the trader.
+- Oxygen at 1.3/s: 42-49 left after a quick 40 s trip, 23 after 69 s outside.
+- Hunger: about 1.5 food per day-night cycle; the stock stayed at 1-2 without buying.
+- Idle time: 19-26 s of each 75 s day (bot speed; a phone player is slower).
+- **Bot fault, not a game fault:** the oxygen-leak vent could not be pressed. A prompt that is not
+  on screen cannot be triggered, and the bot's camera sat inside the south wall. With the camera
+  looking at the vent the prompt shows and the leak seals (seen). The owner's phone play already
+  showed the same thing works by touch. The bot now uses a top-down camera.
+
+### Changes made after run 1
+`Config.luau`: `DAY_LENGTH` 75 -> 90, `OXYGEN_DRAIN` 1.3 -> 1.0, `REPAIR_COST` 12 -> 10,
+`WAVE_SIZE` 2 -> 1.5 (2 aliens a wave on night 1, 5 on night 5, 8 on night 10: late nights
+unchanged), `EVENT_DOUBLE_FROM` 6 -> 4 (two events a day from day 4).
+`Main.server.luau`: the phase flips to "Day" together with the day number (the HUD showed
+"Day 2, Night" for 2.5 s each morning).
+
+### Run 2 — tuned numbers, full run. **Seen: WIN on day 9, 0 deaths, no errors or warnings.**
+
+| Day | Events | Day scrap | Min O2 | Idle s (of 90) | Night damage | Night min HP | Medkits | Ship % at dusk |
+|---|---|---|---|---|---|---|---|---|
+| 1 | meteors | 52 (joined 37 s late) | 52 | 0 | 55 | 44 | 0 | 0 |
+| 2 | survivor | 97 | 51 | 34 | 30 | 88 | 0 | 18 |
+| 3 | supply | 98 | 59 | 40 | 82 | 43 | 1 | 29 |
+| 4 | leak, eggs | 76 | 60 | 23 | 198 | 37 | 1 | 36 |
+| 5 | robot, meteors | 146 | 48 | 31 | 260 (boss) | 27 | 3 (+1 by day) | 50 |
+| 6 | leak, survivor | 112 | 67 | 28 | 177 | 49 | 1 | 65 |
+| 7 | eggs, robot | 136 | 47 | 30 | 306 | 27 | 2 | 78 |
+| 8 | supply, meteors | 192 | 36 | 19 | 297 | 39 | 3 | 100 |
+| 9 | eggs, robot | 226 | 55 | - | launch: 362 damage, min HP 23, 2 medkits | | | WIN |
+
+- Ship 100% at dusk on day 8, LAUNCH pressed on day 9 with 41 s of day left, 13-14 aliens alive at
+  the peak of the 40 s countdown, lift-off. Night scrap (kills) was 24-108 a night.
+- Totals: 14 medkits (168 scrap), 7 upgrades (240 scrap), 13 food eaten, 320 scrap unspent at the
+  end. Every event type was played: the survivor walked through both doors into the base twice,
+  the leak was sealed twice, three robots were destroyed in the Cargo Bay.
+- **Oxygen was no longer a concern** (never under 36) and **19 canisters were left unused.**
+- **Eggs could not be taken when the incubator's 3 slots were full** (several times from day 3):
+  the prompt stays and answers "The incubator is full".
+- Some prompts needed two or three presses when two prompts stood close together (Roblox shows
+  only the nearest one). Not changed.
+
+### Changes made after run 2
+- `OXYGEN_DRAIN` 1.0 -> 1.1, `CRATE_O2_CHANCE` 0.1 -> 0.05.
+- An egg taken while the incubator is full is broken down for 8 scrap (`EGG_SALVAGE_SCRAP`)
+  instead of staying untakeable.
+- `maxAlive` (cap of aliens alive) now grows with extra players like the wave size does; before,
+  only the wave size grew, so the cap cancelled it. **Guess: not run with 2+ players.**
+- HUD: the toast has a dark backing, wraps to two lines, and it, the objective line and the event
+  banner are now `screen width - 430 px` wide, so they end 215 px from each side: clear of the left
+  panel and of the O2 / EAT / HIT buttons (which take 184 px on the right). **Seen** in a Studio
+  screenshot at 1226 x 764; on a phone screen it is worked out from the numbers, not seen.
+- HUD: toasts are translated to Thai on the client when the language is Thai (28 pattern rules;
+  "EVENT: ..." toasts are dropped in Thai because the banner already says it). **Seen:** all 30
+  real toast texts run through the rules in Studio and come out right. Not seen on a Thai phone.
+
+### Run 4 — end-game check (Studio-only patch: start at day 9, 30 s days; removed afterwards). **Seen.**
+- **Launch abort works:** LAUNCH pressed, the idle player was knocked out, the countdown went back
+  to 0, the aliens were cleared (it was day), the ship prompt came back.
+- **Standing still is fatal:** the day-9 launch wave (7 aliens) took 160 health in about 3 s from a
+  player who did not press HIT. The fight depends on constant HIT presses (each hit stuns and
+  pushes back every alien in reach).
+- **Boss night 10 is beatable solo** with blade level 4, 160 health and medkits: the 1200-health
+  boss fell in about 14 s, lowest health 10, no knock-out, the night was survived.
+- **LOSE works:** the night-10 timer ran out at 90% ship, "LOSE" was set, and 15 s later a new run
+  started with scrap, ship, food and upgrades reset.
+- The rogue robot never left the Cargo Bay while the player stood in the base (its X stayed 160).
+
+### Run 3 — numbers after run 2, full run. **Seen: WIN on day 8, 0 deaths, no errors or warnings.**
+
+| Day | Events | Day scrap | Min O2 | Idle s (of 90) | Night damage | Night min HP | Ship % at dusk |
+|---|---|---|---|---|---|---|---|
+| 1 | eggs | 67 (joined 36 s late) | 52 | 4 | 37 | 62 | 6 |
+| 2 | leak | 79 | 50 | 22 | 48 | 71 | 15 |
+| 3 | supply | 109 | 45 | 32 | 178 | 21 | 27 |
+| 4 | robot, meteors | 205 | 25 | 9 | 129 | 42 | 47 |
+| 5 | survivor, meteors | 222 | 26 | 17 | 249 (boss) | 31 | 67 |
+| 6 | eggs, leak | 113 | 54 | 23 | 177 | 57 | 81 |
+| 7 | supply, survivor | 171 | 40 | - | 257 | 66 | 97 |
+| 8 | robot, leak | 174 | 57 | - | launch at dusk, lift-off 22 s into the night | | WIN |
+
+- **Night 1 is safe now:** 37 damage, lowest health 62, no medkit (2 aliens a wave).
+- **Egg salvage seen three times:** "The incubator is full: egg salvaged for +8 Scrap".
+- The launch countdown ran across nightfall and still ended in WIN.
+- **A meteor day paid about twice any other day** (205 and 222 scrap): 14 chunks x 6 = 84 scrap.
+  Changed after the run: `METEOR_CHUNK_SCRAP` 6 -> 5.
+- 17 canisters were still unused at the end even at a 5% crate chance (one free canister a day
+  on the pedestal, one per survivor). Left alone: the owner found oxygen too harsh on a phone.
+- **Prompts standing close together:** in runs 2 and 3 the bot pressed the pedestal canister, an
+  egg or a crate three times with no effect on most days. Roblox shows only the nearest prompt
+  per button, and a hidden prompt cannot be pressed. With every prompt set to "always show" on
+  the client (days 5-8 of run 3) it did not happen again. Changed after the run: crates, eggs,
+  the pedestal, the trader and all event prompts use `Exclusivity = AlwaysShow`; the ship keeps
+  the default. **Seen** only as: the game starts without errors and 18 prompts carry the setting.
+  **Guess:** that this was the cause (4 clean days are not proof).
+
+**How fast is "day 8-10"?** The bot won on day 9 (run 2) and day 8 (run 3). It loots faster than a
+phone player but also stands still in meteor showers and buys 14 medkits. If the owner cannot
+reach 100% by day 10 on a phone, lower `REPAIR_COST` (10) to 8 or 9.
+
+### Not fixed / not tested
+- Two or more players: nothing was run (one Studio client). The `maxAlive` change is unseen.
+- The toast layout and Thai toasts on a real phone.
+- `Config.BUILD` is still 34: the cloud session sets it when it uploads.
+- Meteors also aim at a player standing in the base (30 damage each); the bot lost 60-116 health
+  on meteor days because it does not dodge. Left as designed.
+- Nights from day 4 cost 1-3 medkits each for a player who stands and fights. Left: it is the
+  main scrap sink besides the ship, and no night killed the bot after the tuning.
+
 ## 2026-12-13 — Build 33: 10-day run rework (written by the PC session, finished and uploaded by the cloud session)
 
 **Not tested in game.** The PC session wrote this and ran out of usage before testing; the
