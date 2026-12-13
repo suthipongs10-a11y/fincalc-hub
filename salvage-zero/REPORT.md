@@ -11,17 +11,124 @@ from the code or from numbers, not seen.
 > missing. Cause: help line 9 was pasted inside the `string.format` of line 8 (th and en).
 > **Fixed here** (the line moved out of the call) and pushed; not uploaded.
 
-1. **Smoke: FAIL on the published build, PASS with the fix (seen).** After the fix: no errors,
-   HUD normal, help line 9 shows and the panel still fits.
+Items 2-6 pass. Item 1 fails on the published build.
+
+1. **Smoke: FAIL as published, PASS with the fix (seen).** After the fix: no errors, HUD
+   normal, help line 9 shows and the panel still fits.
    - Three sockets and the rack exist, none on the spawn pad (x 3..13, z 11..21) or on the
-     z = 0 walkway. SHOP label present (seen in the build 54 test).
-   - **Socket at (16, -14) sits inside the crane post** (`CranePost` at (16.6, -15), 1.4 x 12,
-     solid): the post goes through the pad and the gun. Not changed (where to move it is a
-     design choice).
-   - Minor: an egg spawn spot at (106, -10) touches the edge of the Cargo Bay socket
-     (106, -13); the egg has no collision.
-   - The rack prompt (30, 33) and the trader prompt (26.5, 20) are 14 studs apart, so their
-     ranges (11 and 12) overlap.
+     z = 0 walkway. SHOP label visible.
+   - **Socket (16, -14) sits inside the crane post** (`CranePost` at (16.6, -15), solid): the
+     gun is inside the post (b57-04).
+   - Minor: an egg spawn spot at (106, -10) touches the edge of socket (106, -13).
+   - The rack prompt (30, 33) and trader prompt (26.5, 20) ranges overlap (14 studs apart).
+2. **Socket: PASS (seen).** At 34 scrap: "Need 35 scrap", nothing built. With scrap: 200 ->
+   165 -> 115 -> 45 (35, 50, 70), one, two, three barrels, "Upgrade (50 scrap)" then
+   "Upgrade (70 scrap)", prompt off at level 3. All three sockets built to level 3 by real
+   presses (1000 -> 535).
+3. **Night: PASS, with one finding.** Turrets turn, shoot and kill; kills pay scrap (one turret,
+   first night: 12 aliens, +24 scrap).
+   - **Turrets have no line-of-sight check.** An alien held behind the base's east wall at
+     (45, -4) and (45, -5.5) took 72 damage in 3 s from the (16, -14) turret; the line crosses
+     the wall at (34, 3, -8). Low impact in normal play: aliens only walk in the rooms and the
+     door corridor, which that socket mostly sees through the door. The other two sockets are
+     too far from a wall with aliens behind it.
+4. **Blaster: PASS.** (HIT sent through the same remote as the button.) Before buying, an alien
+   25 studs away takes 0. At 59 scrap: "Need 60 scrap". Buying: 200 -> 140, prompt off.
+   Alien at 25 or 39 studs: 14 damage, one beam; at 43: 0. Alien in melee range: 20 damage
+   (blade), no beam, and a second alien at 25 studs takes 0. Two far aliens: only the nearer.
+5. **New run: PASS (seen).** Lost on purpose with 3 turrets and the blaster; 27 s later: day 1,
+   no guns, three "Build turret (35 scrap)" prompts, rack prompt on, `Blaster` false.
+6. **Bot run with turrets: ship 100% on day 10, 0 knock-outs, 5 lives at the end.** No script
+   errors.
+   - All 3 turrets built on day 1; all level 3 by day 4 (465 scrap).
+   - Ship: day 3 3%, day 5 10%, day 7 50%, day 8 79%, day 9 95%, 100% at the start of night 10.
+   - The run ended LOSE only because my bot never presses LAUNCH at night (a bot limit, not a
+     game bug).
+   - **Balance:** 465 scrap is 46.5% of the ship. The build 54 bot run without turrets had the
+     ship at 100% on day 7, also with 0 knock-outs. So for this bot the turrets cost three days
+     and saved nothing. One run each with random events, and the bot maxes turrets first; a
+     weaker player who gets knocked out may well gain from them.
+   - Trader "Rare Egg" presses answered "Too far from the trader" again (reported before).
+
+### For the cloud session, in order
+1. Upload the HUD fix.
+2. Move socket (16, -14) clear of the crane post.
+3. Turn the trader stall to face the room (b57-14).
+4. Consider turret cost against ship repair (item 6).
+5. Optional: line-of-sight check for turrets (item 3); a label on the weapon rack.
+
+### Screenshots (`shots/`, 1226 x 764)
+
+Studio stills, game HUD hidden. To get the pictures I drew the SHOP label without
+`AlwaysOnTop` (the capture tool skips those), and for 11-12 hid the ceiling beams and lamps.
+This only changed my test client.
+
+**b57-01** socket A (16, -14), empty
+![](shots/b57-01-socket-a-empty.png)
+Problem: the crane post stands on the socket. The crane arm also covers part of the "ZONE 1 - BASE" sign.
+
+**b57-02** socket B (-10, 26), empty
+![](shots/b57-02-socket-b-empty.png)
+Nothing overlaps or floats.
+
+**b57-03** socket C (106, -13), empty
+![](shots/b57-03-socket-c-empty.png)
+Nothing on the pad. The moving gantry claw passes over this area (lowest point near the socket
+5.2 studs, gun top about 4.5: no contact).
+
+**b57-04** socket A, level 3
+![](shots/b57-04-socket-a-level3.png)
+Problem: the gun is inside the crane post; all three barrels are hidden and it looks broken.
+
+**b57-05** socket B, level 3
+![](shots/b57-05-socket-b-level3.png)
+Looks right. No level mark other than the barrels.
+
+**b57-06** socket C, level 3
+![](shots/b57-06-socket-c-level3.png)
+Looks right, clear of the shelves and supply cases.
+
+**b57-07** weapon rack, trader stall, SHOP label
+![](shots/b57-07-rack-shop.png)
+The SHOP label shows. The rack is a small dark box with no label, easy to miss next to the stall.
+
+**b57-14, b57-14b** the trader stall from the room, and from the side
+![](shots/b57-14-stall-from-room.png)
+![](shots/b57-14b-stall-side.png)
+Problem: the stall is turned around. Its counter, awning and trader bot face the east wall
+(a narrow gap), so from the room you see only a plain purple slab.
+
+**b57-08** Medical Bay door from the Cargo Bay, closed
+![](shots/b57-08-medbay-door-closed.png)
+The end of the yellow gantry beam runs into the wall just left of the door sign.
+
+**b57-09** the same door, open
+![](shots/b57-09-medbay-door-open.png)
+Opening is clear. The egg in front is a random egg spawn (no collision).
+
+**b57-10, b57-10b** inside the Medical Bay
+![](shots/b57-10-medbay-inside-wide.png)
+![](shots/b57-10b-medbay-inside-door-side.png)
+Heal pad, clone vat, three beds, six crates: nothing overlaps or blocks. The room looks much
+plainer than the others (flat beds, box-shaped vat).
+
+**b57-11** base from above
+![](shots/b57-11-base-overhead.png)
+Only socket A collides with something (crane post).
+
+**b57-12** Cargo Bay from above
+![](shots/b57-12-warehouse-overhead.png)
+The gantry beam crosses the whole room above socket C. Containers look close to the shelves,
+but their bounding boxes do not overlap (measured).
+
+**b57-13** turret firing at night
+![](shots/b57-13-turret-firing-night.png)
+The turret faces its target and the beam reaches it. Aliens pass through each other and the
+player. Aids for this still: the aliens had extra health and the 0.15 s beam was held longer on
+my client.
+
+**Green revive beam: not captured.** The game only creates it with two or more players
+(`Main.server.luau`, `others`), and Studio here has one. I did not fake it.
 
 ## 2026-12-13 — Build 57: turrets and blaster (cloud session, UNTESTED)
 

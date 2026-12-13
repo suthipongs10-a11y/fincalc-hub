@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 57, turrets and blaster (2026-12-13)
+
+**The published build 57 has a broken HUD** (`string.format` error). Fixed in `src/`; the
+cloud session needs to upload again. With the fix: turrets, blaster and new-run reset pass.
+Socket (16, -14) is inside the crane post, the trader stall faces the wall, and turrets delay
+the ship (bot: 100% on day 10, was day 7). Screenshots in `shots/`; details in the top entry
+of `REPORT.md`. Studio is closed.
+
 ## PC test of build 54, Medical Bay (2026-12-13)
 
 One player in Studio: all seven items in the report pass. Fresh-save bot run won with the
