@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 69 (2026-12-13)
+
+Aliens stay in the player's room: brute and boss no longer cross the Medical Bay wall, and
+none spawned in another room in four nights, including the boss night. Details in the top
+entry of `REPORT.md`. Studio is closed.
+
 ## PC test of build 66 (2026-12-13)
 
 Aliens stay out of the outer walls and still surround in the open. Brutes and bosses still go

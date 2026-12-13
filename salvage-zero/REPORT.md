@@ -3,6 +3,39 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 69, aliens stay in the player's room (Studio, one player)
+
+The place's 11 scripts matched `src/`; no console errors. **Items 3 and 4 of the build 66 test
+now PASS.**
+
+1. **Shared wall x = 175, brute and boss: PASS.** Player at (173, -13), (172, -13), (177, -13),
+   (178, -13) and (172, 0); 12 surround directions each for crawler, brute and boss, the game's
+   own movement. No alien left the player's room, none nearer than 2.3 studs to the floor edge,
+   all within hit range of the player (furthest: crawler 3.6, brute 4.9, boss 5.2 studs).
+   Same result at the Cargo Bay corner and south wall, the Medical Bay corner, two base
+   corners, the corridor (55, 2) and open floor (where they still surround).
+2. **Where aliens first appear: PASS.** All in the player's room, `medOpen` false:
+
+   | night | player | aliens | outside the player's room |
+   |---|---|---|---|
+   | 1 | (173, -20) | 6 | 0 |
+   | 3 | (173, -20) | 18 | 0 |
+   | 4 | (33, -46), base corner | 24 | 0 |
+   | 5 | (173, -13), boss night | 10 | 0 |
+
+   Build 66 had 9 of 25 in the locked Medical Bay at (173, -20).
+3. **Real boss night (not posed this time): PASS.** The night 5 boss appeared in the Cargo Bay
+   at (167, 11); over the night it and the brute were never on the wall plane or in another
+   room, and both ended on the player (0.4 studs).
+
+Unchanged: by a wall many aliens walk onto the player and overlap (5 of 12 at a wall, 8 of 12
+in a corner).
+
+From the code, not seen: if `spawnPointNear` finds no spot in 16 tries it still picks a random
+point in the Cargo Bay, whichever room the player is in.
+
+**Not tested:** turrets, spawning with the player in the Medical Bay, the live game.
+
 ## 2026-12-13 — Build 69: aliens stay in the player's room (cloud session, untested)
 
 Both one-line fixes proposed in the build 66 test, applied as written:
