@@ -331,6 +331,11 @@ local function stepSurvivor(dt: number)
 		if pr then
 			pr.Enabled = true
 		end
+		local board = (model.PrimaryPart :: BasePart):FindFirstChildOfClass("BillboardGui")
+		local text = board and board:FindFirstChildOfClass("TextLabel")
+		if text then
+			text.Text = "HELP!"
+		end
 		return
 	end
 	if ctx.World.inBase(pos) then

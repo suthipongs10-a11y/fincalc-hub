@@ -52,9 +52,13 @@ local function kinds(save: Save): number
 	return count
 end
 
+-- Players whose save could not be read: never written, or the blank save would
+-- replace the real one.
+local unread: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function persist(player: Player)
 	local save = saves[player]
-	if not (store and save) then
+	if not (store and save) or unread[player] then
 		return
 	end
 	-- "owned" (a list) is what builds before pet levels read; "copies" carries the counts
@@ -78,9 +82,20 @@ end
 local function load(player: Player)
 	local save: Save = { owned = {}, equipped = nil }
 	if store then
-		local ok, result = pcall(function()
-			return (store :: DataStore):GetAsync("u" .. player.UserId)
-		end)
+		local ok, result
+		for attempt = 1, 4 do
+			ok, result = pcall(function()
+				return (store :: DataStore):GetAsync("u" .. player.UserId)
+			end)
+			if ok or not player.Parent then
+				break
+			end
+			task.wait(attempt * 2)
+		end
+		if not ok then
+			unread[player] = true
+			warn("Pets save could not be read: " .. tostring(result))
+		end
 		if ok and type(result) == "table" then
 			for _, id in result.owned or {} do
 				if Pets.info[id] then

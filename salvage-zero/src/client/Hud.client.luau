@@ -654,6 +654,20 @@ local function showEvents()
 	end)
 end
 state:GetAttributeChangedSignal("Events"):Connect(showEvents)
+task.spawn(showEvents) -- a player who joins in the middle of a day sees today's event too
+
+-- No "Reset Character" in the Roblox menu: a reset would cost the team scrap for a free refill.
+task.spawn(function()
+	for _ = 1, 20 do
+		local ok = pcall(function()
+			game:GetService("StarterGui"):SetCore("ResetButtonCallback", false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(1)
+	end
+end)
 
 -- What to do right now, under the clock.
 local objective = label({

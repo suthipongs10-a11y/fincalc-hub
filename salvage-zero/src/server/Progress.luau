@@ -26,9 +26,13 @@ local function publish(player: Player)
 	end
 end
 
+-- Players whose save could not be read: never written, or the blank save would
+-- replace the real one.
+local unread: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function persist(player: Player)
 	local save = saves[player]
-	if not (store and save) then
+	if not (store and save) or unread[player] then
 		return
 	end
 	local payload = { xp = save.xp, runs = save.runs, wins = save.wins }
@@ -49,9 +53,20 @@ end
 local function load(player: Player)
 	local save: Save = { xp = 0, runs = 0, wins = 0 }
 	if store then
-		local ok, result = pcall(function()
-			return (store :: DataStore):GetAsync("u" .. player.UserId)
-		end)
+		local ok, result
+		for attempt = 1, 4 do
+			ok, result = pcall(function()
+				return (store :: DataStore):GetAsync("u" .. player.UserId)
+			end)
+			if ok or not player.Parent then
+				break
+			end
+			task.wait(attempt * 2)
+		end
+		if not ok then
+			unread[player] = true
+			warn("Crew rank save could not be read: " .. tostring(result))
+		end
 		if ok and type(result) == "table" then
 			save.xp = number(result.xp)
 			save.runs = number(result.runs)
@@ -73,13 +88,16 @@ local function scrapFor(player: Player): number
 	return (Config.rank(save.xp) - 1) * Config.RANK_START_SCRAP
 end
 
+local paidTotal = 0 -- starting scrap paid this run, for the team cap
+
 -- Pays a player's starting scrap once per run. Returns what was paid.
 local function payStart(player: Player): number
 	if paid[player.UserId] or not saves[player] then
 		return 0
 	end
 	paid[player.UserId] = true
-	local amount = scrapFor(player)
+	local amount = math.min(scrapFor(player), Config.RANK_START_SCRAP_MAX - paidTotal)
+	paidTotal += math.max(0, amount)
 	if amount > 0 then
 		state:SetAttribute("Scrap", (state:GetAttribute("Scrap") :: number) + amount)
 	end
@@ -89,6 +107,7 @@ end
 -- Call when a run starts (after the stock was reset).
 function Progress.startRun()
 	paid = {}
+	paidTotal = 0
 	local total = 0
 	for _, player in Players:GetPlayers() do
 		total += payStart(player)

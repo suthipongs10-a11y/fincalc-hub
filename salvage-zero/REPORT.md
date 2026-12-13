@@ -3,6 +3,24 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 48: multiplayer fixes from a code review (cloud session, UNTESTED)
+
+The game has never run with 2+ players. A read-only review looked for bugs that need 2-4
+players; these were fixed by reading, not by running. One player plays as before.
+- "Reset Character" is disabled, and one player's knock-outs cost the team scrap at most once
+  per `DEATH_PENALTY_COOLDOWN` (30 s): a reset was a free refill that drained the team.
+- A DataStore read that fails (4 tries) no longer lets a blank save overwrite the real one
+  (pets in `Eggs.luau`, rank in `Progress.luau`): that player is not saved this session.
+- Crew-rank starting scrap is capped for the team (`RANK_START_SCRAP_MAX` = 40).
+- Creature and boss health grow 25% per extra player; crate scrap and food/O2 chance grow
+  50% per extra player (guesses, `Config.luau`).
+- Survivor label goes back to "HELP!" when its leader falls; a mid-day joiner sees the event banner.
+
+Not fixed (from the same review): XP and hatches go to whoever is present at the end/dawn
+(late joiners get them, leavers do not); toasts overwrite each other with many players;
+`EquipPet` has no rate limit. Server size is still 50: the API key lacks the scope, the owner
+sets Maximum Visitor Count to 4 in Creator Hub.
+
 ## 2026-12-13 (PC session, late night) — Run 5: full 10-day bot run with everything new. **WIN on day 9**
 
 **How it was tested.** Same bot as runs 1-3 (now kept in `tools/bot/`), taught to push the hidden

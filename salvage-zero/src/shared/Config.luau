@@ -145,6 +145,12 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 47
+-- More players (each extra one adds this fraction). One player is unchanged.
+Config.HEALTH_PER_EXTRA_PLAYER = 0.25 -- creature and boss health
+Config.CRATE_PER_EXTRA_PLAYER = 0.5 -- crate scrap and food/O2 chance
+Config.DEATH_PENALTY_COOLDOWN = 30 -- seconds before the same player can cost the team scrap again
+Config.RANK_START_SCRAP_MAX = 40 -- most starting scrap the whole team's ranks can add
+
+Config.BUILD = 48
 
 return Config

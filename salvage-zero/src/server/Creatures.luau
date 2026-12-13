@@ -355,7 +355,10 @@ local function spawnOne(forced: string?, at: Vector3?): Model
 	local root = model.PrimaryPart :: BasePart
 	local spot = at or Vector3.new(wh.cx + math.random(-10, 40), 0, wh.cz + math.random(-wh.sz / 2 + 6, wh.sz / 2 - 6))
 	model:PivotTo(CFrame.new(spot.X, y, spot.Z))
-	local health = (Config.CREATURE_HEALTH + dayNumber * Config.CREATURE_HEALTH_PER_DAY) * kind.health
+	local extra = math.max(0, #Players:GetPlayers() - 1)
+	local health = (Config.CREATURE_HEALTH + dayNumber * Config.CREATURE_HEALTH_PER_DAY)
+		* kind.health
+		* (1 + extra * Config.HEALTH_PER_EXTRA_PLAYER)
 	model:SetAttribute("Kind", kindName)
 	model:SetAttribute("Health", health)
 	model:SetAttribute("MaxHealth", health)

@@ -136,17 +136,18 @@ for _, pos in world.cratePositions do
 			return
 		end
 		setCrateOpen(crate, true)
-		local scrap = math.random(Config.CRATE_SCRAP_MIN, Config.CRATE_SCRAP_MAX)
+		local crowd = 1 + math.max(0, #Players:GetPlayers() - 1) * Config.CRATE_PER_EXTRA_PLAYER
+		local scrap = math.floor(math.random(Config.CRATE_SCRAP_MIN, Config.CRATE_SCRAP_MAX) * crowd + 0.5)
 		if Eggs.perk(player) == "star" then
 			scrap = math.floor(scrap * 1.5)
 		end
 		add("Scrap", scrap)
 		local text = "+" .. scrap .. " Scrap"
-		if math.random() < Config.CRATE_FOOD_CHANCE then
+		if math.random() < Config.CRATE_FOOD_CHANCE * crowd then
 			add("Food", 1)
 			text ..= "  +1 Food"
 		end
-		if math.random() < Config.CRATE_O2_CHANCE then
+		if math.random() < Config.CRATE_O2_CHANCE * crowd then
 			add("Canisters", 1)
 			text ..= "  +1 O2"
 		end
@@ -289,10 +290,18 @@ end)
 
 ---------------------------------------------------------------- players
 -- Dying costs the team part of its scrap (shown to everyone), and a longer wait.
+local lastPenalty: { [number]: number } = {} -- by UserId
 local function onDied(player: Player)
 	if state:GetAttribute("Outcome") ~= "" then
 		return
 	end
+	-- one player falling again and again must not empty the team's scrap
+	local now = os.clock()
+	if now - (lastPenalty[player.UserId] or -math.huge) < Config.DEATH_PENALTY_COOLDOWN then
+		toast(nil, player.DisplayName .. " was knocked out! Back in " .. Config.RESPAWN_TIME .. " s")
+		return
+	end
+	lastPenalty[player.UserId] = now
 	local scrap = state:GetAttribute("Scrap") :: number
 	local lost = math.floor(scrap * Config.DEATH_SCRAP_FRACTION)
 	add("Scrap", -lost)
