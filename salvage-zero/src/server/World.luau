@@ -194,7 +194,8 @@ local function room(
 	accent: Color3,
 	doorWest: boolean,
 	doorEast: boolean,
-	openNorth: boolean?
+	openNorth: boolean?,
+	southGap: { x: number, width: number, height: number }?
 )
 	part({
 		Name = "Floor",
@@ -208,7 +209,34 @@ local function room(
 	else
 		wallX(r.cx, r.cz - r.sz / 2, r.sx, wallColor, accent)
 	end
-	wallX(r.cx, r.cz + r.sz / 2, r.sx, wallColor, accent)
+	local south = r.cz + r.sz / 2
+	if southGap then
+		-- the wall runs on above the gap, so the panel that fills it looks like plain wall
+		local gapLeft, gapRight = southGap.x - southGap.width / 2, southGap.x + southGap.width / 2
+		local westEnd, eastEnd = r.cx - r.sx / 2, r.cx + r.sx / 2
+		wallX((westEnd + gapLeft) / 2, south, gapLeft - westEnd, wallColor, accent)
+		wallX((gapRight + eastEnd) / 2, south, eastEnd - gapRight, wallColor, accent)
+		part({
+			Name = "Wall",
+			Size = Vector3.new(southGap.width, WALL_H - southGap.height, WALL_T),
+			Position = Vector3.new(southGap.x, (WALL_H + southGap.height) / 2, south),
+			Color = wallColor,
+		})
+		part({
+			Name = "Cap",
+			Size = Vector3.new(southGap.width, 0.8, WALL_T + 0.6),
+			Position = Vector3.new(southGap.x, WALL_H + 0.4, south),
+			Color = DARK,
+		})
+		neon({
+			Name = "Accent",
+			Size = Vector3.new(southGap.width, 0.35, WALL_T + 0.3),
+			Position = Vector3.new(southGap.x, 8.5, south),
+			Color = accent,
+		})
+	else
+		wallX(r.cx, south, r.sx, wallColor, accent)
+	end
 	wallZ(r.cx - r.sx / 2, r.cz, r.sz, wallColor, accent, doorWest)
 	wallZ(r.cx + r.sx / 2, r.cz, r.sz, wallColor, accent, doorEast)
 end
@@ -492,6 +520,175 @@ local function buildSky()
 	})
 end
 
+-- Secret room behind the Cargo Bay's south wall. The door is a wall-coloured panel
+-- (its own model) that sinks into the floor; the cache lid is its own part.
+World.SECRET = { x = Config.WAREHOUSE.cx, width = 8, height = 8 }
+local SECRET_Z = Config.WAREHOUSE.cz + Config.WAREHOUSE.sz / 2 -- the wall line
+World.SECRET_DOOR = Vector3.new(World.SECRET.x, 3, SECRET_Z - 2.5) -- where to stand to push it
+World.SECRET_CACHE = Vector3.new(World.SECRET.x, 2, SECRET_Z + 10)
+local secretDoor: Model? = nil
+local secretSeam: Part? = nil
+local secretLid: Part? = nil
+local secretGlow: Part? = nil
+local secretToken = 0
+
+local function buildSecretRoom(wallColor: Color3)
+	local s = World.SECRET
+	local depth, width, height = 15, 18, 12
+	local cz = SECRET_Z + WALL_T / 2 + depth / 2
+	local purple = Color3.fromRGB(190, 70, 255)
+	part({
+		Name = "SecretFloor",
+		Size = Vector3.new(width, 1, depth + 1), -- reaches under the wall, up to the Cargo Bay floor
+		Position = Vector3.new(s.x, -0.5, cz - 0.5),
+		Color = Color3.fromRGB(46, 40, 58),
+		Material = Enum.Material.DiamondPlate,
+	})
+	for _, wall in
+		{
+			{ Vector3.new(width + 2, height, 1), Vector3.new(s.x, height / 2, cz + depth / 2 + 0.5) },
+			{ Vector3.new(1, height, depth), Vector3.new(s.x - width / 2 - 0.5, height / 2, cz) },
+			{ Vector3.new(1, height, depth), Vector3.new(s.x + width / 2 + 0.5, height / 2, cz) },
+		}
+	do
+		part({ Name = "SecretWall", Size = wall[1], Position = wall[2], Color = Color3.fromRGB(58, 52, 72) })
+	end
+	for _, dx in { -width / 2 + 0.2, width / 2 - 0.2 } do
+		neon({
+			Name = "SecretStrip",
+			Size = Vector3.new(0.3, 0.4, depth - 2),
+			Position = Vector3.new(s.x + dx, 6, cz),
+			Color = purple,
+		})
+	end
+	local lamp = part({
+		Name = "SecretLamp",
+		Size = Vector3.new(1, 1, 1),
+		Position = Vector3.new(s.x, 9, cz),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = purple
+	light.Range = 26
+	light.Brightness = 1.4
+	light.Parent = lamp
+
+	-- the door: looks like the wall around it
+	local door = Instance.new("Model")
+	door.Name = "SecretDoor"
+	local panel = part({
+		Name = "Panel",
+		Size = Vector3.new(s.width, s.height, WALL_T),
+		Position = Vector3.new(s.x, s.height / 2, SECRET_Z),
+		Color = wallColor,
+		Parent = door,
+	})
+	part({
+		Name = "Skirting",
+		Size = Vector3.new(s.width, 1.6, WALL_T + 0.6),
+		Position = Vector3.new(s.x, 0.8, SECRET_Z),
+		Color = DARK,
+		Parent = door,
+	})
+	door.PrimaryPart = panel
+	door.Parent = folder
+	secretDoor = door
+	-- a faint glowing seam, lit only while the cache is waiting
+	secretSeam = neon({
+		Name = "SecretSeam",
+		Size = Vector3.new(0.25, s.height - 2, 0.2),
+		Position = Vector3.new(s.x - s.width / 2 + 0.3, s.height / 2 + 0.6, SECRET_Z - WALL_T / 2 - 0.05),
+		Color = purple,
+		Transparency = 1,
+		Parent = door,
+	})
+
+	-- the cache: a chest whose lid is its own part
+	local c = World.SECRET_CACHE
+	part({
+		Name = "CacheBody",
+		Size = Vector3.new(5, 2.4, 3.4),
+		Position = Vector3.new(c.X, 1.2, c.Z),
+		Color = Color3.fromRGB(52, 46, 70),
+	})
+	part({
+		Name = "CacheBand",
+		Size = Vector3.new(5.2, 0.5, 3.6),
+		Position = Vector3.new(c.X, 1.9, c.Z),
+		Color = Color3.fromRGB(240, 190, 40),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+	})
+	secretLid = part({
+		Name = "CacheLid",
+		Size = Vector3.new(5.2, 0.8, 3.6),
+		Position = Vector3.new(c.X, 2.8, c.Z),
+		Color = Color3.fromRGB(150, 60, 210),
+		CanCollide = false,
+	})
+	secretGlow = neon({
+		Name = "CacheGlow",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1.6, 1.6, 1.6),
+		Position = Vector3.new(c.X, 4.6, c.Z),
+		Color = Color3.fromRGB(255, 210, 90),
+		Transparency = 1,
+	})
+end
+
+-- Opens (sinks) or closes the hidden door.
+function World.setSecretDoor(open: boolean)
+	local door = secretDoor
+	if not door then
+		return
+	end
+	secretToken += 1
+	local token = secretToken
+	local s = World.SECRET
+	local from = door:GetPivot().Position.Y
+	local to = if open then -s.height / 2 - 0.3 else s.height / 2
+	for _, child in door:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "SecretSeam" then
+			child.CanCollide = not open
+		end
+	end
+	task.spawn(function()
+		local t0 = os.clock()
+		while secretToken == token do
+			local a = math.min(1, (os.clock() - t0) / 1.2)
+			door:PivotTo(CFrame.new(s.x, from + (to - from) * a, SECRET_Z))
+			if a >= 1 then
+				break
+			end
+			task.wait()
+		end
+	end)
+end
+
+-- The seam glows and the cache shines while there is something to find.
+function World.setSecretCache(full: boolean)
+	if secretSeam then
+		secretSeam.Transparency = if full then 0.35 else 1
+	end
+	if secretGlow then
+		secretGlow.Transparency = if full then 0.1 else 1
+	end
+	local lid = secretLid
+	if lid then
+		local c = World.SECRET_CACHE
+		-- closed: flat on the chest; open: tipped back on its rear edge
+		lid.CFrame = if full
+			then CFrame.new(c.X, 2.8, c.Z)
+			else CFrame.new(c.X, 3.9, c.Z + 2) * CFrame.Angles(math.rad(-70), 0, 0)
+	end
+end
+
+-- True for a spot inside the secret room.
+function World.inSecretRoom(pos: Vector3): boolean
+	return pos.Z > SECRET_Z + 0.5 and math.abs(pos.X - World.SECRET.x) < 10
+end
+
 -- Returns { shipBody = Part, cratePositions = { Vector3 } }
 function World.build()
 	folder = Instance.new("Folder")
@@ -506,7 +703,9 @@ function World.build()
 	bandColor = ORANGE
 	room(base, Color3.fromRGB(84, 80, 78), Color3.fromRGB(114, 110, 106), cyan, false, true, true)
 	bandColor = nil
-	room(wh, Color3.fromRGB(78, 72, 66), Color3.fromRGB(100, 94, 86), amber, true, false)
+	local whWall = Color3.fromRGB(100, 94, 86)
+	room(wh, Color3.fromRGB(78, 72, 66), whWall, amber, true, false, false, World.SECRET)
+	buildSecretRoom(whWall)
 
 	for _, dx in { -40, -14, 12, 38 } do
 		lampBeam(base.cx + dx, base.cz, base.sz, { -30, 0, 30 })

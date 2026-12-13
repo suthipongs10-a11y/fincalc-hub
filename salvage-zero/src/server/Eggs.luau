@@ -281,6 +281,32 @@ local function rollEgg(day: number): string
 	return "moss"
 end
 
+-- A rare (or better) egg handed over by an event: the trader ship or the secret room.
+-- Returns the egg's name, or nil when the incubator has no free slot.
+function Eggs.grantRare(): string?
+	local pool = {}
+	local total = 0
+	for _, id in Pets.order do
+		if Pets.info[id].rarity ~= "Common" then
+			table.insert(pool, id)
+			total += Pets.info[id].weight
+		end
+	end
+	local pick = math.random() * total
+	local chosen = pool[1]
+	for _, id in pool do
+		pick -= Pets.info[id].weight
+		if pick <= 0 then
+			chosen = id
+			break
+		end
+	end
+	if incubate(chosen) then
+		return Pets.info[chosen].egg
+	end
+	return nil
+end
+
 local function spawnEgg(id: string, pos: Vector3)
 	local info = Pets.info[id]
 	local holder = Instance.new("Model")

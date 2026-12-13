@@ -352,7 +352,7 @@ local HELP = {
 			Config.TOTAL_DAYS
 		),
 		"1. กลางวัน: ไป Cargo Bay เปิดกล่องสีส้มเพื่อเก็บ scrap",
-		"2. ทุกวันมีเหตุการณ์ (ดูป้ายสีเหลือง): ฝนอุกกาบาต หุ่นยามคลั่ง ผู้รอดชีวิต เสบียงตก ออกซิเจนรั่ว ไข่เต็มโกดัง",
+		"2. ทุกวันมีเหตุการณ์ (ดูป้ายสีเหลือง): ฝนอุกกาบาต หุ่นยามคลั่ง ผู้รอดชีวิต เสบียงตก ออกซิเจนรั่ว ไข่เต็มโกดัง ยานพ่อค้า ห้องลับ",
 		string.format(
 			"3. กลับฐาน แตะยานเพื่อ Repair (%d scrap = %d%%) ถึง 100%% กด LAUNCH",
 			Config.REPAIR_COST,
@@ -377,7 +377,7 @@ local HELP = {
 			Config.TOTAL_DAYS
 		),
 		"1. Day: go to the Cargo Bay and open orange crates for scrap",
-		"2. Something happens every day (yellow banner): meteors, a rogue robot, a survivor, a supply drop, an oxygen leak, an egg rush",
+		"2. Something happens every day (yellow banner): meteors, a rogue robot, a survivor, a supply drop, an oxygen leak, an egg rush, a trader ship, a hidden room",
 		string.format(
 			"3. In the base tap the ship to Repair (%d scrap = %d%%). At 100%% press LAUNCH",
 			Config.REPAIR_COST,
@@ -434,6 +434,20 @@ local EVENT_TEXT = {
 		th = {
 			"ออกซิเจนรั่ว",
 			"ฐานกำลังเสียอากาศ ไปปิดช่องสีแดงที่ผนังด้านใต้",
+		},
+	},
+	trader = {
+		en = { "TRADER SHIP", "A trader ship hovers in the hangar: three special offers until nightfall" },
+		th = {
+			"ยานพ่อค้า",
+			"ยานพ่อค้าลอยอยู่ในโรงเก็บยาน มีข้อเสนอพิเศษ 3 อย่างจนถึงค่ำ",
+		},
+	},
+	secret = {
+		en = { "STRANGE SIGNAL", "Something hums behind a wall of the Cargo Bay. Find the hidden door" },
+		th = {
+			"สัญญาณประหลาด",
+			"มีเสียงหึ่งหลังผนังโกดัง ลองหาประตูลับดู",
 		},
 	},
 	eggs = {
@@ -645,6 +659,12 @@ local TOAST_TH = {
 		"ผู้รอดชีวิตหายไปในความมืด",
 	},
 	{ "^EVENT: .*$", "" }, -- the event banner already says it in Thai
+	{ "^The incubator is full$", "ตู้ฟักไข่เต็มแล้ว" },
+	{ "^(.+) bought (.+) from the trader ship$", "%1 ซื้อ %2 จากยานพ่อค้า" },
+	{ "^The trader ship has left$", "ยานพ่อค้าออกเดินทางแล้ว" },
+	{ "^The ship is already repaired$", "ยานซ่อมครบแล้ว" },
+	{ "^(.+) found a hidden room!$", "%1 เจอห้องลับ!" },
+	{ "^(.+) opened the hidden cache: (.+)$", "%1 เปิดหีบลับ: %2" },
 	{
 		"^The rogue robot is down! %+(%d+) Scrap$",
 		"ทำลายหุ่นยามคลั่งแล้ว! +%1 Scrap",
@@ -864,6 +884,16 @@ while true do
 				.. " ก้อน)",
 			"Collect the glowing meteor chunks (" .. state:GetAttribute("Chunks") .. " left)"
 		)
+	elseif state:GetAttribute("SecretUp") and state:GetAttribute("SecretOpen") then
+		say(
+			"ห้องลับเปิดแล้ว: เข้าไปเปิดหีบ",
+			"The hidden room is open: go in and open the cache"
+		)
+	elseif state:GetAttribute("SecretUp") then
+		say(
+			"หาประตูลับ: ผนังโกดังมีรอยต่อเรืองแสงสีม่วง",
+			"Find the hidden door: a Cargo Bay wall has a glowing purple seam"
+		)
 	elseif state:GetAttribute("SupplyUp") then
 		say(
 			"เสบียงตกในโกดัง: ไปเปิดเลย",
@@ -873,6 +903,11 @@ while true do
 		say(
 			"ยานพร้อม: กด LAUNCH แล้วป้องกันยาน",
 			"SHIP READY: press LAUNCH and defend it"
+		)
+	elseif state:GetAttribute("TraderUp") then
+		say(
+			"ยานพ่อค้าอยู่ในฐาน: มีข้อเสนอพิเศษ 3 อย่างถึงค่ำ",
+			"The trader ship is in the base: three special offers until nightfall"
 		)
 	elseif state:GetAttribute("Scrap") >= Config.REPAIR_COST then
 		say(

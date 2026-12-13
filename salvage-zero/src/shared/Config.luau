@@ -90,7 +90,7 @@ Config.BOSS_EVERY = 5 -- nights (5 and 10)
 
 -- Daily events: one every day from day 1, two a day from EVENT_DOUBLE_FROM.
 -- Picked from a shuffled list so the same event does not repeat day after day.
-Config.EVENTS = { "meteors", "robot", "survivor", "supply", "leak", "eggs" }
+Config.EVENTS = { "meteors", "robot", "survivor", "supply", "leak", "eggs", "trader", "secret" }
 Config.EVENT_DOUBLE_FROM = 4
 Config.SUPPLY_SCRAP = 25
 Config.METEOR_COUNT = 14 -- meteors in one shower
@@ -101,6 +101,19 @@ Config.METEOR_CHUNK_SCRAP = 5 -- each crater leaves a chunk to collect (at 6 a s
 Config.SURVIVOR_REWARD = 35 -- scrap when the survivor reaches the base
 Config.DUPLICATE_SCRAP = 20 -- team scrap when a hatched pet is one everybody already owns
 Config.EGG_SALVAGE_SCRAP = 8 -- team scrap for an egg taken while the incubator is full
+
+-- Trader ship: hovers in the hangar for one day (not before TRADER_FROM_DAY) with three
+-- of these offers, each sold once. Prices in scrap.
+Config.TRADER_FROM_DAY = 3
+Config.TRADER_HULL = 5 -- percent of ship the hull plates repair
+Config.TRADER_OFFERS = {
+	{ id = "hull", name = "Hull Plates (+5% ship)", cost = 30 },
+	{ id = "egg", name = "Rare Egg", cost = 25 },
+	{ id = "kit", name = "Field Kit (heal, +2 food, +2 O2)", cost = 14 },
+	{ id = "blade", name = "Blade Upgrade (+1 level)", cost = 20 },
+}
+-- Secret room behind the Cargo Bay's south wall: the cache holds this much scrap and a rare egg.
+Config.SECRET_SCRAP = 40
 
 -- Map geometry (studs). Doors all sit on the Z = 0 line.
 Config.BASE = { cx = -20, cz = 0, sx = 110, sz = 96 } -- east wall stays at X = 35

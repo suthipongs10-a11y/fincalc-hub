@@ -3,6 +3,57 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 (PC session, night) — Two new events: trader ship and secret room (not uploaded)
+
+**How it was tested.** Studio play test through the Studio MCP, one player. For the test only, the
+Studio copy of `Config` had the event list cut to the two new events, the trader allowed from day
+1, 60 s days and 8 s nights; that patch was removed afterwards and the Studio scripts equal `src/`
+again (checksums compared). A client script walked the character and pressed the real
+ProximityPrompts with a top-down camera. Four days ran. No script errors, no warnings, `LastError`
+empty. Nothing was published. This was a function test, not a balance run: no full 10-day run was
+played with the new events in the pool.
+
+### Trader ship (`Events.luau`, event id `trader`). **Seen.**
+- A part-built shuttle (its own model, moved with `PivotTo`) comes down into the hangar in 3.5 s
+  and hovers at (-47, 11, 30) with a slow bob. Three offer pods appear under it, each its own
+  model with a floating cube, a name/price label and a "Buy" prompt.
+- Offers are 3 of 4, each sold once: Hull Plates +5% ship (30 scrap), Rare Egg (25), Field Kit
+  = full heal, +2 food, +2 O2 (14), Blade Upgrade +1 level (20, not offered at blade level 5).
+- Bought all three on day 1: scrap 150 -> 136 -> 106 -> 81, food 2 -> 4, O2 1 -> 3, ship 0 -> 5%,
+  an egg went into the incubator; each pod then showed "SOLD" and its prompt was off; one toast
+  per purchase. At nightfall the ship was gone and `TraderUp` was false.
+- **Not seen:** the fly-away at dusk (only that it was gone next morning), the blade offer, the
+  "not enough scrap", "ship already repaired" and "incubator full" refusals (code paths only).
+- Not offered before day 3 (`Config.TRADER_FROM_DAY`).
+
+### Secret room (`World.luau` + `Events.luau`, event id `secret`). **Seen.**
+- The Cargo Bay south wall now has an 8 x 8 gap at its middle, filled by a wall-coloured panel
+  (its own model); behind it is a small purple-lit room with a cache chest (lid is its own part).
+  While the event is on, a thin purple seam glows on the panel: the only hint besides the banner.
+- "Push" prompt at the panel: the panel sinks into the floor in 1.2 s, toast "found a hidden
+  room!". "Open" prompt at the cache: +40 scrap and a rare egg (toast "+40 Scrap +Void Egg");
+  scrap 81 -> 121.
+- Pressing the cache prompt from outside while the wall was closed did nothing (the server
+  checks that the player stands inside the room).
+- The door stayed open through the night and the next morning while the player stood inside;
+  it closed the morning after, when nobody alive was inside. The event came up again on day 4
+  with the door closed and the seam lit.
+- Never on day 1. An unopened cache is gone at nightfall.
+- **Not seen:** the full-incubator branch of the cache (+8 scrap instead of the egg).
+- **Fault found in the test, not in the game:** the character died that night in the secret room
+  (it stood there idle with 8 s nights). Aliens do reach the room through the open door.
+
+### HUD
+Banner texts, objective lines and How-to-play list for both events in English and Thai; Thai
+toast rules for the six new toasts. **Seen** in English (screenshots: trader banner/objective,
+"STRANGE SIGNAL" banner, "Find the hidden door" objective). Thai texts were not seen on screen.
+
+### Guess, to check in a full run
+- The two events add scrap to a run (cache +40; hull plates are 5% for 30 scrap against 50 at
+  the ship), so the win day may move earlier than day 8-9. With 8 events in the pool each one
+  comes up about once or twice a run.
+- The seam may be hard to notice on a phone; the objective line names the purple seam.
+
 ## 2026-12-13 (PC session, evening) — Build 34: full 10-day bot runs, tuning, fixes
 
 **How it was tested.** Roblox Studio play test driven through the Studio MCP. A client-side bot

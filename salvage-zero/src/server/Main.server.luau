@@ -348,6 +348,7 @@ Events.init({
 	toast = toast,
 	World = World,
 	Creatures = Creatures,
+	Eggs = Eggs,
 })
 
 actionRemote.OnServerEvent:Connect(function(player, action, value)

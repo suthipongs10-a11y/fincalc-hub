@@ -4,6 +4,8 @@
 --   Leak, SupplyUp, RobotAlive, MeteorsActive = booleans
 --   Chunks   = meteor chunks still lying around
 --   Survivor = "" | "waiting" | "following"
+--   TraderUp = the trader ship is in the hangar
+--   SecretUp = the hidden cache is waiting; SecretOpen = the hidden door has been found
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -19,6 +21,7 @@ type Ctx = {
 	toast: (Player?, string) -> (),
 	World: any,
 	Creatures: any,
+	Eggs: any,
 }
 local ctx: Ctx
 local folder: Folder
@@ -356,6 +359,259 @@ local function stepSurvivor(dt: number)
 	end
 end
 
+---------------------------------------------------------------- trader ship
+-- A small shuttle (its own model, moved with PivotTo) lowers into the hangar and
+-- hovers over three offer pods until nightfall.
+local TRADER_HOVER = Vector3.new(-47, 11, 30)
+local TRADER_PODS = { Vector3.new(-55, 0, 18), Vector3.new(-47, 0, 18), Vector3.new(-39, 0, 18) }
+local OFFER_COLOR = {
+	hull = Color3.fromRGB(255, 150, 50),
+	egg = Color3.fromRGB(190, 90, 255),
+	kit = Color3.fromRGB(110, 255, 140),
+	blade = Color3.fromRGB(255, 80, 70),
+}
+local traderShip: Model? = nil
+local traderPods: { Model } = {}
+
+local function makeTraderShip(): Model
+	local model = Instance.new("Model")
+	model.Name = "TraderShip"
+	local root = part({ Name = "Root", Size = Vector3.new(1, 1, 1), Transparency = 1, Parent = model })
+	local function block(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?)
+		return part({
+			Name = name,
+			Size = size,
+			CFrame = root.CFrame * offset,
+			Color = color,
+			Material = material or Enum.Material.Metal,
+			Parent = model,
+		})
+	end
+	local white = Color3.fromRGB(214, 218, 226)
+	local orange = Color3.fromRGB(226, 120, 40)
+	local dark = Color3.fromRGB(52, 56, 68)
+	local cyan = Color3.fromRGB(90, 220, 255)
+	block("Hull", Vector3.new(6, 3, 11), CFrame.new(0, 0, 0), white)
+	block("Belly", Vector3.new(4.6, 1, 9), CFrame.new(0, -1.9, 0), dark)
+	block("Nose", Vector3.new(4.4, 2, 3), CFrame.new(0, -0.3, -6.8), orange)
+	block("Cockpit", Vector3.new(3.4, 1.2, 3), CFrame.new(0, 1.9, -3), cyan, Enum.Material.Neon)
+	block("WingL", Vector3.new(5, 0.5, 5), CFrame.new(-5.2, -0.4, 1.5), orange)
+	block("WingR", Vector3.new(5, 0.5, 5), CFrame.new(5.2, -0.4, 1.5), orange)
+	block("EngineL", Vector3.new(1.8, 1.8, 3), CFrame.new(-2, 0, 6.6), dark)
+	block("EngineR", Vector3.new(1.8, 1.8, 3), CFrame.new(2, 0, 6.6), dark)
+	block("GlowL", Vector3.new(1.3, 1.3, 0.4), CFrame.new(-2, 0, 8.2), cyan, Enum.Material.Neon)
+	block("GlowR", Vector3.new(1.3, 1.3, 0.4), CFrame.new(2, 0, 8.2), cyan, Enum.Material.Neon)
+	local beam = block(
+		"TractorLight",
+		Vector3.new(3, 0.3, 3),
+		CFrame.new(0, -2.5, 0),
+		Color3.fromRGB(110, 255, 140),
+		Enum.Material.Neon
+	)
+	local light = Instance.new("PointLight")
+	light.Color = beam.Color
+	light.Range = 30
+	light.Brightness = 1.6
+	light.Parent = beam
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromScale(12, 2)
+	board.StudsOffset = Vector3.new(0, 5, 0)
+	board.MaxDistance = 140
+	board.Parent = root
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.fromRGB(110, 255, 140)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "TRADER SHIP"
+	label.Parent = board
+	model.PrimaryPart = root
+	model.Parent = folder
+	return model
+end
+
+local function shipAt(pos: Vector3): CFrame
+	return CFrame.new(pos) * CFrame.Angles(0, math.rad(90), 0)
+end
+
+-- Moves the ship along a straight line, easing out. Stops if the ship is gone.
+local function flyShip(model: Model, from: Vector3, to: Vector3, seconds: number)
+	local t0 = os.clock()
+	while model.Parent do
+		local a = math.min(1, (os.clock() - t0) / seconds)
+		model:PivotTo(shipAt(from:Lerp(to, 1 - (1 - a) ^ 3)))
+		if a >= 1 then
+			break
+		end
+		task.wait()
+	end
+end
+
+local function makePod(at: Vector3, offer): Model
+	local model = Instance.new("Model")
+	model.Name = "TraderPod"
+	part({
+		Name = "Base",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 4.4, 4.4),
+		CFrame = CFrame.new(at.X, 0.5, at.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(52, 56, 68),
+		Material = Enum.Material.Metal,
+		CanCollide = true,
+		Parent = model,
+	})
+	local goods = part({
+		Name = "Goods",
+		Size = Vector3.new(1.8, 1.8, 1.8),
+		CFrame = CFrame.new(at.X, 3, at.Z) * CFrame.Angles(0, math.rad(45), 0),
+		Color = OFFER_COLOR[offer.id] or Color3.new(1, 1, 1),
+		Material = Enum.Material.Neon,
+		Parent = model,
+	})
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromScale(9, 2.4)
+	board.StudsOffset = Vector3.new(0, 3, 0)
+	board.MaxDistance = 70
+	board.Parent = goods
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Text = offer.name .. "\n" .. offer.cost .. " scrap"
+	label.Parent = board
+	local pr = prompt(goods, offer.name, "Buy (" .. offer.cost .. " scrap)", 10)
+	pr.Triggered:Connect(function(player)
+		if not pr.Enabled then
+			return
+		end
+		local state = ctx.state
+		if (state:GetAttribute("Scrap") :: number) < offer.cost then
+			ctx.toast(player, "Need " .. offer.cost .. " scrap")
+			return
+		end
+		if offer.id == "hull" then
+			local ship = state:GetAttribute("Ship") :: number
+			if ship >= 100 then
+				ctx.toast(player, "The ship is already repaired")
+				return
+			end
+			set("Ship", math.min(100, ship + Config.TRADER_HULL))
+		elseif offer.id == "egg" then
+			if not ctx.Eggs.grantRare() then
+				ctx.toast(player, "The incubator is full")
+				return
+			end
+		elseif offer.id == "kit" then
+			ctx.add("Food", 2)
+			ctx.add("Canisters", 2)
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				hum.Health = hum.MaxHealth
+			end
+		elseif offer.id == "blade" then
+			local level = state:GetAttribute("WeaponLevel") :: number
+			if level >= 5 then
+				ctx.toast(player, "Already at the maximum level")
+				return
+			end
+			set("WeaponLevel", level + 1)
+		end
+		ctx.add("Scrap", -offer.cost)
+		pr.Enabled = false
+		goods.Transparency = 1
+		label.Text = "SOLD"
+		ctx.toast(nil, player.DisplayName .. " bought " .. offer.name .. " from the trader ship")
+	end)
+	model.Parent = folder
+	return model
+end
+
+local function removeTrader(flyAway: boolean)
+	for _, pod in traderPods do
+		pod:Destroy()
+	end
+	traderPods = {}
+	local ship = traderShip
+	traderShip = nil
+	set("TraderUp", false)
+	if ship then
+		if flyAway then
+			task.spawn(function()
+				flyShip(ship, ship:GetPivot().Position, TRADER_HOVER + Vector3.new(0, 90, -40), 3)
+				ship:Destroy()
+			end)
+		else
+			ship:Destroy()
+		end
+	end
+end
+
+local function startTrader(token: number)
+	removeTrader(false)
+	local ship = makeTraderShip()
+	traderShip = ship
+	set("TraderUp", true)
+	task.spawn(function()
+		flyShip(ship, TRADER_HOVER + Vector3.new(0, 80, 0), TRADER_HOVER, 3.5)
+		if dayToken ~= token or traderShip ~= ship then
+			return
+		end
+		-- three different offers; no blade offer once the blade is at its maximum
+		local pool = {}
+		for _, offer in Config.TRADER_OFFERS do
+			if not (offer.id == "blade" and (ctx.state:GetAttribute("WeaponLevel") :: number) >= 5) then
+				table.insert(pool, offer)
+			end
+		end
+		for _, at in TRADER_PODS do
+			if #pool == 0 then
+				break
+			end
+			table.insert(traderPods, makePod(at, table.remove(pool, math.random(1, #pool))))
+		end
+		-- hover: a slow bob until it leaves
+		while dayToken == token and traderShip == ship and ship.Parent do
+			ship:PivotTo(shipAt(TRADER_HOVER + Vector3.new(0, math.sin(os.clock() * 1.4) * 0.5, 0)))
+			task.wait()
+		end
+	end)
+end
+
+---------------------------------------------------------------- secret room
+local secretDoorPrompt: ProximityPrompt
+local secretCachePrompt: ProximityPrompt
+local secretOpen = false
+
+local function someoneInSecretRoom(): boolean
+	for _, root in aliveRoots() do
+		if ctx.World.inSecretRoom(root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The door shuts again each morning (never on a player who is inside).
+local function closeSecret()
+	if secretOpen and not someoneInSecretRoom() then
+		secretOpen = false
+		set("SecretOpen", false)
+		ctx.World.setSecretDoor(false)
+	end
+end
+
+local function setSecret(on: boolean)
+	set("SecretUp", on)
+	ctx.World.setSecretCache(on)
+	secretCachePrompt.Enabled = on
+	secretDoorPrompt.Enabled = on and not secretOpen
+end
+
 ---------------------------------------------------------------- daily roll
 local function draw(day: number, taken: { [string]: boolean }): string
 	for _ = 1, 30 do
@@ -367,7 +623,10 @@ local function draw(day: number, taken: { [string]: boolean }): string
 		local i = math.random(1, #bag)
 		local id = bag[i]
 		-- day 1 starts gently: no leak and no robot
-		local ok = not taken[id] and id ~= lastEvent and not (day == 1 and (id == "leak" or id == "robot"))
+		local ok = not taken[id]
+			and id ~= lastEvent
+			and not (day == 1 and (id == "leak" or id == "robot" or id == "secret"))
+			and not (id == "trader" and day < Config.TRADER_FROM_DAY)
 		if ok then
 			table.remove(bag, i)
 			return id
@@ -385,6 +644,9 @@ function Events.startDay(day: number): number?
 	set("Chunks", 0)
 	set("MeteorsActive", false)
 	removeSurvivor()
+	removeTrader(false)
+	closeSecret()
+	setSecret(false)
 	local count = if day >= Config.EVENT_DOUBLE_FROM then 2 else 1
 	local taken = {}
 	local picked = {}
@@ -416,6 +678,12 @@ function Events.startDay(day: number): number?
 		elseif id == "survivor" then
 			startSurvivor()
 			ctx.toast(nil, "EVENT: a survivor is calling for help in the Cargo Bay - bring them to the base")
+		elseif id == "trader" then
+			startTrader(token)
+			ctx.toast(nil, "EVENT: a trader ship is landing in the hangar - three special offers until nightfall")
+		elseif id == "secret" then
+			setSecret(true)
+			ctx.toast(nil, "EVENT: something hums behind a wall of the Cargo Bay - find the hidden door")
 		end
 	end
 	return eggs
@@ -440,6 +708,12 @@ function Events.endDay()
 		ctx.Creatures.removeKind("robot")
 		set("RobotAlive", false)
 	end
+	if traderShip then
+		removeTrader(true)
+		ctx.toast(nil, "The trader ship has left")
+	end
+	-- an unopened cache is gone by night; a door that was found stays open until morning
+	setSecret(false)
 	set("Events", "")
 end
 
@@ -449,6 +723,7 @@ function Events.reset()
 	lastEvent = ""
 	Events.endDay()
 	setLeak(false)
+	closeSecret()
 end
 
 -- Called for every creature killed.
@@ -475,6 +750,9 @@ function Events.init(context: Ctx)
 			MeteorsActive = false,
 			Chunks = 0,
 			Survivor = "",
+			TraderUp = false,
+			SecretUp = false,
+			SecretOpen = false,
 		}
 	do
 		set(name, value)
@@ -517,6 +795,56 @@ function Events.init(context: Ctx)
 			ctx.toast(nil, player.DisplayName .. " sealed the oxygen leak")
 		end
 	end)
+
+	-- Secret room: a wall panel in the Cargo Bay that can be pushed, and the cache behind it.
+	local doorSpot = part({
+		Name = "SecretDoorSpot",
+		Size = Vector3.new(1, 1, 1),
+		Position = ctx.World.SECRET_DOOR,
+		Transparency = 1,
+	})
+	secretDoorPrompt = prompt(doorSpot, "Loose Wall Panel", "Push", 9)
+	secretDoorPrompt.Enabled = false
+	secretDoorPrompt.Triggered:Connect(function(player)
+		if secretOpen or not secretDoorPrompt.Enabled then
+			return
+		end
+		secretOpen = true
+		secretDoorPrompt.Enabled = false
+		set("SecretOpen", true)
+		ctx.World.setSecretDoor(true)
+		ctx.toast(nil, player.DisplayName .. " found a hidden room!")
+	end)
+	local cacheSpot = part({
+		Name = "SecretCacheSpot",
+		Size = Vector3.new(1, 1, 1),
+		Position = ctx.World.SECRET_CACHE,
+		Transparency = 1,
+	})
+	secretCachePrompt = prompt(cacheSpot, "Hidden Cache", "Open", 9)
+	secretCachePrompt.Enabled = false
+	secretCachePrompt.Triggered:Connect(function(player)
+		-- only from inside the room: the prompt would otherwise reach through the wall
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not (secretOpen and secretCachePrompt.Enabled and root and ctx.World.inSecretRoom(root.Position)) then
+			return
+		end
+		setSecret(false)
+		ctx.add("Scrap", Config.SECRET_SCRAP)
+		local egg = ctx.Eggs.grantRare()
+		if not egg then
+			ctx.add("Scrap", Config.EGG_SALVAGE_SCRAP)
+		end
+		ctx.toast(
+			nil,
+			player.DisplayName
+				.. " opened the hidden cache: +"
+				.. (Config.SECRET_SCRAP + (if egg then 0 else Config.EGG_SALVAGE_SCRAP))
+				.. " Scrap"
+				.. (if egg then "  +" .. egg else "")
+		)
+	end)
+	ctx.World.setSecretCache(false)
 
 	RunService.Heartbeat:Connect(stepSurvivor)
 end

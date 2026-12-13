@@ -4,21 +4,23 @@ Read `CLAUDE.md`, `STATUS.md` and the top entries of `REPORT.md` first. Branch
 `claude/ecstatic-ritchie-f5v224`; `git pull` before starting, commit (`SZ: ...`) and push when
 done. Reply to the owner in Thai. Direction: things to do over prettier objects; no new 3D models.
 
-## State (2026-12-13 evening)
+## State (2026-12-13 night)
 Build 34 is live. `src/` is newer and **not uploaded yet**: tuned numbers and fixes from three full
-bot runs in Studio (top entry of `REPORT.md`). Runs 2 and 3 were won on day 9 and day 8 with no
-knock-outs and no script errors.
+bot runs in Studio, plus two new events (trader ship, secret room) that were function-tested in
+Studio but have not been through a full 10-day run (top two entries of `REPORT.md`). Runs 2 and 3
+(before the new events) were won on day 9 and day 8 with no knock-outs and no script errors.
 
 ## Tasks, in order
 0. **Cloud session: upload `src/`** (set `Config.BUILD`), then ask the owner to play one run on
    the phone and report: the day the ship reached 100%, knock-outs, whether oxygen felt fair,
-   whether the toast covers anything, whether toasts are Thai. If the owner cannot reach 100% by
-   day 10, lower `REPAIR_COST` (10) to 8 or 9.
+   whether the toast covers anything, whether toasts are Thai, whether the trader ship and the
+   hidden door (purple seam, south wall of the Cargo Bay) were found. If the owner cannot reach
+   100% by day 10, lower `REPAIR_COST` (10) to 8 or 9; if the win comes before day 7, lower
+   `SECRET_SCRAP` (40) or raise the trader prices.
 1. Done: full 10-day test. 2. Done: tuning (first pass). 3. Done, except what only a phone or a
    second player can show.
-4. **Two events from the brief not built yet:** trader ship (a rare visitor with special
-   offers) and secret room (a hidden door with a reward). Build from parts, moving things
-   as separate models.
+4. Done: trader ship and secret room events. Left over: one full 10-day bot run with all 8
+   events in the pool (PC session), to see the win day again.
 5. **Deeper eggs/pets:** pet levels or merging duplicates, a reason to collect all six.
 6. **Permanent progress across runs:** something kept after a win or loss (DataStore; skip
    in Studio as `Eggs.luau` does).

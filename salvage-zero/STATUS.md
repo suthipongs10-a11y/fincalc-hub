@@ -29,7 +29,7 @@ sit side by side. The cover image and icon should still look good (use the conce
   from Studio and do not hand-edit the place: the next upload from code overwrites it.
   While Studio has the place open, cloud uploads fail ("Server is busy").
 
-## Latest (2026-12-13 evening, PC session): build 34 tested for full runs, tuned, NOT uploaded
+## Latest (2026-12-13, PC session): build 34 tested for full runs, tuned, two events added, NOT uploaded
 
 Details and tables are in the top entry of `REPORT.md`. The code in `src/` is newer than the
 live build 34: **the cloud session must upload it** (set `Config.BUILD` to the new version).
@@ -45,8 +45,13 @@ live build 34: **the cloud session must upload it** (set `Config.BUILD` to the n
   turns an extra egg into 8 scrap, the alien cap grows with the player count, the HUD no longer
   shows "Day 2, Night" at dawn, prompts that stand close together all show their button.
 - **Still unseen:** 2-4 players, the HUD on a real phone, anything on a Thai-language phone.
-- Next: `NEXT.md` tasks 4-7 (trader ship and secret room events, deeper pets, permanent
-  progress, multiplayer).
+- **Added later the same night (also not uploaded):** two new daily events. Trader ship: a
+  shuttle hovers in the hangar for a day with three one-time offers (hull plates +5%, rare egg,
+  field kit, blade level). Secret room: a wall panel in the Cargo Bay with a glowing purple seam
+  opens onto a hidden cache (+40 scrap and a rare egg). Both seen working in Studio with one
+  player, no errors; no full 10-day run with them in the pool yet (second entry of `REPORT.md`
+  from the top is the balance run, the top entry is this).
+- Next: `NEXT.md` tasks 5-7 (deeper pets, permanent progress, multiplayer).
 
 ## Done
 
