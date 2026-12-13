@@ -470,7 +470,9 @@ local function step(dt: number)
 			if goal == target then
 				local angle = creature:GetAttribute("Angle") or 0
 				local stand = 3.2 * (creature:GetAttribute("Reach") or 1)
-				goal = target + Vector3.new(math.cos(angle), 0, math.sin(angle)) * stand
+				local side = target + Vector3.new(math.cos(angle), 0, math.sin(angle)) * stand
+				-- next to a wall that spot can be inside the wall: then go straight at the player
+				goal = if room(side, 1.5) ~= nil then side else target
 			end
 		else
 			-- nobody to chase (a robot with no one in its room): walk back home

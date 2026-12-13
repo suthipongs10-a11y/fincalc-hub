@@ -3,6 +3,15 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 66: aliens no longer stand inside a wall (cloud session, untested)
+
+From the build 63 test: with the player against a wall, an alien's "surround" spot
+(3.2 x reach from the player) could be inside the wall, where turrets do not shoot it.
+`Creatures.step` now uses that spot only if it is at least 1.5 studs inside a room
+(`room(side, 1.5)`), otherwise the alien walks straight at the player.
+**For the PC session:** player against a wall and in a corner at night: no alien (crawler,
+brute, boss) ends up in or behind the wall; they still surround in the open.
+
 ## 2026-12-13 — PC test of build 63, turrets near walls (Studio, one player)
 
 The place's 11 scripts matched `src/`. No console errors. All three turrets built by real
