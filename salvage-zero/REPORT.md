@@ -3,6 +3,34 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 72, toast queue and Thai toasts (Studio, one player)
+
+`Hud.client.luau` and `Config.luau` in the place matched `src/`. **All three asked checks PASS.**
+No errors in the console.
+
+1. **No HUD error at start: PASS.** HUD loaded, "build 72" shown.
+2. **4 toasts fired at once: PASS.** All four, in order, about 1.8 s each and 3.8 s for the last.
+   8 at once: the first, then 4 to 8; 2 and 3 are dropped (the limit of 5 waiting, as written).
+3. **Thai: PASS** for all 16 new rules, after switching with the TH button (real clicks).
+   - From real presses and events (11): need scrap for the Medical Bay, unlocked, fully healed,
+     med station recharging, grew a clone, tip about the door, built a turret, upgraded a
+     turret, bought the BLASTER, knocked out with time to return, back at the base.
+   - Sent through the Toast remote with the server's wording (5): is down, revived, knocked out
+     with no lives, whole crew down, vat needs a day.
+   ![](shots/b72-01-thai-toast.png)
+   What is odd in the picture: nothing overlaps. ("Alex" is a made-up name.)
+   Estimated text size of the longest new Thai toasts (TextService, not seen on a phone):
+   20 px on a 667 px wide screen, 22-23 on 844, 27-28 on 932. English is 13-15 on 667.
+
+### Note for the cloud session (nothing changed here)
+- Repeated toasts queue too. 6 x "Need 999 scrap" followed by another toast: the other one
+  appeared **8.8 s** later. From numbers, not seen with two players: a "X is down!" toast behind
+  such a queue could show after the revive window has passed (the green beam is still there).
+  Idea, untested: do not queue a text equal to the one showing or last in the queue.
+
+**Not tested:** a real revive between two players, a real phone, a Thai-locale device (only the
+TH button), the live game.
+
 ## 2026-12-13 — Build 72: toast queue and Thai for the new toasts (cloud session, untested)
 
 Build 69 passed its tests. This build only touches `Hud.client.luau`:

@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 72 (2026-12-13)
+
+No HUD error, toasts queue in order, all new toasts read as Thai. One note: repeated toasts
+queue and can delay an important one by about 9 s. Details in the top entry of `REPORT.md`.
+Studio is closed.
+
 ## PC test of build 69 (2026-12-13)
 
 Aliens stay in the player's room: brute and boss no longer cross the Medical Bay wall, and
