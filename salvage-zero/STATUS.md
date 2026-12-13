@@ -1,6 +1,6 @@
 # STATUS — SALVAGE ZERO
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 ## Direction agreed with the owner (2026-12-13)
 
@@ -150,6 +150,21 @@ sit side by side. The cover image and icon should still look good (use the conce
     food), oxygen leak (base stops refilling O2 until the red vent on the south wall is
     sealed), egg rush (4 eggs).
   - Still unverified from version 16: creature kinds, sounds, knockback, the shop panel.
+- **Studio play test of build 20 (2026-12-13, through the Studio MCP, day/night sped up only
+  for the test and restored):** no script errors. Works: shop (all 5 items, upgrade prices
+  rise, armor max health kept after respawn, blade damage), runner/crawler/brute sizes and
+  floor height, sounds load, damage numbers, kill scrap, boss HP, boss bar, boss kill +30,
+  oxygen leak (vent, drain, seal), egg rush. Problems found, not fixed yet: the HOW TO PLAY
+  panel covers the shop panel; all creatures pile on the player's spot, so the boss hides the
+  character; the boss is wider and taller than the doors; the boss body is not gold.
+- **Bot play test of build 20 (2026-12-13), details in `REPORT.md`:** 2 real days and nights
+  played by code (crates, eggs, pedestal canister, trader, repair, supply drop, fighting), then
+  a night-5 boss. No script errors. Main balance findings: oxygen and food never run short
+  (11 spare canisters by day 2); nights 1-2 deal almost no damage; a solo player dies once to
+  the boss but respawns in 6 s and kills it (death has no cost); about 11% ship a day, so the
+  ship is ready around day 9-10 and the 30-day limit never matters; each day is finished about
+  65 s into 150 s (86 s idle on day 2); duplicate eggs hatch into nothing.
+  Still untested: sounds and layout on an iPhone, more than one player.
 
 ## Not built yet (from the owner's design)
 
