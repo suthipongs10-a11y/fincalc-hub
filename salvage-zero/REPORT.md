@@ -3,6 +3,14 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 49 (Studio, one player)
+
+Studio opened on the published place: all 10 scripts equal `src/` by checksum, nothing synced.
+
+1. **Smoke test: PASS (seen).** `CharacterAutoLoads` false, the player spawned at the base
+   (HP 100/100, `Down` 0, O2 100, `Lives` 3, day 1 running). No errors or warnings in the
+   first 36 s. HUD shows "SHIP 0%   LIVES 3" and "build 49".
+
 ## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
 
 Written by reading, never run. `Players.CharacterAutoLoads` is now false: `Main.server.luau`
