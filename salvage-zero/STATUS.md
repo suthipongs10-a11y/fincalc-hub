@@ -58,6 +58,8 @@ live build 34: **the cloud session must upload it** (set `Config.BUILD` to the n
 - **Crew rank (also not uploaded):** every run pays XP (1 per day reached, +10 for a win),
   kept on the account; each rank above 1 gives the team +4 starting scrap. Seen working in
   Studio for a lost run; saving could not be run in Studio.
+- **Run 5 (everything above, real day lengths, bot): WIN on day 9, 0 knock-outs, no errors.**
+  The new events and the rank bonus did not move the win day.
 - **Not done: multiplayer test and the 4-player cap.** The PC session's tools start only a
   one-player test. Someone has to start a 2-4 player test by hand in Studio (Test tab,
   Clients and Servers), and set the server size to 4 in the place settings on the Roblox site.

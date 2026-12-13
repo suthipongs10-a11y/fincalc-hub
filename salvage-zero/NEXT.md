@@ -20,8 +20,8 @@ Studio but have not been through a full 10-day run (top two entries of `REPORT.m
    `SECRET_SCRAP` (40) or raise the trader prices.
 1. Done: full 10-day test. 2. Done: tuning (first pass). 3. Done, except what only a phone or a
    second player can show.
-4. Done: trader ship and secret room events. Left over: one full 10-day bot run with all 8
-   events in the pool (PC session), to see the win day again.
+4. Done: trader ship and secret room events; a full 10-day bot run with all 8 events was won on
+   day 9 (run 5 in `REPORT.md`).
 5. Done: pet levels from duplicate hatches and two collection goals. After the upload, check on
    the live game that a pet's level is still there after leaving and rejoining (the save format
    gained a `copies` field; Studio cannot run DataStores).
@@ -35,7 +35,9 @@ Studio but have not been through a full 10-day run (top two entries of `REPORT.m
    copy counts, crew-rank bonuses adding up.
 
 ## Testing with the bot (PC session)
-The bot and the server logger are not in the repo; `REPORT.md` describes what they do. Two things
+The bot and the server logger are in `tools/bot/` (not built into the game): start a play test,
+then paste `server_logger.luau` (Server) and `client_bot.luau` (Client) into the Studio MCP's
+execute_luau. Read `ServerStorage.BotStats` and the player's `BotLog` / `ToastLog`. Two things
 to know: a ProximityPrompt can only be pressed by code (`InputHoldBegin`) while it is on screen, so
 the bot needs a camera that sees it (top-down works); and `require` from the MCP gives a fresh
 copy of a module, so game state must be read and changed through `GameState` attributes.

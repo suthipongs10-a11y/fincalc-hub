@@ -3,6 +3,45 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 (PC session, late night) — Run 5: full 10-day bot run with everything new. **WIN on day 9**
+
+**How it was tested.** Same bot as runs 1-3 (now kept in `tools/bot/`), taught to push the hidden
+door, open the cache and buy from the trader ship (hull plates when it has 30 scrap, field kit
+under 60% health, rare egg with 60+ scrap). Real day and night lengths, one player, all 8 events
+in the pool, unpatched code (Studio scripts equal `src/` by checksum). The bot joined 58 s late,
+so day 1 was mostly lost. **Seen: WIN, launch pressed on day 9 with 37 s of day left, 0
+knock-outs, no script errors or warnings.** Nothing published.
+
+| Day | Events | Scrap gained (day) | Min O2 | Idle s (of 90) | Night damage | Night min HP | Ship % at dusk |
+|---|---|---|---|---|---|---|---|
+| 1 | eggs | 33 (joined 58 s late) | 73 | 1 | 28 | 71 | 1 |
+| 2 | secret | 111 | 38 | 26 | 45 | 74 | 13 |
+| 3 | leak | 66 | 62 | 6 | 142 | 27 | 21 |
+| 4 | supply, meteors | 89 | 65 | 39 | 231 | 30 | 30 |
+| 5 | trader, survivor | 120 | 57 | 12 | 277 (boss) | 42 | 44 |
+| 6 | robot, eggs | 129 | 63 | 35 | 218 | 46 | 60 |
+| 7 | secret, meteors | 190 | 35 | 6 | 324 | 45 | 78 |
+| 8 | survivor, leak | 116 | 64 | 7 | 498 | 50 | 94 |
+| 9 | robot, supply | 207 | 65 | 6 | launch | 47 | 100 |
+
+- **The win day did not move** (day 9, as in run 2; run 3 was day 8). The hidden cache came up
+  twice (+80 scrap and a Star Egg and a Frost Egg), the trader once (hull plates bought: 30
+  scrap for 5%).
+- Secret room: the bot found the door 19 s into the day and opened the cache 1 s later, both
+  times. Trader: the rare egg was refused three times because the incubator was full (the
+  intended refusal, seen), then the hull plates were bought.
+- Pets in this one run: 5 of 6 kinds (Star came from the cache), Mossling 5 copies, Frostbit 4,
+  Emberpup 3; the +10 max health goal was reached on night 3.
+- End of run: "Run over: +19 XP (rank 2, 9/15)" then "RANK UP! Rank 2" (9 days + 10 for the win).
+- 15 medkits were bought at night, 13 oxygen canisters were left unused (as in runs 2 and 3).
+- Hunger reached 0 on day 8 while the bot was out looting with no food in stock (bot habit:
+  it buys food only when it is home with none left).
+- **Guess:** the pet collection fills quickly: 5 kinds in one run means all 6 within two or
+  three runs. Level 3 (6 copies) takes longer. If the owner wants a longer chase, raise
+  `Pets.LEVEL_COPIES` or lower the rare-egg rewards.
+- **Wording to fix later:** the purple stall's refusal says "Too far from the trader", which now
+  reads like the trader ship. Not changed in this session.
+
 ## 2026-12-13 (PC session, late night) — Crew rank: permanent progress across runs (not uploaded)
 
 **What changed.** New `src/server/Progress.luau`. Every run, won or lost, pays XP to the players
