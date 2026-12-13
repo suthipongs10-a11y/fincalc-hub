@@ -43,8 +43,8 @@ Config.ATTACK_DAMAGE = 20
 Config.ATTACK_COOLDOWN = 0.45
 Config.CREATURE_HEALTH = 40
 Config.CREATURE_HEALTH_PER_DAY = 6
-Config.CREATURE_DAMAGE = 7
-Config.CREATURE_DAMAGE_PER_DAY = 0.7
+Config.CREATURE_DAMAGE = 4 -- build 33: three crawlers killed a full-health player in about 6 s on night 1
+Config.CREATURE_DAMAGE_PER_DAY = 0.6
 Config.CREATURE_HIT_RANGE = 5
 Config.CREATURE_HIT_COOLDOWN = 1.2 -- each creature hits at most this often
 Config.CREATURE_SPEED = 11
@@ -108,6 +108,6 @@ Config.DOOR_PLANES = { 35, 75 } -- X of the walls that have a door
 Config.DOOR_WIDTH = 12
 
 -- Shown in the corner of the HUD, so a stale server is easy to spot. Bump on every upload.
-Config.BUILD = 33
+Config.BUILD = 34
 
 return Config
