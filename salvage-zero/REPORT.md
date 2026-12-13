@@ -3,6 +3,32 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC test of build 63, turrets near walls (Studio, one player)
+
+The place's 11 scripts matched `src/`. No console errors. All three turrets built by real
+presses (level 1). **Both asked checks pass; one smaller case remains.**
+
+1. **Alien near a wall in the turret's room is shot: PASS.** Held alien, damage in 3 s:
+   base south wall 2 studs 30, 0.5 studs 30; base east wall 2 studs 30; base north wall 2 and
+   0.5 studs 20; Cargo Bay south wall 2 and 0.5 studs 30. (Build 60: 0 at 2 studs.)
+   One real night with the player 2 studs from the south wall: 5 aliens came within 3 studs
+   of a wall and turrets fired into that strip 7 times.
+2. **Alien in another room or the corridor is not shot: PASS.** No real socket has another
+   room within its range of 32, so for this check only I set `TURRET_RANGE = 80` in my Studio
+   copy, then put it back (checksum equals `src/`; nothing uploaded). No shots and 0 damage:
+   corridor at (40, 0), (45, -3), (72, 3); Medical Bay at (177, -13), (177, 0); outside the
+   base east wall (37, -28). Controls in the same room were shot: (173, -13) 30, (-60, 0) 60.
+3. **Remaining, for the cloud session: aliens standing inside the wall are still ignored.**
+   With the player against the south wall (z = -46), an alien moving by the game's own code
+   stopped at z = -48.8, its stand spot past the floor edge (-48), and took **0**. Held tests:
+   z = -47.9 shot; -48.5 and -49.2 not; past the east edge (36, -28) not.
+   How often (calculated, not measured): the stand spot is 3.2 studs from the player at a
+   random angle, so for a player flush against a wall about 3 aliens in 10. A possible fix is
+   to keep the stand spot inside the room in `step()`; widening `roomAt` would make rooms
+   overlap at the shared walls.
+
+**Not tested:** brute and boss (they stand further out), turret levels 2-3 here, the live game.
+
 ## 2026-12-13 — Build 63: turrets shoot aliens that stand near a wall (cloud session, untested)
 
 From the build 60 test: `Creatures.room` leaves a 3-stud margin at the walls, so a turret

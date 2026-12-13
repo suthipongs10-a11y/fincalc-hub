@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 63 (2026-12-13)
+
+Turrets now shoot aliens next to a wall and still do not shoot into another room or the
+corridor. Left: an alien standing just inside the wall (player flush against it) is ignored.
+Details in the top entry of `REPORT.md`. Studio is closed.
+
 ## PC screenshots of build 60 (2026-12-13)
 
 The stall, socket A and rack label fixes look right (`shots/b60-*`). New: turrets ignore
