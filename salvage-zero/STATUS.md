@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-13_
 
+## PC screenshots of build 60 (2026-12-13)
+
+The stall, socket A and rack label fixes look right (`shots/b60-*`). New: turrets ignore
+aliens within 3 studs of a wall in their own room (side effect of the through-wall fix); for
+the cloud session. Studio is closed.
+
 ## PC test of build 57, turrets and blaster (2026-12-13)
 
 **The published build 57 has a broken HUD** (`string.format` error). Fixed in `src/`; the

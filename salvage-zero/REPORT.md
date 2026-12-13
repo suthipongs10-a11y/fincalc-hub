@@ -3,6 +3,61 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — PC session: screenshots of build 60
+
+Studio, one player; the place's 11 scripts matched `src/` (nothing edited or uploaded). No
+console errors. The three build 57 problems are fixed (stall, socket A, rack label). **One new
+problem from the through-wall fix, for the cloud session:**
+
+> **Turrets ignore aliens near a wall in their own room.** `Creatures.room` leaves a 3 stud
+> margin, so a spot closer than that to a wall belongs to no room and no longer matches the
+> turret's. Seen with the (4, -28) turret and the base wall at z = -48: a held alien at z = -40
+> and -44 took 72 damage in 3 s, at z = -46 it took **0**. Aliens walk there when the player
+> stands by a wall (`step()` does not keep them inside `room()`). Not changed here.
+
+Stills with the game HUD hidden. The capture tool skips `AlwaysOnTop` billboards, so I drew
+SHOP, BLASTER and the Trade prompt without it, and hid the ceiling beams in 07 (my client only).
+
+**b60-01** trader stall from the room
+![](shots/b60-01-stall-from-room.png)
+Fixed: counter, awning, goods and trader bot face the room. Minor: the small sign box on top
+of the stall sits left of centre; SHOP floats well above it.
+
+**b60-02** stall, rack and incubators
+![](shots/b60-02-stall-and-rack-wide.png)
+SHOP and BLASTER do not overlap. Nothing else wrong.
+
+**b60-03** stall from the side, along the east wall
+![](shots/b60-03-stall-side-wall-gap.png)
+Does not stick into the wall: model x 27.1 to 33.7, wall from x = 34. From this angle SHOP
+covers part of the "EGG INCUBATOR" sign (minor).
+
+**b60-04** standing in front with the Trade prompt
+![](shots/b60-04-trade-prompt.png)
+The prompt (x = 26.5, in front of the model) is not covered: it showed from all five spots
+tried in front of and beside the stall. From behind the player it sits over the trader bot.
+
+**b60-05** socket A at its new spot (4, -28), empty
+![](shots/b60-05-socket-a-empty.png)
+Clear: no part within a 6 x 6 stud box. Away from the crane, ship ring, spawn pad and walkway.
+The crane arm still crosses the "ZONE 1 - BASE" sign (as before).
+
+**b60-06** socket A, level 3
+![](shots/b60-06-socket-a-level3.png)
+Gun fully visible (200 -> 45 scrap by real presses). Nothing overlaps.
+
+**b60-07** base from above
+![](shots/b60-07-base-overhead.png)
+Socket A (top, right of the ship) and the turned stall (right) overlap nothing.
+
+**b60-08** weapon rack label
+![](shots/b60-08-blaster-label.png)
+The label reads well. It floats about 2 studs above the rack top, and the rack is a thin slab
+standing free on the floor, not against a wall.
+
+**Not tested:** that turrets no longer shoot through walls, buying at the rack, a night, the
+live game.
+
 ## 2026-12-13 — Build 60: fixes from the build 57 screenshots (cloud session, untested)
 
 Version 59 was the PC session's HUD fix uploaded as-is (it still said "build 57").
