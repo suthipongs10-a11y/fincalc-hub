@@ -28,6 +28,9 @@ Studio opened on the published place: all 10 scripts equal `src/` by checksum, n
    but what happens after 8 s is the loss of the run.
 3. **Run end: PASS (seen).** New character 16.3 s after the LOSE, one character model,
    `Lives` 3, `Down` 0, no `DownBeacon`, scrap 0, day 1 of a new run, "+1 XP".
+   **Down at dawn: PASS (seen).** Knocked out with 4 s of night 1 left (`Lives` 3, scrap 100):
+   up again after 4.6 s at dawn, `Lives` 3, scrap 100, HP 100 - free, and no second
+   charge 9 s later.
 
 ## 2026-12-13 — Build 49: knocked out, revive, shared team lives (cloud session, UNTESTED)
 

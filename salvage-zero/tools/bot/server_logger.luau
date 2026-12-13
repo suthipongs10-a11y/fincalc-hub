@@ -27,8 +27,8 @@ local lastScrap = state:GetAttribute("Scrap")
 local lastHP = nil
 local curDay, curPhase = state:GetAttribute("Day"), state:GetAttribute("Phase")
 local function flush()
-	v.Value ..= string.format("D%d %s [%s] | deaths %d dmg %d minHP %d minO2 %d minHunger %d | scrap+ %d scrapNow %d ship %d food %d o2 %d W%d A%d | maxCre %d outside %ds | %s\n",
-		curDay, curPhase, s.ev, s.deaths, s.dmg, s.minHP, s.minO2, s.minHunger, s.gained, state:GetAttribute("Scrap"), state:GetAttribute("Ship"),
+	v.Value ..= string.format("D%d %s [%s] | deaths %d lives %d dmg %d minHP %d minO2 %d minHunger %d | scrap+ %d scrapNow %d ship %d food %d o2 %d W%d A%d | maxCre %d outside %ds | %s\n",
+		curDay, curPhase, s.ev, s.deaths, state:GetAttribute("Lives") or -1, s.dmg, s.minHP, s.minO2, s.minHunger, s.gained, state:GetAttribute("Scrap"), state:GetAttribute("Ship"),
 		state:GetAttribute("Food"), state:GetAttribute("Canisters"), state:GetAttribute("WeaponLevel"), state:GetAttribute("ArmorLevel"), s.maxCre, s.outside, tostring(state:GetAttribute("Outcome")))
 	reset()
 end
@@ -53,6 +53,9 @@ for _, p in Players:GetPlayers() do hook(p) end
 state:GetAttributeChangedSignal("Launch"):Connect(function()
 	local l = state:GetAttribute("Launch")
 	if l == 40 or l == 0 then v.Value ..= string.format("  LAUNCH=%d at d%d %s t=%d\n", l, state:GetAttribute("Day"), state:GetAttribute("Phase"), state:GetAttribute("TimeLeft")) end
+end)
+state:GetAttributeChangedSignal("Lives"):Connect(function()
+	v.Value ..= string.format("  LIVES=%d at d%d %s t=%d boss=%d\n", state:GetAttribute("Lives"), state:GetAttribute("Day"), state:GetAttribute("Phase"), state:GetAttribute("TimeLeft"), state:GetAttribute("BossMax"))
 end)
 task.spawn(function()
 	while v.Parent do
