@@ -181,7 +181,7 @@ local function turretLoop()
 				local from = Vector3.new(t.at.X, 3.6, t.at.Z)
 				local target = ctx.Creatures.nearest(from, Config.TURRET_RANGE)
 				-- no shooting through a wall: the target must be in the turret's room
-				if target and ctx.Creatures.room(target:GetPivot().Position) ~= ctx.Creatures.room(from) then
+				if target and ctx.Creatures.roomAt(target:GetPivot().Position) ~= ctx.Creatures.roomAt(from) then
 					target = nil
 				end
 				if target then

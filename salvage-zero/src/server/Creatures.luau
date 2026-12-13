@@ -188,13 +188,15 @@ local function inside(p: Vector3, r, margin: number): boolean
 	return math.abs(p.X - r.cx) < r.sx / 2 - margin and math.abs(p.Z - r.cz) < r.sz / 2 - margin
 end
 
-local function room(p: Vector3): string?
+-- `margin` keeps walkers off the walls (3 by default); 0 asks only which room a point is in.
+local function room(p: Vector3, margin: number?): string?
 	local b, w = Config.BASE, Config.WAREHOUSE
-	if inside(p, b, 3) then
+	local m = margin or 3
+	if inside(p, b, m) then
 		return "base"
-	elseif inside(p, w, 3) then
+	elseif inside(p, w, m) then
 		return "warehouse"
-	elseif inside(p, Config.MEDBAY, 3) then
+	elseif inside(p, Config.MEDBAY, m) then
 		return "medbay"
 	elseif math.abs(p.Z) < 4 and p.X >= w.cx and p.X < Config.MEDBAY.cx then
 		return "corridor" -- the doorway between the Cargo Bay and the Medical Bay
@@ -657,5 +659,8 @@ function Creatures.hitNear(pos: Vector3, damage: number?): number
 end
 
 Creatures.room = room
+function Creatures.roomAt(p: Vector3): string?
+	return room(p, 0)
+end
 
 return Creatures

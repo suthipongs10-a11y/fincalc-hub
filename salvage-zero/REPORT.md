@@ -3,6 +3,14 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 63: turrets shoot aliens that stand near a wall (cloud session, untested)
+
+From the build 60 test: `Creatures.room` leaves a 3-stud margin at the walls, so a turret
+ignored an alien within 3 studs of a wall in its own room. New `Creatures.roomAt(p)` (no
+margin) is what `Defenses.luau` compares now.
+**For the PC session:** alien 2 studs from a wall in the turret's room is shot; alien just
+behind the wall in the next room (and one in the corridor) is not.
+
 ## 2026-12-13 — PC session: screenshots of build 60
 
 Studio, one player; the place's 11 scripts matched `src/` (nothing edited or uploaded). No
