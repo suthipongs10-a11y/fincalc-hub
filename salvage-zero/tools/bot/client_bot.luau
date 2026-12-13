@@ -158,6 +158,7 @@ local function pickTarget(r)
 			-- the Medical Bay has its own rules (medBay below); nothing past its door until it is open
 			local med = d.ObjectText == "Medical Bay" or d.ObjectText == "Med Station" or d.ObjectText == "Clone Vat"
 			if med or (p.X > 172 and not A("MedOpen")) then hidden = true end
+			if d.Parent.Name == "TurretSocket" then hidden = true end -- turretStep below
 			if p.X > 75 and p.Y > -5 and not hidden then
 				if d.ObjectText == "Survivor" then
 					survivor = d
@@ -252,6 +253,34 @@ local function medBay(h)
 	log(string.format("medbay: %s hp %d->%d scrap %d->%d lives %d->%d open %s", name, hp, h.Health, scrap, A("Scrap"), lives, A("Lives"), tostring(A("MedOpen"))))
 	return true
 end
+-- Turrets: build or upgrade whenever the team can pay, cheapest first. A base socket only
+-- from inside the base, the Cargo Bay one only when already near it (no special trips).
+local function turretStep(r)
+	if A("TimeLeft") <= 15 then return false end
+	local best, bc, bd
+	local folder = workspace:FindFirstChild("Defenses")
+	for _, d in folder and folder:GetDescendants() or {} do
+		if d:IsA("ProximityPrompt") and d.Parent.Name == "TurretSocket" and d.Enabled and not black[d] then
+			local cost = tonumber(string.match(d.ActionText, "(%d+) scrap"))
+			local p = d.Parent.Position
+			local near = if inBase(p) then inBase(r.Position) else (p - r.Position).Magnitude < 60
+			local dist = (p - r.Position).Magnitude
+			if cost and near and A("Scrap") >= cost and (not bc or cost < bc or (cost == bc and dist < bd)) then
+				best, bc, bd = d, cost, dist
+			end
+		end
+	end
+	if not best then return false end
+	local before, x = A("Scrap"), best.Parent.Position.X
+	if not use(best, 15) then
+		black[best] = true
+		log("could not use the turret socket at x " .. math.floor(x))
+		return true
+	end
+	task.wait(0.3)
+	log(string.format("turret x %d: scrap %d->%d (cost %d)", x, before, A("Scrap"), bc))
+	return true
+end
 local function dayStep()
 	local h, r = parts()
 	if not h then return end
@@ -270,6 +299,7 @@ local function dayStep()
 	local needTime = math.max(0, r.Position.X - 35) / 16 + 6
 	local lowO2 = oxygen < 22 and A("Canisters") < 1
 	if not lowO2 and medBay(h) then return end
+	if not lowO2 and turretStep(r) then return end
 	if tl > needTime and not lowO2 and h.Health >= h.MaxHealth * 0.3 then
 		local target, survivor = pickTarget(r)
 		local robot
