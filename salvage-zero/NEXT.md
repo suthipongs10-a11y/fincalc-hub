@@ -11,10 +11,11 @@ done. Reply to the owner in Thai. Direction: things to do over prettier objects;
   so in the report; leave features and design to the cloud session.
 
 ## State (2026-12-13)
-Build 53 is live and **untested**: Zone 3, the Medical Bay. Its test order is in the top
-entry of `REPORT.md`. Builds 49-52 (revive, team lives) passed the one-player tests; nothing
-has ever been run with two players (owner invited a friend as a playtester; the friend found
-it hard, the owner said not to tune yet).
+Build 57 is live and **untested**: turrets and a blaster (`Defenses.luau`). Its test order
+is in the top entry of `REPORT.md`. The Medical Bay (build 54) passed all 7 one-player tests;
+the bot then won on day 7 with no knock-outs and spare food/O2, so the game may now be too
+easy for a practised player (the owner's friend found it hard; the owner said not to tune yet).
+Never tested: two players, a real phone for the new zones, saves on the live game.
 
 ## Open work for the cloud session (after the test report)
 Tune from the report; XP by days actually present; toast queue; Thai for toasts and

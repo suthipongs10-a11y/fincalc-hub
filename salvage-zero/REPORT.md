@@ -3,6 +3,30 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 57: turrets and blaster (cloud session, UNTESTED)
+
+Written by reading, never run. New module `src/server/Defenses.luau`; numbers in `Config.luau`.
+- Three turret sockets (dark pad, yellow ring, post): two in the base at (16, -14) and
+  (-10, 26), one in the Cargo Bay at (106, -13). Prompt "Build turret (35 scrap)", then
+  "Upgrade" 50 and 70. The gun (`TurretGun` model) turns to its target and zaps the nearest
+  creature within 32 studs once a second for 10 / 16 / 24. Gone on a new run.
+- Weapon rack in the base at (30, 33), next to the trader stall: "Blaster" 60 scrap, once
+  per run (`GameState.Blaster`). A HIT that reaches nothing in melee then shoots the nearest
+  creature within 40 studs for 14 (+ half the blade bonus).
+- Help text line 9. Build 54 added a floating SHOP label over the trader (also untested).
+
+**Test order for the PC session (Sonnet):**
+1. Smoke: no errors; the three sockets and the rack exist and do not sit inside props, the
+   spawn pad or a walkway (give coordinates of anything they overlap). SHOP label visible.
+2. Socket: under 35 scrap refused; with scrap: -35, gun appears, prompt says "Upgrade (50
+   scrap)"; level 2 and 3 cost 50 and 70 and add a barrel; no prompt at level 3.
+3. At night a turret turns, shoots, kills (scrap is paid for its kills), and never shoots
+   through to the other room in a way that looks wrong (note what you see).
+4. Blaster: refused without scrap; bought: -60, prompt gone; HIT with no alien in melee range
+   shoots one within 40 studs; HIT with one in melee range hits as before.
+5. New run: guns gone, sockets back to "Build turret", rack prompt back, `Blaster` false.
+6. One full 10-day bot run that builds turrets when it can: day of 100%, knock-outs, lives.
+
 ## 2026-12-13 — PC test of build 54, the Medical Bay (Studio, one player)
 
 Studio opened on the published place: all 10 scripts equal `src/` by checksum. No game code

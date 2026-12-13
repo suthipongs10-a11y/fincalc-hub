@@ -10,6 +10,7 @@ local World = require(script.Parent.World)
 local Creatures = require(script.Parent.Creatures)
 local Eggs = require(script.Parent.Eggs)
 local Events = require(script.Parent.Events)
+local Defenses = require(script.Parent.Defenses)
 local Progress = require(script.Parent.Progress)
 
 -- Shared state, replicated to clients through attributes.
@@ -575,6 +576,7 @@ Creatures.init(function(scrap: number, kind: string)
 end)
 
 Eggs.init(workspace, toast, Creatures)
+Defenses.init({ state = state, add = add, toast = toast, World = World, Creatures = Creatures })
 Progress.init(state, toast)
 
 Events.init({
@@ -617,7 +619,9 @@ actionRemote.OnServerEvent:Connect(function(player, action, value)
 		if Eggs.perk(player) == "ember" then
 			damage *= 1.25
 		end
-		Creatures.hitNear((root :: BasePart).Position, damage)
+		if Creatures.hitNear((root :: BasePart).Position, damage) == 0 then
+			Defenses.shoot((root :: BasePart).Position, (damage - Config.ATTACK_DAMAGE) / 2)
+		end
 	elseif action == "Buy" then
 		if ((root :: BasePart).Position - TRADER).Magnitude > 30 then
 			toast(player, "Too far from the trader")
@@ -739,6 +743,7 @@ while true do
 	Eggs.refreshStats()
 	Eggs.reset()
 	Events.reset()
+	Defenses.reset()
 	Progress.startRun()
 
 	for day = 1, Config.TOTAL_DAYS do
