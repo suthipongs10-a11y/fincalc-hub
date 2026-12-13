@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-13_
 
+## PC test of build 54, Medical Bay (2026-12-13)
+
+One player in Studio: all seven items in the report pass. Fresh-save bot run won with the
+ship at 100% on day 7 (earlier runs: day 9-10) - the Medical Bay makes the game easier.
+Details in the top entry of `REPORT.md`. Studio is closed.
+
 ## PC test of build 49 (2026-12-13)
 
 One player: spawn, knock-outs, shared lives, dawn revive, run end, boss +1 life and the

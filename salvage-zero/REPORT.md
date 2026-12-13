@@ -25,6 +25,27 @@ was changed.
    none crossed a wall or left the rooms; hits lowered their health.
 6. **New run: PASS (seen).** After a forced loss: `MedOpen` false, door back (y 5.8,
    collides), unlock prompt back, 6 medical crates refilled.
+7. **Full 10-day bot run: DONE, WIN (seen).** Fresh save, one run. The bot unlocked the door
+   on day 2, opened med crates while looting, used the Med Station on days 4, 5 and 6, and
+   never needed the Clone Vat (`Lives` never fell below 3).
+
+   | | This run (build 54) | Earlier fresh-save runs |
+   |---|---|---|
+   | Ship 100% | **day 7** | day 9 (build 34), day 10 (build 49) |
+   | Knock-outs / lives used | 0 / 0 (4 at the end after the night 5 boss) | 0-2 |
+   | Lowest HP / O2 / food | 16 / 24 / 39 | |
+   | Left at the win | food 16, O2 canisters 20 | run 5 (build 34): 13 canisters |
+
+   No errors, and all 5 repair presses of this run worked. One run only, with random events,
+   so treat "earlier" as likely, not measured.
+   - **For the cloud session (balance, not changed):** the Medical Bay makes the game easier:
+     6 more crates a day is more scrap than the 40 it costs, and food and O2 pile up unused.
+     The owner's friend found the game hard, so this may be wanted.
+   - A second run in the same server was stopped on day 3 (only the day 2 "TIP" toast was
+     checked again).
+
+Studio is closed, scripts were equal to `src/` when it closed, nothing was uploaded. Not
+tested: two players, a real phone, saving (no DataStore in Studio).
 
 ## 2026-12-13 — Build 53: Zone 3, the Medical Bay (cloud session, UNTESTED)
 
