@@ -359,7 +359,11 @@ local HELP = {
 			Config.REPAIR_STEP
 		),
 		"4. O2 ลดเร็วนอกฐาน กลับฐานหรือกด O2 / FOOD ลดตลอด กด EAT ซื้อเพิ่มได้ที่ซุ้มสีม่วง",
-		string.format("5. กลางคืน: เอเลี่ยนโผล่รอบตัวเป็นระลอก กด HIT สู้ บอสมาคืนที่ %d และ %d", Config.BOSS_EVERY, Config.BOSS_EVERY * 2),
+		string.format(
+			"5. กลางคืน: เอเลี่ยนโผล่รอบตัวเป็นระลอก กด HIT สู้ บอสมาคืนที่ %d และ %d",
+			Config.BOSS_EVERY,
+			Config.BOSS_EVERY * 2
+		),
 		string.format(
 			"6. เลือดฟื้นเฉพาะในฐานตอนกลางวัน (หรือซื้อยา) ถ้าล้ม ทีมเสีย scrap %d%%",
 			math.floor(Config.DEATH_SCRAP_FRACTION * 100)
@@ -397,27 +401,47 @@ local HELP = {
 local EVENT_TEXT = {
 	meteors = {
 		en = { "METEOR SHOWER", "Dodge the red circles! Collect the glowing chunks for scrap" },
-		th = { "ฝนอุกกาบาต", "หลบวงสีแดง! แล้วเก็บก้อนอุกกาบาตเรืองแสงเพื่อรับ scrap" },
+		th = {
+			"ฝนอุกกาบาต",
+			"หลบวงสีแดง! แล้วเก็บก้อนอุกกาบาตเรืองแสงเพื่อรับ scrap",
+		},
 	},
 	robot = {
 		en = { "ROGUE ROBOT", "A security robot went wild in the Cargo Bay. Destroy it with HIT" },
-		th = { "หุ่นยามคลั่ง", "หุ่นยามในโกดังคลั่ง กด HIT ทำลายมันรับ scrap ก้อนโต" },
+		th = {
+			"หุ่นยามคลั่ง",
+			"หุ่นยามในโกดังคลั่ง กด HIT ทำลายมันรับ scrap ก้อนโต",
+		},
 	},
 	survivor = {
 		en = { "SURVIVOR", "Someone calls for help in the Cargo Bay. Tap Help and lead them to the base" },
-		th = { "ผู้รอดชีวิตปริศนา", "มีคนขอความช่วยเหลือในโกดัง แตะ Help แล้วพาเขากลับฐาน" },
+		th = {
+			"ผู้รอดชีวิตปริศนา",
+			"มีคนขอความช่วยเหลือในโกดัง แตะ Help แล้วพาเขากลับฐาน",
+		},
 	},
 	supply = {
 		en = { "SUPPLY DROP", "A supply case landed in the Cargo Bay. Open it for " .. Config.SUPPLY_SCRAP .. " scrap" },
-		th = { "เสบียงตก", "กล่องเสบียงตกในโกดัง เปิดรับ " .. Config.SUPPLY_SCRAP .. " scrap" },
+		th = {
+			"เสบียงตก",
+			"กล่องเสบียงตกในโกดัง เปิดรับ "
+				.. Config.SUPPLY_SCRAP
+				.. " scrap",
+		},
 	},
 	leak = {
 		en = { "OXYGEN LEAK", "The base is losing air. Seal the red vent on the south wall" },
-		th = { "ออกซิเจนรั่ว", "ฐานกำลังเสียอากาศ ไปปิดช่องสีแดงที่ผนังด้านใต้" },
+		th = {
+			"ออกซิเจนรั่ว",
+			"ฐานกำลังเสียอากาศ ไปปิดช่องสีแดงที่ผนังด้านใต้",
+		},
 	},
 	eggs = {
 		en = { "EGG RUSH", "Four eggs in the Cargo Bay today. Take them to the incubator" },
-		th = { "ไข่เต็มโกดัง", "วันนี้มีไข่ 4 ใบในโกดัง เก็บไปตู้ฟัก" },
+		th = {
+			"ไข่เต็มโกดัง",
+			"วันนี้มีไข่ 4 ใบในโกดัง เก็บไปตู้ฟัก",
+		},
 	},
 }
 local helpButton = Instance.new("TextButton")
@@ -701,32 +725,64 @@ while true do
 	if state:GetAttribute("Outcome") ~= "" then
 		objective.Text = ""
 	elseif launch > 0 then
-		say("ป้องกันยาน! บินออกใน " .. launch .. " วินาที", "DEFEND THE SHIP! Lift-off in " .. launch .. " s")
+		say(
+			"ป้องกันยาน! บินออกใน " .. launch .. " วินาที",
+			"DEFEND THE SHIP! Lift-off in " .. launch .. " s"
+		)
 	elseif state:GetAttribute("Leak") then
-		say("ออกซิเจนรั่ว: ไปปิดช่องสีแดงที่ผนังด้านใต้ของฐาน", "OXYGEN LEAK: Seal the red vent on the base's south wall")
+		say(
+			"ออกซิเจนรั่ว: ไปปิดช่องสีแดงที่ผนังด้านใต้ของฐาน",
+			"OXYGEN LEAK: Seal the red vent on the base's south wall"
+		)
 	elseif night then
-		say("กลางคืน: เอเลี่ยนบุกเป็นระลอก อยู่ด้วยกันแล้วกด HIT", "NIGHT: aliens attack in waves - stick together and press HIT")
+		say(
+			"กลางคืน: เอเลี่ยนบุกเป็นระลอก อยู่ด้วยกันแล้วกด HIT",
+			"NIGHT: aliens attack in waves - stick together and press HIT"
+		)
 	elseif state:GetAttribute("RobotAlive") then
-		say("หุ่นยามคลั่งในโกดัง: กด HIT ทำลายมัน", "ROGUE ROBOT in the Cargo Bay: destroy it with HIT")
+		say(
+			"หุ่นยามคลั่งในโกดัง: กด HIT ทำลายมัน",
+			"ROGUE ROBOT in the Cargo Bay: destroy it with HIT"
+		)
 	elseif survivor == "following" then
-		say("พาผู้รอดชีวิตเข้าฐานให้ได้", "Lead the survivor into the base")
+		say(
+			"พาผู้รอดชีวิตเข้าฐานให้ได้",
+			"Lead the survivor into the base"
+		)
 	elseif survivor == "waiting" then
-		say("ผู้รอดชีวิตรออยู่ในโกดัง: แตะ Help", "A survivor waits in the Cargo Bay: tap Help")
+		say(
+			"ผู้รอดชีวิตรออยู่ในโกดัง: แตะ Help",
+			"A survivor waits in the Cargo Bay: tap Help"
+		)
 	elseif state:GetAttribute("MeteorsActive") then
 		say("ฝนอุกกาบาต! หลบวงสีแดง", "METEOR SHOWER! Dodge the red circles")
 	elseif (state:GetAttribute("Chunks") or 0) > 0 then
 		say(
-			"เก็บก้อนอุกกาบาตเรืองแสง (" .. state:GetAttribute("Chunks") .. " ก้อน)",
+			"เก็บก้อนอุกกาบาตเรืองแสง ("
+				.. state:GetAttribute("Chunks")
+				.. " ก้อน)",
 			"Collect the glowing meteor chunks (" .. state:GetAttribute("Chunks") .. " left)"
 		)
 	elseif state:GetAttribute("SupplyUp") then
-		say("เสบียงตกในโกดัง: ไปเปิดเลย", "A supply drop is in the Cargo Bay: open it")
+		say(
+			"เสบียงตกในโกดัง: ไปเปิดเลย",
+			"A supply drop is in the Cargo Bay: open it"
+		)
 	elseif state:GetAttribute("Ship") >= 100 then
-		say("ยานพร้อม: กด LAUNCH แล้วป้องกันยาน", "SHIP READY: press LAUNCH and defend it")
+		say(
+			"ยานพร้อม: กด LAUNCH แล้วป้องกันยาน",
+			"SHIP READY: press LAUNCH and defend it"
+		)
 	elseif state:GetAttribute("Scrap") >= Config.REPAIR_COST then
-		say("มี scrap แล้ว: กลับฐานไปซ่อมยานหรือซื้อของ", "You have scrap: repair the ship or shop in the base")
+		say(
+			"มี scrap แล้ว: กลับฐานไปซ่อมยานหรือซื้อของ",
+			"You have scrap: repair the ship or shop in the base"
+		)
 	else
-		say("ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap", "Go to the Cargo Bay and open orange crates for scrap")
+		say(
+			"ไป Cargo Bay เปิดกล่องสีส้มเพื่อหา scrap",
+			"Go to the Cargo Bay and open orange crates for scrap"
+		)
 	end
 	local result = state:GetAttribute("Outcome")
 	outcome.Visible = result ~= ""

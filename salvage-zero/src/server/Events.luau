@@ -129,7 +129,7 @@ local function meteorChunk(at: Vector3)
 	end)
 end
 
-local function meteor(at: Vector3)
+local function meteor(at: Vector3, token: number)
 	local radius = Config.METEOR_RADIUS
 	local ring = part({
 		Name = "MeteorWarning",
@@ -185,7 +185,10 @@ local function meteor(at: Vector3)
 			end
 		end
 	end
-	meteorChunk(at)
+	-- no chunk once the day is over: it would lie there all night
+	if dayToken == token then
+		meteorChunk(at)
+	end
 end
 
 local function meteorShower(token: number)
@@ -209,7 +212,7 @@ local function meteorShower(token: number)
 		else
 			at = warehouseSpot(8)
 		end
-		task.spawn(meteor, at)
+		task.spawn(meteor, at, token)
 		task.wait(2.2 + math.random() * 1.6)
 	end
 	task.wait(Config.METEOR_WARNING)
@@ -257,7 +260,13 @@ local function makeSurvivor(at: Vector3): Model
 	block("Torso", Vector3.new(2.2, 2, 1.2), Vector3.new(0, 0.5, 0), suit)
 	block("Band", Vector3.new(2.3, 0.4, 1.3), Vector3.new(0, 0.2, 0), Color3.fromRGB(230, 120, 40))
 	block("Helmet", Vector3.new(1.6, 1.5, 1.5), Vector3.new(0, 2.25, 0), suit)
-	block("Visor", Vector3.new(1.2, 0.7, 0.2), Vector3.new(0, 2.3, -0.75), Color3.fromRGB(80, 220, 255), Enum.Material.Neon)
+	block(
+		"Visor",
+		Vector3.new(1.2, 0.7, 0.2),
+		Vector3.new(0, 2.3, -0.75),
+		Color3.fromRGB(80, 220, 255),
+		Enum.Material.Neon
+	)
 	model.PrimaryPart = root
 	local board = Instance.new("BillboardGui")
 	board.Size = UDim2.fromScale(6, 1.4)
@@ -324,10 +333,7 @@ local function stepSurvivor(dt: number)
 		ctx.add("Scrap", Config.SURVIVOR_REWARD)
 		ctx.add("Food", 1)
 		ctx.add("Canisters", 1)
-		ctx.toast(
-			nil,
-			"The survivor is safe! +" .. Config.SURVIVOR_REWARD .. " Scrap  +1 Food  +1 O2 for the team"
-		)
+		ctx.toast(nil, "The survivor is safe! +" .. Config.SURVIVOR_REWARD .. " Scrap  +1 Food  +1 O2 for the team")
 		return
 	end
 	local target = Vector3.new(root.Position.X, pos.Y, root.Position.Z)
@@ -459,7 +465,15 @@ function Events.init(context: Ctx)
 	folder.Name = "Events"
 	folder.Parent = workspace
 	for name, value in
-		{ Events = "", Leak = false, SupplyUp = false, RobotAlive = false, MeteorsActive = false, Chunks = 0, Survivor = "" }
+		{
+			Events = "",
+			Leak = false,
+			SupplyUp = false,
+			RobotAlive = false,
+			MeteorsActive = false,
+			Chunks = 0,
+			Survivor = "",
+		}
 	do
 		set(name, value)
 	end

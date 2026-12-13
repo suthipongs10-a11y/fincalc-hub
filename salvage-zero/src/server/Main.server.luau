@@ -218,8 +218,20 @@ state:GetAttributeChangedSignal("Ship"):Connect(refreshShip)
 state:GetAttributeChangedSignal("Launch"):Connect(refreshShip)
 refreshShip()
 
+local function anyoneStanding(): boolean
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- LAUNCH: the engines need LAUNCH_TIME seconds to warm up, and the aliens swarm
--- the team meanwhile. Survive the countdown to escape.
+-- the team meanwhile. Survive the countdown to escape; if the whole team is
+-- knocked out at once the launch is aborted and has to be started again.
 local function startLaunch()
 	state:SetAttribute("Launch", Config.LAUNCH_TIME)
 	toast(nil, "ENGINES WARMING UP - defend the ship for " .. Config.LAUNCH_TIME .. " seconds!")
@@ -230,6 +242,15 @@ local function startLaunch()
 			task.wait(1)
 			if state:GetAttribute("Outcome") ~= "" then
 				break
+			end
+			if not anyoneStanding() then
+				Creatures.setSiege(false)
+				state:SetAttribute("Launch", 0)
+				if state:GetAttribute("Phase") == "Day" then
+					Creatures.clear()
+				end
+				toast(nil, "LAUNCH ABORTED - the whole team was knocked out. Press LAUNCH to try again")
+				return
 			end
 		end
 		Creatures.setSiege(false)

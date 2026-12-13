@@ -296,7 +296,13 @@ local function makeRobot(): Model
 	block("Body", Vector3.new(4, 3.4, 3), Vector3.new(0, 0.5, 0), grey)
 	block("Stripe", Vector3.new(4.1, 0.6, 3.1), Vector3.new(0, 0.2, 0), Color3.fromRGB(230, 190, 40))
 	block("Head", Vector3.new(2.4, 1.6, 2.2), Vector3.new(0, 3, 0), grey)
-	block("Eye", Vector3.new(1.8, 0.5, 0.3), Vector3.new(0, 3.1, -1.15), Color3.fromRGB(255, 40, 40), Enum.Material.Neon)
+	block(
+		"Eye",
+		Vector3.new(1.8, 0.5, 0.3),
+		Vector3.new(0, 3.1, -1.15),
+		Color3.fromRGB(255, 40, 40),
+		Enum.Material.Neon
+	)
 	block("ArmL", Vector3.new(1, 3, 1), Vector3.new(-2.6, 0.2, 0), grey)
 	block("ArmR", Vector3.new(1, 3, 1), Vector3.new(2.6, 0.2, 0), grey)
 	model.PrimaryPart = root

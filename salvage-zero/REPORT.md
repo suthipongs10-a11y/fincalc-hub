@@ -3,6 +3,33 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 33: 10-day run rework (written by the PC session, finished and uploaded by the cloud session)
+
+**Not tested in game.** The PC session wrote this and ran out of usage before testing; the
+cloud session read all of it, checked it (`stylua --check`, `selene`: 0 parse errors, no
+undefined names, every `Config.*` key exists), made two small fixes and uploaded version 33.
+
+What is in it:
+- Run: 10 days (75 s day, 60 s night, about 23 minutes). Repair 12 scrap = 1%.
+- LAUNCH starts a 40 s countdown with alien waves (also by day). Cloud fix: if the whole
+  team is knocked out at once, the launch is aborted and must be pressed again.
+- Nights: waves every 12 s that crawl out near the players (22-32 studs), wave size and
+  cap grow per day and per extra player. Boss on nights 5 and 10.
+- No free health regeneration (heals 1/s in the base by day, 30% at dawn, medkit).
+  Death: team drops 25% of its scrap, respawn 8 s. Oxygen drains 1.3/s outside; crates
+  rarely give food/O2 (10% each); start with 2 food and 1 canister.
+- Daily events (new `src/server/Events.luau`), one a day, two from day 6: meteor shower
+  (red warning circles, 30 damage, chunks worth 6 scrap), rogue security robot, survivor
+  escort (35 scrap + food + O2), supply drop, oxygen leak, egg rush. HUD banner + objective.
+  Cloud fix: a meteor landing after nightfall no longer leaves a chunk.
+- Pets zap the nearest alien every 1.5 s (10/16/24/34 damage by rarity).
+
+Not built from the brief: trader ship event, secret room event.
+
+To test first (PC session or owner): a full 10-day run for script errors; can one player
+reach 100% by day 8-10; is oxygen at 1.3/s too harsh for a full Cargo Bay trip; survivor
+walking through the doors; robot staying in the Cargo Bay; launch countdown and abort.
+
 ## 2026-12-13 — Build 29: fixes for the build 20 test findings (cloud session)
 
 **Not tested:** written and published from the cloud session, which cannot run the game.

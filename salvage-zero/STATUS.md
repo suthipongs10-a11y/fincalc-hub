@@ -29,6 +29,13 @@ sit side by side. The cover image and icon should still look good (use the conce
   from Studio and do not hand-edit the place: the next upload from code overwrites it.
   While Studio has the place open, cloud uploads fail ("Server is busy").
 
+## Latest (2026-12-13): version 33 uploaded, UNTESTED
+
+The 10-day rework (see the top entry of `REPORT.md`) is live as build 33. Nothing in it has
+been seen running. Next: owner plays a run on the phone; PC session (limit resets Dec 16,
+11pm Bangkok) runs the bot test of a full run and tunes `Config.luau`. Older notes below
+that say 30 days / 150 s days describe earlier builds.
+
 ## Done
 
 - Pipeline: Rojo build + Open Cloud upload works; owner tests on iPhone.
