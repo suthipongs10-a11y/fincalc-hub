@@ -3,6 +3,16 @@
 Newest entry first. **Seen** = observed while the game ran in Studio. **Guess** = worked out
 from the code or from numbers, not seen.
 
+## 2026-12-13 — Build 72: toast queue and Thai for the new toasts (cloud session, untested)
+
+Build 69 passed its tests. This build only touches `Hud.client.luau`:
+- Toasts no longer overwrite each other: they queue (at most 5 waiting), each shows 1.6 s
+  while others wait and 3.5 s when it is the last.
+- Thai rules in `TOAST_TH` for the revive / lives, Medical Bay, turret and blaster toasts.
+**For the PC session:** no HUD error at start (the last HUD edit from the cloud broke build
+57); fire 4 toasts at once and see all four in order; with a Thai locale (or the TH switch)
+check the new toasts read as Thai; screenshot of one.
+
 ## 2026-12-13 — PC test of build 69, aliens stay in the player's room (Studio, one player)
 
 The place's 11 scripts matched `src/`; no console errors. **Items 3 and 4 of the build 66 test

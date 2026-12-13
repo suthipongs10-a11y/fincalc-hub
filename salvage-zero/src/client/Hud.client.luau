@@ -691,6 +691,58 @@ local objective = label({
 -- Toast messages. The server sends English; a Thai player gets them translated here.
 -- Each rule is a Lua pattern and its replacement (%1, %2 = the captured numbers and names).
 local TOAST_TH = {
+	{
+		"^You were knocked out! Back in (%d+) s$",
+		"คุณล้ม! กลับฐานใน %1 วินาที",
+	},
+	{
+		"^You were knocked out with no lives left!$",
+		"คุณล้ม และชีวิตทีมหมดแล้ว!",
+	},
+	{
+		"^(.+) is down! Revive them at the green beam within (%d+) s$",
+		"%1 ล้ม! ไปชุบที่ลำแสงเขียวภายใน %2 วินาที",
+	},
+	{ "^(.+) revived (.+)$", "%1 ชุบ %2 แล้ว" },
+	{
+		"^(.+) is back at the base: %-1 life %((%d+) left%), the team dropped (%d+) scrap$",
+		"%1 กลับฐาน: เสีย 1 ชีวิต (เหลือ %2) ทีมเสีย %3 scrap",
+	},
+	{
+		"^The whole crew is down and no lives are left$",
+		"ล้มทั้งทีมและชีวิตหมด",
+	},
+	{
+		"^Need (%d+) scrap to unlock the Medical Bay$",
+		"ต้องมี %1 scrap เพื่อเปิดห้องพยาบาล",
+	},
+	{
+		"^(.+) unlocked the MEDICAL BAY: .+$",
+		"%1 เปิดห้องพยาบาลแล้ว: รักษาฟรี ตู้โคลน และกล่องยา",
+	},
+	{
+		"^The med station is recharging: one heal each per day$",
+		"จุดรักษากำลังชาร์จ: คนละครั้งต่อวัน",
+	},
+	{ "^Fully healed$", "เลือดเต็มแล้ว" },
+	{
+		"^The vat needs a day to grow the next clone$",
+		"ตู้โคลนใช้ได้วันละครั้ง",
+	},
+	{ "^(.+) grew a clone: %+1 team life$", "%1 สร้างโคลน: ชีวิตทีม +1" },
+	{
+		"^TIP: the door in the Cargo Bay's east wall opens the Medical Bay %((%d+) scrap%)$",
+		"แนะนำ: ประตูสุดโกดังฝั่งตะวันออกคือห้องพยาบาล (%1 scrap)",
+	},
+	{ "^(.+) built a turret$", "%1 สร้างป้อมปืน" },
+	{
+		"^(.+) upgraded a turret to level (%d+)$",
+		"%1 อัปเกรดป้อมปืนเป็นเลเวล %2",
+	},
+	{
+		"^(.+) bought the BLASTER: .+$",
+		"%1 ซื้อ BLASTER: ปุ่ม HIT ยิงเอเลี่ยนที่อยู่ไกลได้แล้ว",
+	},
 	{ "^%+1 O2 canister$", "+1 ถังออกซิเจน" },
 	{ "^%+(%d+) Scrap %(meteor chunk%)$", "+%1 Scrap (ก้อนอุกกาบาต)" },
 	{
@@ -835,22 +887,37 @@ local toast = label({
 	ZIndex = 6,
 })
 corner(toast, 8)
-local toastId = 0
+-- One toast at a time, in order: with others waiting each shows 1.6 s, the last 3.5 s.
+local toastQueue: { string } = {}
+local toastBusy = false
+local function runToasts()
+	if toastBusy then
+		return
+	end
+	toastBusy = true
+	while #toastQueue > 0 do
+		toast.Text = table.remove(toastQueue, 1) :: string
+		toast.BackgroundTransparency = 0.35
+		local shownFor = 0
+		while shownFor < 3.5 and not (shownFor >= 1.6 and #toastQueue > 0) do
+			task.wait(0.1)
+			shownFor += 0.1
+		end
+	end
+	toast.Text = ""
+	toast.BackgroundTransparency = 1
+	toastBusy = false
+end
 toastRemote.OnClientEvent:Connect(function(text: string)
 	local shown = localize(text)
 	if shown == "" then
 		return
 	end
-	toastId += 1
-	local id = toastId
-	toast.Text = shown
-	toast.BackgroundTransparency = 0.35
-	task.delay(3.5, function()
-		if toastId == id then
-			toast.Text = ""
-			toast.BackgroundTransparency = 1
-		end
-	end)
+	if #toastQueue >= 5 then
+		table.remove(toastQueue, 1) -- too many at once: drop the oldest waiting one
+	end
+	table.insert(toastQueue, shown)
+	task.spawn(runToasts)
 end)
 
 -- End screen.
